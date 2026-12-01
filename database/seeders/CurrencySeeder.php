@@ -6,17 +6,18 @@ use App\Models\Currency;
 use Illuminate\Database\Seeder;
 
 /**
- * Currencies for a South African deployment: ZAR is the base (all ledgers post
- * in rand); USD stays active for import costing; regional and major currencies
- * are present but switched off until needed. Idempotent.
+ * Currencies for PGM Hardware and Stationery (Maridzi, Zimbabwe): USD is the
+ * base (the shop prices and all ledgers post in dollars); ZAR stays active for
+ * rand-priced lines; regional and major currencies are present but switched off
+ * until needed. Idempotent — change the base only on a fresh database.
  */
 class CurrencySeeder extends Seeder
 {
     public function run(): void
     {
         $currencies = [
-            ['code' => 'ZAR', 'name' => 'South African Rand', 'symbol' => 'R', 'decimal_places' => 2, 'is_base' => true, 'is_active' => true],
-            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'decimal_places' => 2, 'is_base' => false, 'is_active' => true],
+            ['code' => 'USD', 'name' => 'US Dollar', 'symbol' => '$', 'decimal_places' => 2, 'is_base' => true, 'is_active' => true],
+            ['code' => 'ZAR', 'name' => 'South African Rand', 'symbol' => 'R', 'decimal_places' => 2, 'is_base' => false, 'is_active' => true],
             ['code' => 'BWP', 'name' => 'Botswana Pula', 'symbol' => 'P', 'decimal_places' => 2, 'is_base' => false, 'is_active' => false],
             ['code' => 'MZN', 'name' => 'Mozambican Metical', 'symbol' => 'MT', 'decimal_places' => 2, 'is_base' => false, 'is_active' => false],
             ['code' => 'ZWG', 'name' => 'Zimbabwe Gold', 'symbol' => 'ZiG', 'decimal_places' => 2, 'is_base' => false, 'is_active' => false],

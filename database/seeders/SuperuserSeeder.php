@@ -24,7 +24,7 @@ class SuperuserSeeder extends Seeder
             ['description' => 'Administrative access to system settings and user management']
         );
 
-        // Operational roles for a motor-spares business.
+        // Operational roles for a retail hardware business.
         $defaultRoles = [
             ['name' => 'Manager', 'description' => 'Branch manager — full operational access, approvals and overrides'],
             ['name' => 'Cashier', 'description' => 'Point of sale, receipts and daily cash-up'],
@@ -62,20 +62,20 @@ class SuperuserSeeder extends Seeder
             ]);
         }
 
-        // Company identity — Mokone Auto Spares, Bochum, Limpopo (from the business's
-        // own branding). Registration/VAT numbers and banking are added under
-        // System Admin › Company. Updates the single company record in place.
+        // Company identity — PGM Hardware and Stationery, Maridzi (from the shop's
+        // own price list catalogue). Registration/VAT numbers and banking are added
+        // under System Admin › Company. Updates the single company record in place.
         $details = [
-            'name' => 'Mokone Auto Spares',
-            'trading_name' => 'Mokone Auto Spares',
-            'email' => 'lcemojela@gmail.com',
-            'phone' => '+27 76 472 3635 / +27 73 314 7504',
-            'address' => 'Stand No 20, Ga-Tibunyana',
-            'city' => 'Bochum',
-            'state' => 'Limpopo',
-            'country' => 'South Africa',
-            'postal_code' => '0790',
-            'currency' => 'ZAR',
+            'name' => 'PGM Hardware and Stationery',
+            'trading_name' => 'PGM Hardware and Stationery (Maridzi)',
+            'email' => null,
+            'phone' => '0777 080 450 / 0772 943 303 / 0787 501 709 (shop) / 0771 268 261',
+            'address' => 'Chimhangwa Street, near Chinoza Bar',
+            'city' => 'Maridzi',
+            'state' => null,
+            'country' => 'Zimbabwe',
+            'postal_code' => null,
+            'currency' => 'USD',
             'logo' => file_exists(public_path('uploads/company/company_logo.jpg')) ? 'uploads/company/company_logo.jpg' : null,
             'status' => 'active',
         ];
@@ -91,12 +91,12 @@ class SuperuserSeeder extends Seeder
 
         $branchDetails = [
             'company_id' => $company->id,
-            'code' => 'BOC-01',
-            'name' => 'Bochum Main',
-            'address' => 'Stand No 20, Ga-Tibunyana',
-            'city' => 'Bochum',
-            'phone' => '+27 76 472 3635',
-            'email' => 'lcemojela@gmail.com',
+            'code' => 'MAR-01',
+            'name' => 'Maridzi Shop',
+            'address' => 'Chimhangwa Street, near Chinoza Bar',
+            'city' => 'Maridzi',
+            'phone' => '0787 501 709',
+            'email' => null,
             'is_main_branch' => true,
             'status' => 'active',
         ];
@@ -107,8 +107,8 @@ class SuperuserSeeder extends Seeder
         $settings = app(\App\Services\SettingsService::class);
         $registry = config('settings_registry'); // flat keys contain dots — index directly, not via config() dot-paths
         foreach ([
-            'documents.invoice_footer_text' => 'Quality Parts. Reliable Service. Driven by Trust.',
-            'comms.email_from_name' => 'Mokone Auto Spares',
+            'documents.invoice_footer_text' => 'Quality Products, Quality Services',
+            'comms.email_from_name' => 'PGM Hardware and Stationery',
         ] as $key => $value) {
             if ($settings->get($key) == ($registry[$key]['default'] ?? null)) {
                 $settings->set($key, $value);

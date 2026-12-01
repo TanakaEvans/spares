@@ -175,7 +175,7 @@ class BarcodeLabelsTest extends TestCase
         $first = $layout['pages'][0][0];
         $this->assertEqualsWithDelta($a4['margin'] + 1 * $a4['cell_w'] + $a4['pad'], $first['left'], 0.01);
         $this->assertEqualsWithDelta($a4['margin'] + 1 * $a4['cell_h'] + $a4['pad'], $first['top'], 0.01);
-        $this->assertSame('R161.00', $first['price']);
+        $this->assertSame('$161.00', $first['price']);
 
         app(SettingsService::class)->set('labels.max_per_print', 10);
         $labels = app(LabelService::class); // fresh instance reads the new setting

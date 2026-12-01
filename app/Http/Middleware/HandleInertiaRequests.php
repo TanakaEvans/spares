@@ -49,7 +49,7 @@ class HandleInertiaRequests extends Middleware
             'currency' => fn () => $this->baseCurrency(),
             // The business identity, captured once under System Admin › Company and
             // reused everywhere (login branding, headers, titles).
-            'company' => fn () => \App\Models\Company::query()->first(['name', 'trading_name', 'logo'])?->toArray(),
+            'company' => fn () => \App\Models\Company::query()->first(['name', 'trading_name', 'logo', 'city', 'country'])?->toArray(),
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

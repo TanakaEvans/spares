@@ -71,7 +71,7 @@ export default function Login({ status }) {
 
                     <div className="flex gap-3 text-xs text-slate-400">
                         <span>© {new Date().getFullYear()} {company?.trading_name || company?.name || 'SparesPro'}</span>
-                        <span>•</span><span>Bochum, Limpopo</span>
+                        {company?.city && (<><span>•</span><span>{[company.city, company.country].filter(Boolean).join(', ')}</span></>)}
                         <span>•</span><span>Powered by SparesPro</span>
                     </div>
                 </div>

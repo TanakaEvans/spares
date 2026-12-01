@@ -5,18 +5,19 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 
 /**
- * Clean initial setup for a real deployment (Limpopo, South Africa):
+ * Clean initial setup for PGM Hardware and Stationery (Maridzi):
  * `php artisan migrate:fresh --seed`.
  *
- * Seeds only genuine structure and reference data — company & branch, roles,
- * the admin login, every route as a permission key, the ZAR finance backbone
- * (currencies, document sequences, chart of accounts, open periods), the
- * vehicle / parts reference packs, price-list structure, the Cash Customer,
- * the workshop labour pack and a warehouse bin grid.
+ * Seeds genuine structure plus the shop's own price list catalogue — company &
+ * branch, roles, the admin login, every route as a permission key, the USD
+ * finance backbone (currencies, document sequences, chart of accounts, open
+ * periods), price-list structure, the Cash Customer, a shelf bin grid, and the
+ * PGM catalogue (14 sections, 171 items with retail prices).
  *
- * Nothing is fabricated: no parts, suppliers, customers, staff or transactions.
- * Real parts and suppliers load through the Import wizard / supplier price-list
- * import. Demo and volume data is opt-in only: `php artisan db:seed --class=DemoSeeder`.
+ * Nothing else is fabricated: no stock, suppliers, customers, staff or
+ * transactions. The motor-spares reference packs (vehicles, part brands,
+ * workshop labour) are not loaded; the opt-in demo layer still brings them in:
+ * `php artisan db:seed --class=DemoSeeder`.
  */
 class DatabaseSeeder extends Seeder
 {
@@ -28,19 +29,18 @@ class DatabaseSeeder extends Seeder
             SystemRouteSeeder::class,      // every route registered as a permission key
             RolePermissionSeeder::class,   // default grants per role (additive, idempotent)
 
-            // Finance backbone (ZAR)
+            // Finance backbone (USD)
             CurrencySeeder::class,
             NumberSequenceSeeder::class,
             ChartOfAccountsSeeder::class,
             FinancialPeriodSeeder::class,
 
-            // Reference data (real SA car parc, categories, brands, units)
-            ReferenceDataSeeder::class,
-
             // Operating structure
             SalesSeeder::class,            // Retail + Trade price lists, Trade group, Cash Customer
-            WorkshopSeeder::class,         // labour code pack (rand)
-            StockBinSeeder::class,         // warehouse bin grid for the main branch
+            StockBinSeeder::class,         // shelf bin grid for the main branch
+
+            // PGM Hardware and Stationery price list catalogue
+            PgmCatalogueSeeder::class,
         ]);
     }
 }

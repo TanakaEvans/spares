@@ -1,0 +1,15 @@
+code,name,sort_order
+PGM-BLD,Building & Construction,10
+PGM-HTL,Hand Tools,20
+PGM-PLB,Plumbing,30
+PGM-AUT,Automotive,40
+PGM-ELC,Electrical & Lighting,50
+PGM-PNT,Painting & Adhesives,60
+PGM-HSE,Household,70
+PGM-FRM,Farming & Poultry,80
+PGM-SEC,Security & Locks,90
+PGM-PPE,Protective Wear,100
+PGM-EVT,Events & Outdoor,110
+PGM-STN,Stationery,120
+PGM-BKS,Books,130
+PGM-FST,Hardware & Fasteners,140

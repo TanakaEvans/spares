@@ -1,0 +1,172 @@
+part_number,category_code,description,unit,price,price_max,currency
+PGM-BLD-001,PGM-BLD,Builder's Line,ea,1.50,,USD
+PGM-BLD-002,PGM-BLD,Bitumen Putty,ea,3.50,,USD
+PGM-BLD-003,PGM-BLD,DPC — 250 mm,ea,3.00,,USD
+PGM-BLD-004,PGM-BLD,DPC — 150 mm,ea,2.00,,USD
+PGM-BLD-005,PGM-BLD,Brickforce,ea,1.50,,USD
+PGM-BLD-006,PGM-BLD,Threaded Rod — 10 mm,ea,4.00,,USD
+PGM-BLD-007,PGM-BLD,Threaded Rod — 8 mm,ea,2.00,,USD
+PGM-BLD-008,PGM-BLD,Threaded Rod — 12 mm,ea,6.00,,USD
+PGM-BLD-009,PGM-BLD,Threaded Rod — 10 mm,ea,10.00,,USD
+PGM-BLD-010,PGM-BLD,Tying Wire,ea,2.00,,USD
+PGM-BLD-011,PGM-BLD,Concrete Nails,ea,5.00,,USD
+PGM-BLD-012,PGM-BLD,Nails — 1 Inch,ea,3.00,,USD
+PGM-BLD-013,PGM-BLD,Nails — 2½ Inches,ea,3.00,,USD
+PGM-BLD-014,PGM-BLD,Nails — 3 Inches,ea,3.00,,USD
+PGM-BLD-015,PGM-BLD,Nails — 4 Inches,ea,3.00,,USD
+PGM-BLD-016,PGM-BLD,Nails — 5 Inches,ea,3.00,,USD
+PGM-BLD-017,PGM-BLD,IBR Nails — 1 kg,kg,4.00,,USD
+PGM-BLD-018,PGM-BLD,Hook Nails,ea,5.00,,USD
+PGM-BLD-019,PGM-BLD,Tile Crosses,ea,2.00,,USD
+PGM-HTL-001,PGM-HTL,Allan Keys,set,9.00,,USD
+PGM-HTL-002,PGM-HTL,Spanner — No. 22,ea,3.00,,USD
+PGM-HTL-003,PGM-HTL,Spanner — No. 23,ea,3.00,,USD
+PGM-HTL-004,PGM-HTL,Spanner — No. 27,ea,3.00,,USD
+PGM-HTL-005,PGM-HTL,Spanner — No. 19,ea,2.00,,USD
+PGM-HTL-006,PGM-HTL,Combination Spanner — Size 8,ea,1.50,,USD
+PGM-HTL-007,PGM-HTL,Combination Spanner — Size 10,ea,1.50,,USD
+PGM-HTL-008,PGM-HTL,Combination Spanner — Size 12,ea,1.50,,USD
+PGM-HTL-009,PGM-HTL,Shifting Spanner,ea,5.00,,USD
+PGM-HTL-010,PGM-HTL,Claw Hammer — Small,ea,3.00,,USD
+PGM-HTL-011,PGM-HTL,Claw Hammer — Big,ea,3.50,,USD
+PGM-HTL-012,PGM-HTL,Sickle,ea,3.00,,USD
+PGM-HTL-013,PGM-HTL,Glass Cutter,ea,2.00,,USD
+PGM-HTL-014,PGM-HTL,Rasps Set,set,11.00,,USD
+PGM-HTL-015,PGM-HTL,Screwdrivers,ea,1.00,,USD
+PGM-HTL-016,PGM-HTL,Steel Pliers — 8 Inch,ea,4.00,,USD
+PGM-HTL-017,PGM-HTL,Steel Pliers — 6 Inch,ea,3.00,,USD
+PGM-HTL-018,PGM-HTL,Long Nose Pliers,ea,3.50,,USD
+PGM-HTL-019,PGM-HTL,Hand Rivet Gun,ea,10.00,,USD
+PGM-HTL-020,PGM-HTL,Tape Measures,ea,1.00,15.00,USD
+PGM-HTL-021,PGM-HTL,Drill Bits,ea,1.00,2.00,USD
+PGM-HTL-022,PGM-HTL,Cutting Discs,ea,2.00,5.00,USD
+PGM-HTL-023,PGM-HTL,Cutting Wheel,ea,3.00,,USD
+PGM-PLB-001,PGM-PLB,Poly Tap,ea,6.00,,USD
+PGM-PLB-002,PGM-PLB,Tap,ea,5.00,,USD
+PGM-PLB-003,PGM-PLB,Nipple,ea,15.00,,USD
+PGM-PLB-004,PGM-PLB,Shower Roses — Large,ea,5.00,,USD
+PGM-PLB-005,PGM-PLB,Shower Roses — Small,ea,3.00,,USD
+PGM-PLB-006,PGM-PLB,Sprague Tube,ea,2.00,,USD
+PGM-PLB-007,PGM-PLB,Gas Pipe — Per Meter,m,1.00,,USD
+PGM-PLB-008,PGM-PLB,Plastic Chambers,ea,15.00,,USD
+PGM-AUT-001,PGM-AUT,Fuel Pump,ea,9.00,,USD
+PGM-AUT-002,PGM-AUT,Auto Oil Filter,ea,4.00,,USD
+PGM-AUT-003,PGM-AUT,Spark Plug,ea,2.50,,USD
+PGM-AUT-004,PGM-AUT,Spark Plug,ea,1.50,,USD
+PGM-AUT-005,PGM-AUT,Air Filter,ea,4.00,,USD
+PGM-AUT-006,PGM-AUT,Brake Pads,set,5.00,,USD
+PGM-AUT-007,PGM-AUT,Battery Acid,ea,1.00,,USD
+PGM-AUT-008,PGM-AUT,Battery Water,ea,1.00,,USD
+PGM-AUT-009,PGM-AUT,Battery Terminals,ea,1.00,,USD
+PGM-AUT-010,PGM-AUT,Red Pressure Cap,ea,3.00,,USD
+PGM-AUT-011,PGM-AUT,Hydraulic Jack — 5 Ton,ea,20.00,,USD
+PGM-AUT-012,PGM-AUT,Reflectors — 1 Meter,ea,1.00,,USD
+PGM-AUT-013,PGM-AUT,Car Heroes,ea,6.00,,USD
+PGM-AUT-014,PGM-AUT,Axel,ea,5.00,,USD
+PGM-ELC-001,PGM-ELC,Insulation Tape,roll,1.00,,USD
+PGM-ELC-002,PGM-ELC,LED Mirrors,ea,35.00,,USD
+PGM-ELC-003,PGM-ELC,Light Bulbs — 12 W,ea,1.00,,USD
+PGM-ELC-004,PGM-ELC,Light Bulbs — 12 W Big,ea,2.00,,USD
+PGM-ELC-005,PGM-ELC,Work Light — 15 W,ea,15.00,,USD
+PGM-ELC-006,PGM-ELC,Work Light — Small,ea,6.00,,USD
+PGM-ELC-007,PGM-ELC,Portable Lamp,ea,6.00,,USD
+PGM-ELC-008,PGM-ELC,Charger Earth Clamp,ea,4.00,,USD
+PGM-PNT-001,PGM-PNT,Spray Paint,ea,2.00,,USD
+PGM-PNT-002,PGM-PNT,Painting Brush — 3 Inch,ea,3.00,,USD
+PGM-PNT-003,PGM-PNT,Painting Brushes,ea,1.00,,USD
+PGM-PNT-004,PGM-PNT,Wood Glue,ea,2.50,,USD
+PGM-PNT-005,PGM-PNT,Shapeit Conduct Adhesive — 200 ml,ea,2.00,,USD
+PGM-PNT-006,PGM-PNT,Shape It Conduct,ea,4.00,,USD
+PGM-PNT-007,PGM-PNT,Shape It Soviet Cement,ea,4.50,,USD
+PGM-PNT-008,PGM-PNT,Shapeit Conduct Adhesive — 500 ml,ea,4.00,,USD
+PGM-PNT-009,PGM-PNT,Epoxy Steel,ea,2.00,,USD
+PGM-PNT-010,PGM-PNT,Epoxy Resin,ea,3.00,,USD
+PGM-PNT-011,PGM-PNT,Mounting Tape,roll,1.00,,USD
+PGM-PNT-012,PGM-PNT,Stick and Press,ea,2.00,,USD
+PGM-HSE-001,PGM-HSE,Armchairs,ea,8.00,,USD
+PGM-HSE-002,PGM-HSE,Waste Bin — 100 Liters,ea,10.00,,USD
+PGM-HSE-003,PGM-HSE,Fold Mattresses,ea,20.00,,USD
+PGM-HSE-004,PGM-HSE,Cooler Boxes,ea,20.00,,USD
+PGM-HSE-005,PGM-HSE,Storage Bin — 80 Liters,ea,6.00,,USD
+PGM-HSE-006,PGM-HSE,Storage Bin — 100 Liters,ea,7.00,,USD
+PGM-HSE-007,PGM-HSE,Water Bucket,ea,3.00,,USD
+PGM-HSE-008,PGM-HSE,Washing Dishes — Big,ea,5.00,,USD
+PGM-HSE-009,PGM-HSE,Washing Dishes — Small,ea,3.00,,USD
+PGM-HSE-010,PGM-HSE,Teapot — Small,ea,7.00,,USD
+PGM-HSE-011,PGM-HSE,Teapot — Big,ea,8.00,,USD
+PGM-HSE-012,PGM-HSE,Big Kango Cups,ea,4.00,,USD
+PGM-HSE-013,PGM-HSE,Small Kango Cups,ea,2.00,,USD
+PGM-HSE-014,PGM-HSE,Small Kango Cups,ea,1.00,,USD
+PGM-HSE-015,PGM-HSE,Teaspoons,ea,1.00,,USD
+PGM-HSE-016,PGM-HSE,Duster,ea,2.00,,USD
+PGM-HSE-017,PGM-HSE,"Pampers — 4, 6 & 7",ea,1.00,,USD
+PGM-FRM-001,PGM-FRM,Brooder Boxes,ea,15.00,,USD
+PGM-FRM-002,PGM-FRM,Infrared Lamp,ea,5.00,,USD
+PGM-FRM-003,PGM-FRM,Egg Trays,ea,2.50,,USD
+PGM-FRM-004,PGM-FRM,Plough Dish,ea,10.00,,USD
+PGM-FRM-005,PGM-FRM,Plough Shear,ea,5.00,,USD
+PGM-FRM-006,PGM-FRM,Plough Wheel,ea,5.00,,USD
+PGM-FRM-007,PGM-FRM,Plough Wheel,ea,5.00,,USD
+PGM-SEC-001,PGM-SEC,Lock Set Keys,set,12.00,,USD
+PGM-SEC-002,PGM-SEC,Lock Set Keys,set,10.00,,USD
+PGM-SEC-003,PGM-SEC,Padlock Keys — hosi,ea,9.00,,USD
+PGM-SEC-004,PGM-SEC,Iron Padlock — Ward 4,ea,5.00,,USD
+PGM-SEC-005,PGM-SEC,Solex Padlock — 3,ea,2.50,,USD
+PGM-SEC-006,PGM-SEC,Lincy Keys,ea,10.00,,USD
+PGM-SEC-007,PGM-SEC,Window Handles,ea,1.00,,USD
+PGM-SEC-008,PGM-SEC,Window Adjusters,ea,1.50,,USD
+PGM-PPE-001,PGM-PPE,Gloves — Grey,pr,5.00,,USD
+PGM-PPE-002,PGM-PPE,Gloves — Orange,pr,6.00,,USD
+PGM-PPE-003,PGM-PPE,Raincoat — Small,ea,3.00,,USD
+PGM-PPE-004,PGM-PPE,Raincoat — Big,ea,5.00,,USD
+PGM-PPE-005,PGM-PPE,Worksuit,ea,11.00,,USD
+PGM-PPE-006,PGM-PPE,Apron,ea,3.00,,USD
+PGM-PPE-007,PGM-PPE,Gumboots,pr,10.00,,USD
+PGM-EVT-001,PGM-EVT,Tent — 3 × 3,ea,6.00,,USD
+PGM-EVT-002,PGM-EVT,Tent — 3 × 4,ea,7.00,,USD
+PGM-EVT-003,PGM-EVT,Tent — 4 × 5,ea,12.00,,USD
+PGM-EVT-004,PGM-EVT,Tent — 4 × 6,ea,12.00,,USD
+PGM-EVT-005,PGM-EVT,Flag,ea,25.00,,USD
+PGM-EVT-006,PGM-EVT,Gift Bags — Small,ea,0.50,,USD
+PGM-EVT-007,PGM-EVT,Gift Bags — Big,ea,1.00,,USD
+PGM-EVT-008,PGM-EVT,Cotton Twine,roll,1.50,,USD
+PGM-STN-001,PGM-STN,72-Page Books,ea,0.50,,USD
+PGM-STN-002,PGM-STN,32-Page Books,ea,6.33,,ZAR
+PGM-STN-003,PGM-STN,One-Quire Counter Book,ea,1.00,,USD
+PGM-STN-004,PGM-STN,Two-Quire Counter Book,ea,2.50,,USD
+PGM-STN-005,PGM-STN,Ever Sharp Pen,ea,0.25,,USD
+PGM-STN-006,PGM-STN,Sharp Scientific Calculator,ea,10.00,,USD
+PGM-STN-007,PGM-STN,Colour Chalk,box,2.00,,USD
+PGM-STN-008,PGM-STN,White Chalk,box,2.00,,USD
+PGM-STN-009,PGM-STN,Bond Paper,ea,6.00,,USD
+PGM-STN-010,PGM-STN,Reading Chart,ea,1.50,,USD
+PGM-STN-011,PGM-STN,Feint,ea,5.00,,USD
+PGM-STN-012,PGM-STN,Feint A5,ea,5.00,,USD
+PGM-STN-013,PGM-STN,Invoice A5,ea,5.00,,USD
+PGM-STN-014,PGM-STN,Sticky Notes,pk,0.50,,USD
+PGM-BKS-001,PGM-BKS,Victor Hugo,ea,8.00,,USD
+PGM-BKS-002,PGM-BKS,Cash Flow Quadrant,ea,8.00,,USD
+PGM-BKS-003,PGM-BKS,Abraham Lincoln,ea,8.00,,USD
+PGM-BKS-004,PGM-BKS,Animals Copy,ea,7.00,,USD
+PGM-BKS-005,PGM-BKS,Animal Scope,ea,5.00,,USD
+PGM-BKS-006,PGM-BKS,Polo,ea,5.00,,USD
+PGM-BKS-007,PGM-BKS,Ted and His Hen,ea,5.00,,USD
+PGM-BKS-008,PGM-BKS,Sam and His Cat,ea,5.00,,USD
+PGM-BKS-009,PGM-BKS,Meg the Pig,ea,5.00,,USD
+PGM-BKS-010,PGM-BKS,Dot the Dog,ea,5.00,,USD
+PGM-BKS-011,PGM-BKS,Before the Coffee Gets Cold,ea,7.00,,USD
+PGM-BKS-012,PGM-BKS,"Good Girl, Bad Blood",ea,7.00,,USD
+PGM-BKS-013,PGM-BKS,Mphos Search,ea,5.00,,USD
+PGM-BKS-014,PGM-BKS,Tambaoga Mwanangu,ea,5.00,,USD
+PGM-BKS-015,PGM-BKS,Safe Driving,ea,5.00,,USD
+PGM-BKS-016,PGM-BKS,Highway Code,ea,5.00,,USD
+PGM-BKS-017,PGM-BKS,Oliver Twist,ea,5.00,,USD
+PGM-BKS-018,PGM-BKS,Kuridza Ngoma NeDemo,ea,5.00,,USD
+PGM-BKS-019,PGM-BKS,Pafunge,ea,5.00,,USD
+PGM-FST-001,PGM-FST,Universal Clips,ea,3.00,,USD
+PGM-FST-002,PGM-FST,Blind Rivets,ea,1.00,,USD
+PGM-FST-003,PGM-FST,Pop Rivets,ea,14.00,,USD
+PGM-FST-004,PGM-FST,Cable Ties — 10,pk,1.00,,USD
+PGM-FST-005,PGM-FST,Heavy Duty Staples,box,2.50,,USD
+PGM-FST-006,PGM-FST,Tinders,ea,1.00,,USD
+PGM-FST-007,PGM-FST,Flash Harry,ea,18.00,,USD
