@@ -21,7 +21,9 @@ use Illuminate\Support\Str;
  *   default VAT rate is set to 0% while it is still at the shipped default.
  * - Ranged prices ("$1–$15") seed at the lower bound; the range goes in notes.
  * - Lines priced in another currency (the rand-priced 32-page books) carry no
- *   price-list entry — the price is kept in notes and set at the till.
+ *   price-list entry (no exchange rate is invented); the price is kept in notes.
+ *   Until a list price is added it is cost-plus priced once stocked, or priced
+ *   manually at the till while it has no known cost.
  * - No stock is seeded; stock arrives via receiving or opening balances.
  *
  * Idempotent (updateOrCreate on part_number / category code).
@@ -55,7 +57,7 @@ class PgmCatalogueSeeder extends Seeder
             if ($row['price_max'] !== null) {
                 $notes = "Catalogue price range: {$row['price']} – {$row['price_max']} {$row['currency']} (varies by size).";
             } elseif ($row['currency'] !== $base) {
-                $notes = "Catalogue price: {$row['price']} {$row['currency']} — set the selling price at the till.";
+                $notes = "Catalogue price: {$row['price']} {$row['currency']} — no USD list price; add one to the retail price list (until then the till prices it from cost).";
             }
 
             $part = Part::updateOrCreate(['part_number' => $row['part_number']], [
