@@ -22,6 +22,8 @@ class DemoSeeder extends Seeder
         }
 
         $this->call([
+            ReferenceDataSeeder::class,    // vehicle / motor-parts reference packs
+            WorkshopSeeder::class,         // labour code pack
             DemoUsersSeeder::class,        // one login per role
             CatalogueSeeder::class,        // synthetic catalogue + retail prices
             DemoPartsSeeder::class,        // a dozen real-style parts with opening stock
