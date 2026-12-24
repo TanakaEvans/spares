@@ -23,7 +23,7 @@ class PosTerminalService
     public function __construct(private readonly PricingService $pricing) {}
 
     /** Free-text / exact / category search, in-stock parts first. */
-    public function lookup(Branch $branch, ?Customer $customer, string $q = '', bool $exact = false, ?int $categoryId = null, int $limit = 20): Collection
+    public function lookup(Branch $branch, ?Customer $customer, string $q = '', bool $exact = false, ?int $categoryId = null, int $limit = 20, ?array $read = null): Collection
     {
         $query = Part::query()->active()->with(['category:id,name', 'supersededBy.newPart:id,part_number']);
 
@@ -36,7 +36,7 @@ class PosTerminalService
                 $query->whereIn('category_id', $ids);
             }
             if ($q !== '') {
-                $query->search($q);
+                Part::narrow($query, $read ?? app(CarNumbers::class)->read($q));
             }
             $query->orderByRaw('(SELECT CASE WHEN COALESCE(MAX(sl.qty_on_hand), 0) > 0 THEN 0 ELSE 1 END FROM stock_levels sl WHERE sl.part_id = parts.id AND sl.branch_id = ?)', [$branch->id])
                 ->orderBy('part_number')

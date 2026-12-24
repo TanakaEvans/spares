@@ -5,12 +5,13 @@ import navConfig from '@/nav/inventory';
 import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import ListToolbar from '@/Components/ListToolbar';
+import NumberRead from '@/Components/NumberRead';
 import RowActions from '@/Components/RowActions';
 import StatusBadge from '@/Components/StatusBadge';
 import { useListFilter } from '@/lib/listFilters';
 import { useDeleteRecord } from '@/lib/records';
 
-export default function PartsIndex({ parts, categories, brands = [], filters }) {
+export default function PartsIndex({ parts, categories, brands = [], filters, numberRead }) {
     const filter = useListFilter('inventory.parts.index', filters);
     const { confirmDelete, deleteDialog } = useDeleteRecord();
 
@@ -29,7 +30,7 @@ export default function PartsIndex({ parts, categories, brands = [], filters }) 
                 <ListToolbar
                     filters={filters}
                     onFilter={filter}
-                    searchPlaceholder="Part no, OEM no, barcode, description, cross-ref…"
+                    searchPlaceholder="Part no, vehicle, engine no, VIN, number plate…"
                     searchClass="w-80"
                     exportRoute="inventory.parts.export"
                 >
@@ -78,6 +79,7 @@ export default function PartsIndex({ parts, categories, brands = [], filters }) 
                         New Part
                     </Link>
                 </ListToolbar>
+                {numberRead && <div className="overflow-hidden rounded-lg"><NumberRead read={numberRead} onSearch={(search) => filter({ search })} /></div>}
 
                 <DataTable
                     columns={[

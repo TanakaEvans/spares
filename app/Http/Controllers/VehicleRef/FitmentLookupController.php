@@ -9,6 +9,7 @@ use App\Models\PartFitment;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
 use App\Models\VehicleVariant;
+use App\Services\CarNumbers;
 use App\Services\PosTerminalService;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
@@ -99,8 +100,13 @@ class FitmentLookupController extends Controller
     }
 
     /** Type-a-vehicle: "hilux 2.8", "corolla 2010", "1gd" → make/model/variant picks. */
-    public function vehicles(Request $request): JsonResponse
+    public function vehicles(Request $request, CarNumbers $numbers): JsonResponse
     {
+        $asked = trim((string) $request->query('q', ''));
+        $read = mb_strlen($asked) >= 4 ? $numbers->read($asked) : null;
+        if ($read && $read['found'] && ($cars = $this->byNumber($read)) !== []) {
+            return response()->json(['vehicles' => $cars]);
+        }
         $words = array_slice(preg_split('/\s+/', trim((string) $request->query('q', '')), -1, PREG_SPLIT_NO_EMPTY), 0, 4);
         if ($words === [] || mb_strlen(implode('', $words)) < 2) {
             return response()->json(['vehicles' => []]);
@@ -147,6 +153,22 @@ class FitmentLookupController extends Controller
         return response()->json([
             'vehicles' => $out->unique(fn ($v) => $v['make_id'].'|'.$v['model_id'].'|'.$v['variant_id'])->take(10)->values(),
         ]);
+    }
+
+    /** Cars to choose from when a VIN, number plate or engine number was typed. */
+    private function byNumber(array $read): array
+    {
+        ['fits' => $fits, 'found' => $found] = $read;
+        $car = fn (int $make, ?int $model, ?int $variant, ?int $year, string $hint) => ['make_id' => $make, 'model_id' => $model, 'variant_id' => $variant, 'year' => $year, 'label' => $this->label($make, $model, $variant, null), 'hint' => $hint];
+        if ($fits) {
+            return [$car($fits['make'], $fits['model'], $fits['variant'], $fits['year'], isset($found['car']) ? $found['car']['registration'] : ($found['sure'] ? $found['kind'] : 'check the car'))];
+        }
+        if (isset($found['engines'])) {
+            return PartFitment::whereIn('engine_code', $found['engines'])->whereNotNull('model_id')->groupBy('make_id', 'model_id')->orderByRaw('COUNT(*) DESC')->limit(10)->get(['make_id', 'model_id'])
+                ->map(fn ($f) => $car($f->make_id, $f->model_id, null, null, implode(', ', array_slice($found['engines'], 0, 2))))->all();
+        }
+
+        return collect($found['models'])->map(fn ($m) => $car($m['make_id'], $m['id'], null, null, 'choose the model'))->all();
     }
 
     private function label(?int $makeId, ?int $modelId, ?int $variantId, ?int $year): ?string

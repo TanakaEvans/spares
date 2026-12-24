@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\PartWords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,13 @@ class PartFitment extends Model
     ];
 
     protected $casts = ['confirmed' => 'boolean'];
+
+    protected static function booted(): void
+    {
+        $found = fn (self $f) => PartWords::keep([(int) $f->part_id]); // the car and the engine find the part
+        static::saved($found);
+        static::deleted($found);
+    }
 
     public function part(): BelongsTo
     {

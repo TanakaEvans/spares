@@ -41,6 +41,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState(null);
     const [results, setResults] = useState([]);
+    const [read, setRead] = useState(null); // a VIN, number plate or engine number, and the car it stands for
     const [loading, setLoading] = useState(false);
     const [highlight, setHighlight] = useState(0);
 
@@ -56,6 +57,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
 
     const scanRef = useRef(null);
     const timer = useRef(null);
+    const arrowed = useRef(null); // the words for which the cashier moved through the list
     const { qty: queryQty, term } = parseQuery(query);
     const totals = cartTotals(lines, vatRate);
     const dialogOpen = !!tenderMode || recallOpen || clearOpen || !!sale;
@@ -72,16 +74,18 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     // ── Live search / category browse ──
     useEffect(() => {
         clearTimeout(timer.current);
-        if (term.length < 2 && !category) { setResults([]); setLoading(false); return; }
+        if (term.length < 2 && !category) { setResults([]); setRead(null); setLoading(false); return; }
         setLoading(true);
+        let old = false; // an answer to words that are not there any more
         timer.current = setTimeout(async () => {
             try {
                 const json = await getJson('sales.pos.part-lookup', { q: term, customer_id: customer.id, ...(category ? { category_id: category.id } : {}) });
-                setResults(json.parts ?? []);
+                if (old) return;
+                setResults(json.parts ?? []); setRead(json.read ?? null);
                 setHighlight(0);
-            } catch { /* offline — keep prior results */ } finally { setLoading(false); }
+            } catch { /* offline — keep prior results */ } finally { if (!old) setLoading(false); }
         }, 180);
-        return () => clearTimeout(timer.current);
+        return () => { old = true; clearTimeout(timer.current); };
     }, [term, category?.id, customer.id]);
 
     // ── Cart operations ──
@@ -115,7 +119,9 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     /** Exact lookup by number/barcode (scanner Enter, supersession jump, tiles for trade pricing). */
     async function addByNumber(number, qty = 1) {
         try {
-            const hit = (await getJson('sales.pos.part-lookup', { q: number, exact: 1, customer_id: customer.id })).parts?.[0];
+            const json = await getJson('sales.pos.part-lookup', { q: number, exact: 1, customer_id: customer.id });
+            const hit = json.parts?.[0];
+            if (!hit && json.read) return false; // a car, not a part: its parts come up in the list
             if (hit) {
                 if (hit.superseded_by && stockState(hit, allowNegative).blocked) {
                     flash(`${hit.part_number} is out of stock and superseded by ${hit.superseded_by} — search that number.`, 'error');
@@ -221,19 +227,21 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
         const hasResults = results.length > 0 && (term.length >= 2 || category);
         if (e.key === 'ArrowDown') {
             e.preventDefault();
-            if (hasResults) setHighlight((h) => Math.min(h + 1, results.length - 1));
+            if (hasResults) { arrowed.current = term; setHighlight((h) => Math.min(h + 1, results.length - 1)); }
             else if (lines.length) setSelected((s) => (s === null ? 0 : Math.min(s + 1, lines.length - 1)));
         } else if (e.key === 'ArrowUp') {
             e.preventDefault();
-            if (hasResults) setHighlight((h) => Math.max(h - 1, 0));
+            if (hasResults) { arrowed.current = term; setHighlight((h) => Math.max(h - 1, 0)); }
             else if (lines.length) setSelected((s) => (s === null ? lines.length - 1 : Math.max(s - 1, 0)));
         } else if (e.key === 'Enter') {
             e.preventDefault();
+            // A scanner ends with Enter. The number of a car must never put the first part of the list in the sale.
+            if (!loading && read && !read.rest && arrowed.current !== term) { flash('Choose the part, or type it behind the number, for example "brake pad".'); return; }
             if (term.length < 2) { if (hasResults && results[highlight]) addPart(results[highlight], queryQty); return; }
             const exact = results.find((p) => p.part_number.toLowerCase() === term.toLowerCase());
             if (exact) addPart(exact, queryQty);
             else if (hasResults && results[highlight] && !loading) addPart(results[highlight], queryQty);
-            else { clearTimeout(timer.current); addByNumber(term, queryQty); }
+            else addByNumber(term, queryQty);
         } else if (e.key === 'Escape') {
             if (query || category) { e.stopPropagation(); setQuery(''); setCategory(null); }
         } else if (query === '' && selected !== null && lines[selected]) {
@@ -305,7 +313,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
                         <ScanBarcode className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-orange-500" />
                         <input
                             ref={scanRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onScanKey}
-                            placeholder="Scan a barcode, or type part number / OEM / vehicle + part…"
+                            placeholder="Scan, or type part number, vehicle + part, VIN, number plate or engine number…"
                             aria-label="Scan or search part" autoComplete="off" spellCheck={false}
                             className="w-full rounded-xl border-2 border-slate-200 bg-white py-3.5 pl-14 pr-28 text-lg shadow-sm focus:border-orange-500 focus:ring-orange-500"
                         />
@@ -315,7 +323,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
                     </div>
                     <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white">
                         <PartResults
-                            term={term} results={results} loading={loading} highlight={highlight} setHighlight={setHighlight}
+                            term={term} read={read} onSearch={(words) => { setQuery(words); refocus(); }} results={results} loading={loading} highlight={highlight} setHighlight={setHighlight}
                             category={category} onClearCategory={() => { setCategory(null); refocus(); }}
                             onAdd={(p) => (customer.is_walk_in ? addPart(p, queryQty) : addByNumber(p.part_number, queryQty))}
                             onUseReplacement={(n) => addByNumber(n, queryQty)}

@@ -103,3 +103,8 @@ Pairs with 1.6 Fitment Guide data capture in [tasks/01-inventory.md](01-inventor
 ## Deferred (Phase 6)
 - [ ] 8.7 Technical bulletins (`technical_bulletins` table, `vehicle-ref.bulletins.index` page, severity-based fitment warnings) — [spec](../modules/08-vehicle-parts-reference/8.7-technical-bulletins.md)
 - [ ] External data source integrations (TecDoc / CarQuery / NHTSA imports) beyond the local seed packs
+
+## Search by any number  ·  [spec](../modules/08-vehicle-parts-reference/8.4-fitment-guide.md#search-by-any-number)
+
+- [x] VIN, number plate, engine number, frame number, licence disc and serial number in every part search; brand, make, model, engine and chassis code in the word index `part_terms` (`SearchByCarNumberTest`, `PartSearchTest`) — done 2026-12-24
+- [ ] Functional pass by the counter staff with real VINs and engine numbers

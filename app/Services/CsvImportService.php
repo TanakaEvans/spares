@@ -94,6 +94,11 @@ class CsvImportService
      */
     public function import(string $file, array $map, callable $persist): array
     {
+        return PartWords::together(fn () => $this->load($file, $map, $persist));
+    }
+
+    private function load(string $file, array $map, callable $persist): array
+    {
         $handle = fopen($file, 'r');
         if ($handle === false) {
             return ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => [['row' => 0, 'message' => 'Could not open the uploaded file.']]];

@@ -21,6 +21,9 @@ Schedule::command('backup:run')->dailyAt('22:00')->name('nightly-backup')->witho
 // Nightly full integrity run, persisted; a red result notifies administrators.
 Schedule::command('health:run --trigger=scheduled')->dailyAt('06:00')->name('nightly-health')->withoutOverlapping();
 
+// Parts that were loaded or changed in bulk are found in every search again.
+Schedule::command('parts:index')->dailyAt('02:00')->name('nightly-part-index')->withoutOverlapping();
+
 // Housekeeping.
 Schedule::command('queue:prune-failed --hours=168')->weekly()->name('prune-failed-jobs');
 Schedule::command('auth:clear-resets')->daily();

@@ -42,9 +42,12 @@ class CatalogueFitmentService
         $fitments = $this->parse($text.' '.$spec);
 
         PartFitment::where('part_id', $part->id)->where('source', self::SOURCE)->delete();
-        foreach ($fitments as $f) {
-            PartFitment::create($f + ['part_id' => $part->id]);
-        }
+        PartFitment::withoutEvents(function () use ($fitments, $part) {
+            foreach ($fitments as $f) {
+                PartFitment::create($f + ['part_id' => $part->id]);
+            }
+        });
+        PartWords::keep([$part->id]); // once, not for each car
 
         return count($fitments);
     }

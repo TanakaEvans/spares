@@ -60,7 +60,7 @@ class PriceListController extends Controller
         $items = PriceListItem::where('price_list_id', $priceList->id)
             ->with('part:id,part_number,description')
             ->when($request->string('search')->toString(), fn ($q, $s) => $q->whereHas(
-                'part', fn ($x) => $x->where('part_number', 'like', "%{$s}%")->orWhere('description', 'like', "%{$s}%")
+                'part', fn ($x) => $x->search($s)
             ))
             ->join('parts', 'parts.id', '=', 'price_list_items.part_id')
             ->orderBy('parts.part_number')

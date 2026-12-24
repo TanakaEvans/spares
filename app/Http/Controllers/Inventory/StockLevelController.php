@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Inventory;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\Part;
 use App\Models\StockLevel;
+use App\Services\CarNumbers;
 use App\Support\ListExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -24,10 +26,7 @@ class StockLevelController extends Controller
                 ->join('parts', 'parts.id', '=', 'stock_levels.part_id')
                 ->select('stock_levels.*', 'parts.part_number', 'parts.description')
                 ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('stock_levels.branch_id', $id))
-                ->when($request->string('search')->toString(), fn ($q, $s) => $q->where(
-                    fn ($x) => $x->where('parts.part_number', 'like', "%{$s}%")
-                        ->orWhere('parts.description', 'like', "%{$s}%")
-                ))
+                ->when($request->string('search')->toString(), fn ($q, $s) => Part::narrow($q->whereNull('parts.deleted_at'), app(CarNumbers::class)->read($s), 'parts.id'))
                 ->when($request->boolean('below_reorder'), fn ($q) => $q
                     ->whereColumn('qty_on_hand', '<=', 'reorder_point')->where('reorder_point', '>', 0)),
             $request,

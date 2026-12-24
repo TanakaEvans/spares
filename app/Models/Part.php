@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\Auditable;
+use App\Services\CarNumbers;
+use App\Services\PartWords;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +30,15 @@ class Part extends Model
         'is_active' => 'boolean',
         'is_discontinued' => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $part) {
+            if ($part->wasRecentlyCreated || $part->wasChanged(['part_number', 'oem_number', 'barcode_ean', 'barcode_code128', 'description', 'brand_id'])) {
+                PartWords::keep([$part->id]);
+            }
+        });
+    }
 
     public function category(): BelongsTo
     {
@@ -82,27 +93,84 @@ class Part extends Model
 
     /**
      * The one part search (ui-rules §6): part number, OEM number, barcodes,
-     * description AND cross-reference numbers. Every word must match somewhere,
-     * in any order — "control arm i10" finds "CONTROL ARM - HYU I10 09- LH".
+     * description, cross-reference numbers, brand, and the cars and engines it
+     * fits. Every word must match somewhere, in any order — "control arm i10"
+     * finds "CONTROL ARM - HYU I10 09- LH". A VIN, number plate or engine
+     * number is read as the car it stands for (CarNumbers).
+     *
+     * @param  bool  $ourCars  false for people from outside: a plate must not tell them about somebody's car
      */
-    public function scopeSearch(Builder $query, string $term): Builder
+    public function scopeSearch(Builder $query, string $term, bool $ourCars = true): Builder
     {
-        $words = array_slice(preg_split('/\s+/', trim($term), -1, PREG_SPLIT_NO_EMPTY), 0, 6) ?: [''];
+        return self::narrow($query, app(CarNumbers::class)->read($term, $ourCars));
+    }
 
-        foreach ($words as $word) {
-            $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $word).'%';
-            $query->where(fn (Builder $q) => $q
-                ->where('part_number', 'like', $like)
-                ->orWhere('oem_number', 'like', $like)
-                ->orWhere('description', 'like', $like)
-                ->orWhere('barcode_ean', 'like', $like)
-                ->orWhere('barcode_code128', 'like', $like)
-                ->orWhereHas('crossReferences', fn (Builder $x) => $x->where('reference_number', 'like', $like))
-                ->orWhereHas('approvedSuppliers', fn (Builder $x) => $x->where('supplier_part_number', 'like', $like))
-            );
+    /**
+     * Only the parts that CarNumbers::read() asks for.
+     *
+     * @param  string|null  $key  the column with the id of the part, when the query is about something else
+     */
+    public static function narrow(Builder $query, array $read, ?string $key = null): Builder
+    {
+        if ($read['fits']) {
+            $car = $read['fits'];
+            $fits = PartFitment::forVehicle($car['make'], $car['model'], $car['variant'], $car['year']);
+            // A part of which we know only the make is not shown as one for this car, unless it names the model.
+            if ($car['model']) {
+                $name = VehicleModel::whereKey($car['model'])->value('name');
+                $fits->where(fn (Builder $q) => $q->where('model_id', $car['model'])->orWhereIn('part_id', PartWords::find(self::query(), [[$name => true]])->select('id')));
+            }
+            $query->whereIn($key ?? $query->qualifyColumn('id'), $fits->select('part_id'));
+        }
+        if ($engines = $read['engines'] ?? []) {
+            // "1KD" is also the end of the number of some bearing: the engine must be in the words or in the cars.
+            $of = $query->getModel() instanceof self ? $query->qualifyColumn('description') : 'parts.description';
+            $query->where(function (Builder $q) use ($engines, $of, $query, $key) {
+                foreach ($engines as $engine) {
+                    $q->orWhere($of, 'like', "%{$engine}%");
+                }
+                $q->orWhereIn($key ?? $query->qualifyColumn('id'), PartFitment::whereIn('engine_code', $engines)->select('part_id'));
+            });
         }
 
-        return $query;
+        return $read['fits'] && $read['asked'] === [] ? $query : PartWords::find($query, $read['asked'], $key);
+    }
+
+    /** @return list<array<string, bool>> each word of a search, with what may stand for it */
+    public static function wordsOf(string $term): array
+    {
+        return array_map(self::searchVariants(...), self::split($term));
+    }
+
+    private static function split(string $term): array
+    {
+        return array_slice(preg_split('/\s+/', trim($term), -1, PREG_SPLIT_NO_EMPTY), 0, 6) ?: [''];
+    }
+
+    /**
+     * The word, its singular, and the words that mean the same
+     * (config/search_synonyms.php).
+     *
+     * @return array<string, bool> word => must match as a whole word
+     */
+    private static function searchVariants(string $word): array
+    {
+        $variants = [$word => false];
+        $lower = mb_strtolower($word);
+        $singular = preg_match('/^[a-z]{2,}[^s]s$/', $lower) ? substr($lower, 0, -1) : $lower;
+        if ($singular !== $lower) {
+            $variants[$singular] = false;
+        }
+
+        foreach (config('search_synonyms', []) as $group) {
+            if (array_intersect([$lower, $singular], $group)) {
+                foreach ($group as $other) {
+                    $variants[$other] ??= mb_strlen($other) <= 3;
+                }
+            }
+        }
+
+        return $variants;
     }
 
     /**

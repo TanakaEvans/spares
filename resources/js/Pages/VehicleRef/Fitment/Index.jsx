@@ -139,7 +139,7 @@ function VehicleSearch({ onPick, autoFocus }) {
             <input
                 value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onFocus={() => hits.length && setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
                 autoFocus={autoFocus} autoComplete="off" spellCheck={false} aria-label="Type a vehicle"
-                placeholder="Type a vehicle — make, model, variant, engine code or year…"
+                placeholder="Type a vehicle, number plate, VIN or engine number…"
                 className="w-full rounded-xl border-2 border-slate-200 bg-white py-3 pl-12 pr-10 text-base shadow-sm focus:border-orange-500 focus:ring-orange-500"
             />
             {loading && <Loader2 className="absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400" />}

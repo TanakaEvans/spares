@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Support\LicenceDisc;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,7 @@ trait ListQuery
     /**
      * @param  array{
      *     searchable?: array<int,string>,
+     *     plates?: array<int,string>,  number plates and the like: "DKR 551 L" is found by "dkr551l"
      *     sortable?: array<string,string>,
      *     defaultSort?: array<string,string>,
      *     dateColumn?: string,
@@ -35,6 +37,10 @@ trait ListQuery
                     } else {
                         $q->orWhere($col, 'like', "%{$search}%");
                     }
+                }
+                $plain = LicenceDisc::plain($search);
+                foreach ($plain === '' ? [] : $config['plates'] ?? [] as $col) {
+                    $q->orWhereRaw("REPLACE(REPLACE(UPPER({$col}), ' ', ''), '-', '') LIKE ?", ["%{$plain}%"]);
                 }
             });
         }

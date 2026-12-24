@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Services\AuditLogService;
+use App\Services\CarNumbers;
 use App\Services\PosTerminalService;
 use App\Services\PricingService;
 use App\Services\SalesPostingService;
@@ -58,8 +59,11 @@ class PointOfSaleController extends Controller
         }
         $customer = $request->integer('customer_id') ? Customer::find($request->integer('customer_id')) : null;
 
+        $read = $q !== '' ? app(CarNumbers::class)->read($q) : null;
+
         return response()->json([
-            'parts' => $till->lookup($this->activeBranch($request), $customer, $q, $request->boolean('exact'), $categoryId, $categoryId ? 40 : 20),
+            'parts' => $till->lookup($this->activeBranch($request), $customer, $q, $request->boolean('exact'), $categoryId, $categoryId ? 40 : 20, $read),
+            'read' => $read['found'] ?? null, // a VIN, number plate or engine number, and what we made of it
         ]);
     }
 

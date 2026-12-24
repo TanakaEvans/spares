@@ -25,7 +25,8 @@ class VehicleController extends Controller
                 CustomerVehicle::with('customer:id,name', 'make:id,name', 'model:id,name'),
                 $request,
                 [
-                    'searchable' => ['registration', 'vin', 'customer.name'],
+                    'searchable' => ['registration', 'vin', 'engine_code', 'customer.name', 'make.name', 'model.name'],
+                    'plates' => ['registration', 'vin', 'engine_code'],
                     'sortable' => ['registration' => 'registration', 'year' => 'year', 'created_at' => 'created_at'],
                     'defaultSort' => ['registration' => 'asc'],
                 ]

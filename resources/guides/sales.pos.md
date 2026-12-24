@@ -10,6 +10,20 @@ The counter till. Find the part, build the sale, take payment, hand over the rec
 5. **Cash (F5)**, **Card (F6)** or **Account (F7)** — or **Split (F4)**. For cash, tap the note the customer handed over; the **change** shows in large digits. **Enter** completes the sale.
 6. The **Sale complete** screen shows the change to give. **Enter** prints the 80mm receipt, **A** the A4 invoice, **N** or **Esc** goes to the next customer.
 
+## Search by a number of the vehicle
+Type a **VIN, number plate, engine number or frame number**, or scan the licence disc. Add the part behind it: *"DKR551L brake pad"*. A line above the results says what the number was read as.
+
+| You type | The till shows |
+|----------|----------------|
+| Number plate or VIN of a registered vehicle (also the last 6 or more characters of the VIN) | Parts that fit that vehicle |
+| VIN of a vehicle that is not registered | The make. **Choose the model**: a VIN does not say it for most makes. Mercedes-Benz also gives the series, such as W203 |
+| Engine number, such as `1KD-7654321` | Parts that name that engine |
+| Frame number of a car built for Japan, such as `KDJ120-0012345` | Parts for that chassis |
+
+- A **yellow** line means it was worked out from the number: check the vehicle before you sell.
+- Register the vehicle, with its VIN, under [Workshop vehicles](route:workshop.vehicles.index). From then on its numbers find the right parts at once.
+- After a vehicle number alone, `Enter` adds nothing until you choose a part with the arrows or type what you need.
+
 ## Keyboard shortcuts
 | Key | Action |
 |-----|--------|

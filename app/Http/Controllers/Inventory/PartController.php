@@ -20,6 +20,7 @@ use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
 use App\Models\UnitOfMeasure;
 use App\Models\VehicleMake;
+use App\Services\CarNumbers;
 use App\Support\ListExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -98,6 +99,7 @@ class PartController extends Controller
             'parts' => $parts,
             'categories' => PartCategory::active()->orderBy('sort_order')->get(['id', 'name', 'parent_id']),
             'brands' => PartBrand::active()->orderBy('name')->get(['id', 'name']),
+            'numberRead' => app(CarNumbers::class)->read($request->string('search')->toString())['found'],
             'filters' => $this->listFilters($request, ['category_id', 'brand_id', 'status']),
         ]);
     }

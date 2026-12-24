@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { MapPin, ArrowRightLeft, Flame, LayoutGrid, X, SearchX, Loader2 } from 'lucide-react';
+import NumberRead from '@/Components/NumberRead';
 import { fmt, inclPrice, stockState, TONES } from './posMath';
 
 function Chip({ tone = 'slate', children }) {
@@ -58,7 +59,7 @@ function ResultRow({ part, active, onHover, onAdd, onUseReplacement, allowNegati
 }
 
 export default function PartResults({
-    term, results, loading, highlight, setHighlight, category, onClearCategory,
+    term, read, onSearch, results, loading, highlight, setHighlight, category, onClearCategory,
     onAdd, onUseReplacement, topSellers, categories, onBrowse, allowNegative, vatRate,
 }) {
     const searching = term.length >= 2 || category;
@@ -78,12 +79,13 @@ export default function PartResults({
                     </span>
                     <span>↑↓ choose · Enter add · in-stock first</span>
                 </div>
+                <NumberRead read={read} onSearch={onSearch} />
                 <div role="listbox" aria-label="Matching parts" className="flex-1 overflow-y-auto divide-y divide-slate-100">
                     {results.length === 0 && !loading ? (
                         <div className="flex h-full flex-col items-center justify-center p-8 text-center text-slate-400">
                             <SearchX className="mb-3 h-10 w-10" />
                             <p className="text-sm font-medium text-slate-600">No part matches.</p>
-                            <p className="mt-1 text-xs">Try fewer words, the vehicle + part type ("hilux brake pad"), the OEM number, or browse a category.</p>
+                            <p className="mt-1 text-xs">Try fewer words, the vehicle + part type ("hilux brake pad"), the OEM number, the engine number, or browse a category.</p>
                         </div>
                     ) : results.map((p, i) => (
                         <ResultRow key={p.id} part={p} active={i === highlight} onHover={() => setHighlight(i)}

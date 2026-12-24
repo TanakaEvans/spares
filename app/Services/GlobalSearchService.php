@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\CustomerVehicle;
 use App\Models\User;
+use App\Support\LicenceDisc;
 use Illuminate\Support\Facades\Route as RouteFacade;
 
 class GlobalSearchService
@@ -10,8 +12,8 @@ class GlobalSearchService
     /**
      * Grouped palette results. Prefix operators scope the search:
      *   > pages/actions only · u: users only
-     *   (p:/c:/d:/v: are reserved for parts/customers/documents/vehicles
-     *    and activate as those modules land.)
+     *   p: parts · v: cars of customers (number plate, VIN, engine number)
+     *   (c:/d: are reserved for customers/documents.)
      */
     public function search(string $query, User $user): array
     {
@@ -33,6 +35,10 @@ class GlobalSearchService
             if ($parts !== []) {
                 $groups[] = ['group' => 'Parts', 'items' => $parts];
             }
+        }
+
+        if (($scope === null || $scope === 'vehicles') && ($cars = $this->searchCars($query, $user)) !== []) {
+            $groups[] = ['group' => 'Cars', 'items' => $cars];
         }
 
         if ($scope === null || $scope === 'pages') {
@@ -71,6 +77,25 @@ class GlobalSearchService
                     fn ($l) => (float) $l->qty_on_hand - (float) $l->qty_reserved
                 )) > 0 ? "{$avail} in stock" : 'out of stock',
             ])
+            ->all();
+    }
+
+    /** Cars of our customers, for who may open them. */
+    private function searchCars(string $query, User $user): array
+    {
+        $number = LicenceDisc::plain($query);
+        $page = 'workshop.vehicles.show';
+        if (strlen($number) < 3 || ! $user->hasRouteAccess($page)) {
+            return [];
+        }
+
+        return CustomerVehicle::with('make:id,name', 'model:id,name', 'customer:id,name')->where('is_active', true)
+            ->where(function ($q) use ($number) {
+                foreach (['registration', 'vin', 'engine_code'] as $column) {
+                    $q->orWhereRaw("REPLACE(REPLACE(UPPER({$column}), ' ', ''), '-', '') LIKE ?", ["%{$number}%"]);
+                }
+            })->latest('id')->limit(6)->get()
+            ->map(fn (CustomerVehicle $c) => ['type' => 'vehicle', 'label' => $c->label(), 'icon' => 'car', 'url' => route($page, $c->id), 'hint' => $c->customer?->name])
             ->all();
     }
 
