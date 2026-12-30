@@ -95,7 +95,7 @@ class WorkshopSetupController extends Controller
 
     // ── Packages: the kits with labour in them ───────────────────────────
 
-    public function packages(Request $request): Response|StreamedResponse
+    public function packages(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $may = $request->user()->hasRouteAccess('sales.kits.edit');
 

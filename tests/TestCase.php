@@ -25,6 +25,11 @@ abstract class TestCase extends BaseTestCase
     public function createApplication()
     {
         $app = parent::createApplication();
+        // Tests empty the database. With a cached config they would get the real one, so stop before they can.
+        $db = $app['config']->get('database.connections.'.$app['config']->get('database.default').'.database');
+        if ($db !== ':memory:' && ! preg_match('/test(ing)?$/', (string) $db)) {
+            throw new \RuntimeException("Tests would empty the database [{$db}]. Run: php artisan config:clear");
+        }
         if ($this->everythingOn) {
             config(['features' => collect(config('features'))->map(fn (array $f, string $key) => in_array($key, self::WAYS_OF_WORKING, true) ? ['default' => ['spares' => false, 'both' => false, 'workshop' => false]] + $f : ['default' => ['spares' => true, 'both' => true, 'workshop' => true]] + $f)->all()]);
         }

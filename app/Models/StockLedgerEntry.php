@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 class StockLedgerEntry extends Model
 {
@@ -22,6 +23,14 @@ class StockLedgerEntry extends Model
         'unit_cost' => 'decimal:4',
         'running_balance' => 'decimal:2',
     ];
+
+    /** The history of stock is written once. A mistake is put right with a new movement. */
+    protected static function booted(): void
+    {
+        $no = fn () => throw new LogicException('A stock movement cannot be changed or removed. Post a new one.');
+        static::updating($no);
+        static::deleting($no);
+    }
 
     public function part(): BelongsTo
     {

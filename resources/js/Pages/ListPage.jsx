@@ -8,22 +8,24 @@ import ModuleLayout from '@/Layouts/ModuleLayout';
 import { NAVS, activeItem, home } from '@/nav';
 
 /** Any list with nothing special about it; what is in it comes from App\Support\ListPage. */
-export default function ListPage({ menu, columns, rows, pages = null, filters, search = null, dates = false, tiles = [], buttons = [], note = null, empty = 'Nothing here yet.', pick = null }) {
+export default function ListPage({ menu, columns, rows, pages = null, filters, search = null, dates = false, tiles = [], buttons = [], note = null, empty = 'Nothing here yet.', pick = null, picks = [] }) {
     useCan();
     const current = route().current() ?? '';
     const nav = [home, ...NAVS].find((n) => n.moduleKey === menu);
     const label = activeItem(nav, current)?.label ?? nav.moduleLabel;
     const filter = useListFilter(current, filters);
-    const file = route(current, { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), format: 'csv' });
+    const file = (format) => route(current, { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)), format });
     const tools = (
         <>
-            {pick && (
-                <Select value={filters[pick.key] ?? ''} onChange={(e) => filter({ [pick.key]: e.target.value })} aria-label={pick.label} className="min-h-[2.625rem] rounded-lg border border-slate-300 bg-white px-3 text-sm">
-                    <option value="">{pick.label}</option>
-                    {Object.entries(pick.options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            {[...(pick ? [pick] : []), ...picks].map((p) => (
+                <Select key={p.key} value={filters[p.key] ?? ''} onChange={(e) => filter({ [p.key]: e.target.value })} aria-label={p.label} className="min-h-[2.625rem] rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    <option value="">{p.label}</option>
+                    {(Array.isArray(p.options) ? p.options : Object.entries(p.options)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                 </Select>
-            )}
-            <a href={file} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">Excel (CSV)</a>
+            ))}
+            {[['xlsx', 'Excel'], ['pdf', 'PDF'], ['csv', 'CSV']].map(([format, text]) => (
+                <a key={format} href={file(format)} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">{text}</a>
+            ))}
         </>
     );
     return (

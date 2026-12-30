@@ -3,7 +3,7 @@ import SearchInput from '@/Components/SearchInput';
 
 /**
  * The standard list-toolbar: search, optional date range, optional export
- * (CSV/PDF via the matching `*.export` route which honours the same filters),
+ * (Excel/CSV/PDF via the matching `*.export` route which honours the same filters),
  * plus a `children` slot for the screen's own filters (status pills, selects).
  *
  * `filters` + `onFilter` come from `useListFilter` — the URL stays the source
@@ -68,6 +68,9 @@ export default function ListToolbar({
             {exportRoute && (
                 <div className="ml-auto flex items-center gap-1.5" title={`Download the filtered list${exportFilename ? ` (${exportFilename})` : ''}`}>
                     <Download className="w-4 h-4 text-slate-600" />
+                    <a href={exportUrl('xlsx')} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">
+                        Excel
+                    </a>
                     <a href={exportUrl('csv')} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">
                         CSV
                     </a>

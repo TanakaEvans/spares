@@ -30,17 +30,17 @@ class WorkshopQueueController extends Controller
 
     // ── Quotations ───────────────────────────────────────────────────────
 
-    public function estimates(Request $request): Response|StreamedResponse
+    public function estimates(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return $this->quotations($request, $request->string('status')->toString() ?: null);
     }
 
-    public function waiting(Request $request): Response|StreamedResponse
+    public function waiting(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return $this->quotations($request, 'sent');
     }
 
-    private function quotations(Request $request, ?string $status): Response|StreamedResponse
+    private function quotations(Request $request, ?string $status): Response|\Symfony\Component\HttpFoundation\Response
     {
         $all = $request->routeIs('workshop.estimates.index');
 
@@ -62,7 +62,7 @@ class WorkshopQueueController extends Controller
 
     // ── Work by others, parts, history ───────────────────────────────────
 
-    public function outside(Request $request): Response|StreamedResponse
+    public function outside(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $open = $request->string('show')->toString();
 
@@ -80,7 +80,7 @@ class WorkshopQueueController extends Controller
             ]);
     }
 
-    public function issued(Request $request): Response|StreamedResponse
+    public function issued(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'inventory', [
             ListPage::col('at', 'When', 'time', sort: 'issued_at'), ListPage::col('part_number', 'Part', link: 'part'), ListPage::col('description', 'Description'), ListPage::col('qty', 'How many', 'number'), ListPage::col('job_number', 'Job', link: 'job'),
@@ -93,7 +93,7 @@ class WorkshopQueueController extends Controller
         ]);
     }
 
-    public function history(Request $request): Response|StreamedResponse
+    public function history(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $mine = app(BranchContext::class)->seen();
 
@@ -106,7 +106,7 @@ class WorkshopQueueController extends Controller
         ]);
     }
 
-    public function comebacks(Request $request): Response|StreamedResponse
+    public function comebacks(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'workshop', [
             ListPage::col('job_number', 'Job', link: 'job'), ListPage::col('plate', 'Car', link: 'vehicle'), ListPage::col('customer', 'Customer', link: 'customer'), ListPage::col('fault', 'What is wrong'),
@@ -120,7 +120,7 @@ class WorkshopQueueController extends Controller
 
     // ── The end of the line ──────────────────────────────────────────────
 
-    public function quality(Request $request, JobCheckService $checks): Response|StreamedResponse
+    public function quality(Request $request, JobCheckService $checks): Response|\Symfony\Component\HttpFoundation\Response
     {
         $may = $request->user()->hasRouteAccess('workshop.jobs.transition');
 
@@ -135,7 +135,7 @@ class WorkshopQueueController extends Controller
         ]);
     }
 
-    public function ready(Request $request): Response|StreamedResponse
+    public function ready(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $rows = $this->queues->ready()->with([...self::WITH, 'invoice:id,document_number,total_incl', 'billTo:id,name']);
 
@@ -157,7 +157,7 @@ class WorkshopQueueController extends Controller
         ]);
     }
 
-    public function handover(Request $request): Response|StreamedResponse
+    public function handover(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'workshop', [
             ListPage::col('left', 'Left', 'time'), ListPage::col('plate', 'Car', link: 'vehicle'), ListPage::col('customer', 'Customer', link: 'customer'), ListPage::col('taken_by', 'Taken by'), ListPage::col('with_it', 'Given back with it'), ListPage::col('job_number', 'Job', link: 'job'), ListPage::col('invoice_number', 'Invoice', link: 'invoice'),

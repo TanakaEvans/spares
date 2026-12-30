@@ -36,7 +36,7 @@ class HomeController extends Controller
     }
 
     /** What happened lately, put together from the documents themselves. */
-    public function activity(Request $request, CurrencyService $money): Response|StreamedResponse
+    public function activity(Request $request, CurrencyService $money): Response|\Symfony\Component\HttpFoundation\Response
     {
         $rows = collect();
         $add = function (string $route, callable $get) use ($request, &$rows) {
@@ -64,7 +64,7 @@ class HomeController extends Controller
         ], $rows->sortByDesc('at')->take(150)->values(), ['empty' => 'Nothing happened yet that you may see.']);
     }
 
-    public function notifications(Request $request): Response|StreamedResponse
+    public function notifications(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'home', [
             ListPage::col('at', 'When', 'time'), ListPage::col('title', 'Message'), ListPage::col('message', 'More'), ListPage::col('state', 'Read'),

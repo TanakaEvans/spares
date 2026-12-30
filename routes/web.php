@@ -548,6 +548,7 @@ Route::middleware(['auth', EnsurePasswordIsChanged::class, EnsureHasRole::class]
         Route::post('health/refresh', [StockHealthController::class, 'refresh'])->name('health.refresh')->defaults('description', 'Work out stock health again');
 
         Route::get('overview', [StockOverviewController::class, 'dashboard'])->name('overview')->defaults('description', 'Stock in one view');
+        Route::get('reconciliation', [\App\Http\Controllers\Inventory\StockReconciliationController::class, 'index'])->name('reconciliation.index')->defaults('description', 'Check stock against the documents');
         Route::get('movements', [StockOverviewController::class, 'movements'])->name('movements.index')->defaults('description', 'Everything that went in or out of stock');
         Route::get('adjustments', [StockMovementController::class, 'adjustments'])->name('adjustments.index');
         Route::get('adjustments/export', [StockMovementController::class, 'exportAdjustments'])->name('adjustments.export')->defaults('description', 'Export stock adjustments');

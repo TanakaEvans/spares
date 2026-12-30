@@ -9,8 +9,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -24,6 +26,8 @@ final class ListPage
     /** Rows in one file. */
     private const MOST = 5000;
 
+    private const FILES = ['csv', 'xlsx', 'pdf'];
+
     /** @param  string  $type  text, link, date, time, number, money, percent or status */
     public static function col(string $key, string $label, string $type = 'text', ?string $link = null, ?string $sort = null): array
     {
@@ -34,7 +38,7 @@ final class ListPage
      * @param  Builder|Collection|array  $rows  a query (pages, search, sort) or rows that are ready
      * @param  array{map?:Closure, searchable?:list<string>, search?:string, date?:string, dates?:bool, sort?:array<string,string>, empty?:string, tiles?:list<array>, buttons?:list<array>, note?:string, filters?:array, pick?:array}  $more
      */
-    public static function show(Request $request, string $menu, array $columns, Builder|Collection|array $rows, array $more = []): Response|StreamedResponse
+    public static function show(Request $request, string $menu, array $columns, Builder|Collection|array $rows, array $more = []): Response|HttpResponse
     {
         // A column somebody may not see is left out, not shown empty.
         if (HideCost::hides($request)) {
@@ -52,13 +56,13 @@ final class ListPage
                 'searchable' => $more['searchable'] ?? [], 'dateColumn' => $more['date'] ?? null, 'defaultSort' => $more['sort'] ?? null,
                 'sortable' => collect($columns)->filter(fn ($c) => isset($c['column']))->pluck('column', 'key')->all(),
             ]));
-            if ($request->query('format') === 'csv') {
+            if (in_array($request->query('format'), self::FILES, true)) {
                 return self::file($request, $columns, $query->limit(self::MOST)->get()->map($map));
             }
             $pages = $query->pages(25)->withQueryString()->through($map);
         } else {
             $rows = collect($rows)->map($map)->values();
-            if ($request->query('format') === 'csv') {
+            if (in_array($request->query('format'), self::FILES, true)) {
                 return self::file($request, $columns, $rows);
             }
         }
@@ -68,7 +72,7 @@ final class ListPage
             'rows' => $pages ? $pages->items() : $rows, 'pages' => $pages,
             'filters' => $list->listFilters($request, array_keys($more['filters'] ?? [])) + ($more['filters'] ?? []),
             'search' => ($more['searchable'] ?? []) ? ($more['search'] ?? 'Search…') : null, 'dates' => isset($more['date']) || ($more['dates'] ?? false),
-        ] + array_intersect_key($more, array_flip(['tiles', 'buttons', 'note', 'empty', 'pick'])));
+        ] + array_intersect_key($more, array_flip(['tiles', 'buttons', 'note', 'empty', 'pick', 'picks'])));
     }
 
     /** The days of a report: what was chosen, or this month. @return array{0:string,1:string} */
@@ -85,11 +89,13 @@ final class ListPage
         return [$day('date_from', now()->startOfMonth()), $day('date_to', now())];
     }
 
-    private static function file(Request $request, array $columns, Collection $rows): StreamedResponse
+    private static function file(Request $request, array $columns, Collection $rows): HttpResponse
     {
         $columns = array_values(array_filter($columns, fn ($c) => $c['label'] !== ''));
 
-        return CsvExport::download(str_replace('.', '-', (string) $request->route()->getName()).'-'.now()->toDateString(),
+        $name = (string) $request->route()->getName();
+
+        return ListExport::respond($request, str_replace('.', '-', $name).'-'.now()->toDateString(), Str::headline(str_replace(['.index', '.'], ['', ' '], $name)),
             array_column($columns, 'label'), $rows->map(fn ($r) => array_map(fn ($c) => $r[$c['key']] ?? '', $columns)));
     }
 }

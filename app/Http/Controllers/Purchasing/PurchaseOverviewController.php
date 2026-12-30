@@ -48,7 +48,7 @@ class PurchaseOverviewController extends Controller
         ]);
     }
 
-    public function history(Request $request): Response|StreamedResponse
+    public function history(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'purchasing', [
             ListPage::col('date', 'Came in', 'date'), ListPage::col('grn_number', 'Delivery', link: 'grn'), ListPage::col('supplier', 'Supplier', link: 'supplier'), ListPage::col('part_number', 'Part', link: 'part'), ListPage::col('description', 'Description'),

@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * One entry point for list-screen exports: `?format=pdf` renders a branded
- * list PDF, anything else streams a CSV. Keeps every "Export" button consistent.
+ * list PDF, `?format=xlsx` an Excel file, anything else streams a CSV. Keeps every "Export" button consistent.
  */
 class ListExport
 {
@@ -30,6 +30,10 @@ class ListExport
                 'rows' => is_array($rows) ? $rows : iterator_to_array($rows instanceof \IteratorAggregate ? $rows->getIterator() : $rows, false),
                 'generatedAt' => now()->format('d M Y H:i'),
             ])->stream("{$filename}.pdf");
+        }
+
+        if ($request->query('format') === 'xlsx' && ! ($rows instanceof ListRows && $rows->count() > ListRows::AT_ONCE)) {
+            return XlsxExport::download($filename, $headers, $rows);
         }
 
         if ($rows instanceof ListRows && $rows->count() > ListRows::AT_ONCE && ($later = app(Background::class)->later($request, $title))) {

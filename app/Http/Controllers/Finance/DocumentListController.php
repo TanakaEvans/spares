@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Invoices and credit notes as the books see them: of the counter and the workshop together. They are made in Sell and Workshop. */
 class DocumentListController extends Controller
 {
-    public function invoices(Request $request, WorkshopQueues $queues): Response|StreamedResponse
+    public function invoices(Request $request, WorkshopQueues $queues): Response|\Symfony\Component\HttpFoundation\Response
     {
         $show = in_array($request->query('show'), ['unpaid', 'workshop'], true) ? $request->query('show') : null;
         $unpaid = fn ($q) => $q->selectRaw('p.document_id')->from('sales_payments as p')->where('p.method', 'account')->where('p.settled', false);
@@ -33,7 +33,7 @@ class DocumentListController extends Controller
         ]);
     }
 
-    public function creditNotes(Request $request): Response|StreamedResponse
+    public function creditNotes(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'finance', [
             ListPage::col('date', 'Day', 'date', sort: 'document_date'), ListPage::col('note_number', 'Credit note', link: 'credit_note', sort: 'document_number'), ListPage::col('customer', 'Customer', link: 'customer'), ListPage::col('invoice_number', 'For invoice', link: 'invoice'), ListPage::col('how', 'Given back'), ListPage::col('reason', 'Why'), ListPage::col('total', 'Total', 'money', sort: 'total_incl'),

@@ -55,7 +55,7 @@ class WorkshopOverviewController extends Controller
         ]);
     }
 
-    public function activity(Request $request): Response|StreamedResponse
+    public function activity(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'workshop', [
             ListPage::col('at', 'When', 'time'), ListPage::col('job_number', 'Job', link: 'job'), ListPage::col('plate', 'Car', link: 'vehicle'), ListPage::col('text', 'What happened'), ListPage::col('by', 'Who'),

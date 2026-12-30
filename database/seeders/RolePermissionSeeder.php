@@ -64,7 +64,7 @@ class RolePermissionSeeder extends Seeder
             'purchasing.*', 'suppliers.*', 'inventory.reorder.*', 'inventory.asked-for.*', 'inventory.parts.*',
             'inventory.health.*', 'inventory.stock.index', 'inventory.stock.export', 'inventory.stock.reorder-levels',
             'inventory.categories.index', 'inventory.brands.index', 'inventory.serials.*',
-            'reports.suppliers.*', 'reports.inventory.*', 'inventory.overview', 'inventory.movements.index', 'imports.*',
+            'reports.suppliers.*', 'reports.inventory.*', 'inventory.overview', 'inventory.movements.index', 'inventory.reconciliation.index', 'imports.*',
             'inventory.labels.*',
         ],
         'Accountant' => [

@@ -5,9 +5,10 @@ import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import ListToolbar from '@/Components/ListToolbar';
+import StockFilterBar from './Filters';
 import { useListFilter } from '@/lib/listFilters';
 
-export default function StockIndex({ levels, branches, filters, totalValue }) {
+export default function StockIndex({ levels, branches, categories, brands, suppliers, bins, filters, totalValue, totalUnits }) {
     const filter = useListFilter('inventory.stock.index', filters);
 
     return (
@@ -29,22 +30,15 @@ export default function StockIndex({ levels, branches, filters, totalValue }) {
                     searchClass="w-72"
                     exportRoute="inventory.stock.export"
                 >
-                    <label className="flex items-center gap-2 text-sm text-slate-600">
-                        <input
-                            type="checkbox"
-                            checked={!!filters.below_reorder}
-                            onChange={(e) => filter({ below_reorder: e.target.checked ? 1 : '' })}
-                            className="rounded border-slate-300 text-orange-600 focus:ring-orange-500"
-                        />
-                        Running low only
-                    </label>
                     <div className="text-sm text-slate-500 ml-auto">
-                        Total stock value:{' '}
+                        {levels.total} lines, {totalUnits} units. Value:{' '}
                         <span className="font-bold text-slate-800 tabular-nums">
                             <MoneyDisplay amount={totalValue} />
                         </span>
                     </div>
                 </ListToolbar>
+
+                <StockFilterBar filters={filters} filter={filter} branches={branches} categories={categories} brands={brands} suppliers={suppliers} bins={bins} />
 
                 <DataTable
                     columns={[

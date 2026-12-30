@@ -17,6 +17,7 @@ use App\Models\StockLevel;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Services\ApprovalService;
 use App\Services\BranchContext;
 use App\Services\BusinessRules;
@@ -449,7 +450,9 @@ class StockMovementController extends Controller
             'reorder_qty' => ['required', 'numeric', 'gte:0'],
         ]);
 
+        $before = $level->only('reorder_point', 'reorder_qty');
         $level->update($data);
+        app(AuditLogService::class)->record('stock.lowest_quantity', $level, $before, $level->only('reorder_point', 'reorder_qty'), $level->part?->part_number);
 
         return back()->with('success', 'Lowest quantities updated.');
     }

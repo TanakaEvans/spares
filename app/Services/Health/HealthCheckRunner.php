@@ -17,6 +17,7 @@ use App\Models\PurchaseOrder;
 use App\Models\StockLevel;
 use App\Models\Supplier;
 use App\Models\TillShift;
+use App\Services\StockReconciliation;
 use App\Services\Assets;
 use App\Services\BookTotals;
 use App\Services\Companies;
@@ -67,6 +68,7 @@ class HealthCheckRunner
             fn () => $this->fiscal(),
             fn () => $this->perCompany($this->openPeriod(...)),
             fn () => $this->stockIntegrity(),
+            fn () => $this->stockDocuments(),
             fn () => $this->negativeStock(),
             fn () => $this->staleDraftPos(),
             fn () => $this->plannedPrices(),
@@ -345,6 +347,17 @@ class HealthCheckRunner
             ? new HealthResult('stock_integrity', 'Stock', 'Stock levels = ledger sums', 'ok', 'Every level matches its ledger.')
             : new HealthResult('stock_integrity', 'Stock', 'Stock levels = ledger sums', 'fail',
                 "{$mismatches->count()} part/branch level(s) drifted from the ledger.", link: 'inventory.stock.index');
+    }
+
+    /** Every movement has its document and every document its movement, and no line of the history is missing. */
+    private function stockDocuments(): HealthResult
+    {
+        $wrong = app(StockReconciliation::class)->problems()->count();
+
+        return $wrong === 0
+            ? new HealthResult('stock_documents', 'Stock', 'Stock agrees with the documents', 'ok', 'Sales, jobs, receipts, corrections and moves all match the stock history.')
+            : new HealthResult('stock_documents', 'Stock', 'Stock agrees with the documents', 'fail',
+                "{$wrong} thing(s) do not agree. Open Stock Reconciliation.", link: 'inventory.reconciliation.index');
     }
 
     private function negativeStock(): HealthResult

@@ -37,7 +37,7 @@ class ReportListController extends Controller
 
     // ── Sales ────────────────────────────────────────────────────────────
 
-    public function sales(Request $request): Response|StreamedResponse
+    public function sales(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $base = SalesDocument::seen()->where('document_type', 'invoice')->where('status', 'posted')->fromDay('document_date', $from)->untilDay('document_date', $to);
@@ -52,7 +52,7 @@ class ReportListController extends Controller
         ]);
     }
 
-    public function customers(Request $request, ReportService $reports): Response|StreamedResponse
+    public function customers(Request $request, ReportService $reports): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = collect($reports->salesByCustomer($from, $to, 1000, $this->branch()));
@@ -63,7 +63,7 @@ class ReportListController extends Controller
 
     // ── Buying and stock ─────────────────────────────────────────────────
 
-    public function purchases(Request $request): Response|StreamedResponse
+    public function purchases(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = DB::table('grn_lines as l')->join('goods_received_notes as g', 'g.id', '=', 'l.grn_id')->join('parts as p', 'p.id', '=', 'l.part_id')->join('suppliers as s', 's.id', '=', 'g.supplier_id')->where('g.status', 'posted')
@@ -74,7 +74,7 @@ class ReportListController extends Controller
             $rows->map(fn ($r) => ['id' => "{$r->part}-{$r->supplier_id}", 'part_number' => $r->part_number, 'part_number_id' => $r->part, 'description' => $r->description, 'supplier' => $r->supplier, 'supplier_id' => $r->supplier_id, 'qty' => (float) $r->qty, 'average_cost' => (float) $r->qty > 0 ? round($r->total / $r->qty, 2) : 0.0, 'total_cost' => round((float) $r->total, 2)]));
     }
 
-    public function movements(Request $request): Response|StreamedResponse
+    public function movements(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = DB::table('stock_ledger')->fromDay('created_at', $from)->untilDay('created_at', $to)->when($this->branch(), fn ($q, $b) => $q->whereIn('branch_id', (array) $b))
@@ -84,7 +84,7 @@ class ReportListController extends Controller
             $rows->map(fn ($r) => ['id' => $r->t, 'kind' => StockOverviewController::SAY[$r->t] ?? Str::headline($r->t), 'times' => (int) $r->n, 'came' => (float) $r->came, 'gone' => (float) $r->gone, 'value' => round((float) $r->v, 2)])->sortBy('kind')->values(), ['note' => 'Each single movement is under Stock, Stock Movements.']);
     }
 
-    public function adjustments(Request $request): Response|StreamedResponse
+    public function adjustments(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
 
@@ -101,13 +101,13 @@ class ReportListController extends Controller
         ]);
     }
 
-    public function low(Request $request, ReorderService $reorder): Response|StreamedResponse
+    public function low(Request $request, ReorderService $reorder): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'reports', [ListPage::col('part_number', 'Part', link: 'part'), ListPage::col('description', 'Description'), ListPage::col('branch', 'Branch'), ListPage::col('available', 'Free', 'number'), ListPage::col('reorder_point', 'Lowest number', 'number'), ListPage::col('coming', 'On its way', 'number'), ListPage::col('suggested_qty', 'Suggested order', 'number')],
             $reorder->belowReorder($this->branch())->map(fn ($r) => $r + ['id' => $r['stock_level_id'], 'part_number_id' => $r['part_id']])->values(), ['empty' => 'Nothing is running low. Only parts with a lowest number are watched.']);
     }
 
-    public function consumption(Request $request): Response|StreamedResponse
+    public function consumption(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         // What came back, to the counter or from a job, is taken off again.
@@ -120,7 +120,7 @@ class ReportListController extends Controller
 
     // ── Workshop ─────────────────────────────────────────────────────────
 
-    public function register(Request $request): Response|StreamedResponse
+    public function register(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
 
@@ -133,7 +133,7 @@ class ReportListController extends Controller
         ]);
     }
 
-    public function status(Request $request): Response|StreamedResponse
+    public function status(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = JobCard::seen()->fromDay('created_at', $from)->untilDay('created_at', $to)->toBase()->groupBy('status')->selectRaw('status, COUNT(*) as n, MIN(created_at) as first')->get()->keyBy('status');
@@ -144,7 +144,7 @@ class ReportListController extends Controller
                 'actions' => $request->user()->hasRouteAccess('workshop.jobs.index') ? [['label' => 'Show', 'href' => route('workshop.jobs.index', ['status' => $s])]] : []])->values(), ['tiles' => [$this->tile('Jobs opened', $all)]]);
     }
 
-    public function revenue(Request $request): Response|StreamedResponse
+    public function revenue(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = DB::table('job_cards as j')->join('sales_documents as d', 'd.id', '=', 'j.sales_document_id')->join('sales_document_lines as l', 'l.document_id', '=', 'd.id')->where('d.status', 'posted')->fromDay('d.document_date', $from)->untilDay('d.document_date', $to)
@@ -156,7 +156,7 @@ class ReportListController extends Controller
             ['tiles' => [$this->tile('Jobs invoiced', $rows->sum('jobs')), $this->tile('Labour', $rows->sum('labour'), 'money'), $this->tile('Parts and the rest', $rows->sum('parts'), 'money'), $this->tile('Together, without VAT', $rows->sum('together'), 'money')]]);
     }
 
-    public function technicians(Request $request, TargetService $targets): Response|StreamedResponse
+    public function technicians(Request $request, TargetService $targets): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $done = JobCard::seen()->whereIn('status', self::DONE)->fromDay('completed_at', $from)->untilDay('completed_at', $to)->whereNotNull('technician_id')->toBase()->groupBy('technician_id')
@@ -169,7 +169,7 @@ class ReportListController extends Controller
             ['note' => 'A car that came back counts for whoever did the first job. Work done free of charge is not in the hours sold.']);
     }
 
-    public function utilisation(Request $request, ClockingService $clock): Response|StreamedResponse
+    public function utilisation(Request $request, ClockingService $clock): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
 
@@ -177,7 +177,7 @@ class ReportListController extends Controller
             collect($clock->figures($from, $to, $this->branch()))->map(fn ($r) => $r + ['name_id' => $r['id']]), ['empty' => 'No hours in these days. They come from the clock on My Jobs.', 'note' => 'Above 100% sold: faster than the time on the price list.']);
     }
 
-    public function jobParts(Request $request): Response|StreamedResponse
+    public function jobParts(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $base = JobCardPart::where('status', 'issued')->fromDay('issued_at', $from)->untilDay('issued_at', $to)->whereHas('jobCard', fn ($q) => $q->seen());
@@ -189,7 +189,7 @@ class ReportListController extends Controller
                 'tiles' => array_values(array_filter([$this->tile('Parts used', (float) $sum->n), $request->user()->mayUse('see.cost') ? $this->tile('What they cost', (float) $sum->v, 'money') : null]))]);
     }
 
-    public function outsourced(Request $request): Response|StreamedResponse
+    public function outsourced(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
 
@@ -199,7 +199,7 @@ class ReportListController extends Controller
                 'searchable' => ['outside_by', 'description', 'jobCard.job_number'], 'search' => 'Business, work or job…']);
     }
 
-    public function vehicles(Request $request): Response|StreamedResponse
+    public function vehicles(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $rows = JobCard::seen()->whereIn('job_cards.status', self::DONE)->whereNotNull('job_cards.vehicle_id')->fromDay('completed_at', $from)->untilDay('completed_at', $to)->toBase()->leftJoin('sales_documents as d', 'd.id', '=', 'job_cards.sales_document_id')
@@ -210,7 +210,7 @@ class ReportListController extends Controller
             $rows->map(fn ($r) => ['id' => $r->id, 'plate' => $r->registration, 'plate_id' => $r->id, 'customer' => $r->name, 'customer_id' => $r->customer_id, 'visits' => (int) $r->n, 'last' => substr((string) $r->last, 0, 10), 'total' => round((float) $r->total, 2), 'next' => $r->next ? substr((string) $r->next, 0, 10) : null]), ['note' => 'Click a car to see everything that was done to it.']);
     }
 
-    public function comebacks(Request $request): Response|StreamedResponse
+    public function comebacks(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $back = JobCard::seen()->whereNotNull('comeback_of_id')->fromDay('created_at', $from)->untilDay('created_at', $to)->with('vehicle:id,registration', 'customer:id,name', 'comebackOf.technician:id,name', 'labours', 'parts', 'timeLogs.technician:id,cost_rate')->latest('id')->limit(1000)->get();
@@ -225,7 +225,7 @@ class ReportListController extends Controller
 
     // ── Money ────────────────────────────────────────────────────────────
 
-    public function suppliers(Request $request, WeOweService $owe): Response|StreamedResponse
+    public function suppliers(Request $request, WeOweService $owe): Response|\Symfony\Component\HttpFoundation\Response
     {
         $rows = $owe->rows($this->branch());
 
@@ -233,7 +233,7 @@ class ReportListController extends Controller
             $rows->map(fn ($r) => ['id' => $r['supplier_id'], 'name_id' => $r['supplier_id'], 'open' => count($r['items'])] + array_diff_key($r, ['items' => 1])), ['tiles' => [$this->tile('We owe', $rows->sum('total'), 'money'), $this->tile('Late', $rows->sum('late'), 'money')], 'empty' => 'We owe nobody anything.']);
     }
 
-    public function receipts(Request $request): Response|StreamedResponse
+    public function receipts(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         [$from, $to] = ListPage::days($request);
         $base = CustomerReceipt::seen()->fromDay('receipt_date', $from)->untilDay('receipt_date', $to);
@@ -244,7 +244,7 @@ class ReportListController extends Controller
                 'searchable' => ['receipt_number', 'reference', 'customer.name'], 'search' => 'Receipt or customer…', 'sort' => ['receipt_date' => 'desc', 'id' => 'desc'], 'tiles' => [$this->tile('Receipts', (int) $sum->n), $this->tile('Received', (float) $sum->v, 'money')], 'note' => 'Payments on accounts. Sales paid at the till are on End-of-Day Cash-Up.']);
     }
 
-    public function outstanding(Request $request): Response|StreamedResponse
+    public function outstanding(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $rows = OpenInvoices::query($this->branch())->leftJoin('customers as c', 'c.id', '=', 'd.customer_id')->selectRaw('d.id, d.document_number, d.document_date, d.total_incl, c.id as customer_id, c.name, c.payment_terms_days as terms, o.charge - o.paid as owing')->limit(2000)->get()
             ->map(function ($r) {
@@ -259,7 +259,7 @@ class ReportListController extends Controller
 
     // ── Small steps ──────────────────────────────────────────────────────
 
-    private function show(Request $request, array $days, array $columns, mixed $rows, array $more = []): Response|StreamedResponse
+    private function show(Request $request, array $days, array $columns, mixed $rows, array $more = []): Response|\Symfony\Component\HttpFoundation\Response
     {
         return ListPage::show($request, 'reports', $columns, $rows, $more + ['dates' => true, 'filters' => ['date_from' => $days[0], 'date_to' => $days[1]], 'empty' => 'Nothing in these days.']);
     }

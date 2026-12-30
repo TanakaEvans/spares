@@ -178,6 +178,7 @@ return [
     ['label' => 'Purchase History', 'route' => 'purchasing.history.index', 'icon' => 'file', 'keywords' => 'buy bought before purchases'],
     ['label' => 'Purchasing Settings', 'route' => 'admin.settings.purchasing', 'icon' => 'file', 'keywords' => 'buy setup options configuration'],
     ['label' => 'Stock Dashboard', 'route' => 'inventory.overview', 'icon' => 'file', 'keywords' => 'stock stock overview'],
+    ['label' => 'Stock Reconciliation', 'route' => 'inventory.reconciliation.index', 'icon' => 'file', 'keywords' => 'stock reconcile tracking sales check agree difference missing'],
     ['label' => 'Stock Movements', 'route' => 'inventory.movements.index', 'icon' => 'file', 'keywords' => 'stock stock ledger history in out'],
     ['label' => 'Parts Issued & Returned', 'route' => 'workshop.parts.issued', 'icon' => 'file', 'keywords' => 'stock issue return parts jobs storeroom'],
     ['label' => 'Stock Settings', 'route' => 'admin.settings.stock', 'icon' => 'file', 'keywords' => 'stock setup options configuration'],

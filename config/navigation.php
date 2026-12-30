@@ -71,6 +71,7 @@ return [
             'inventory.brands.index',
             'inventory.categories.index',
             'inventory.movements.index',
+            'inventory.reconciliation.index',
             'inventory.stock-takes.index',
             'inventory.phone.index',
             'inventory.adjustments.index',

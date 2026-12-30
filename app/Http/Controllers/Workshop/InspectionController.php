@@ -25,7 +25,7 @@ class InspectionController extends Controller
     public function __construct(private readonly InspectionService $inspections) {}
 
     /** Inspections that are not finished, and findings nobody did anything with. */
-    public function index(Request $request): Response|StreamedResponse
+    public function index(Request $request): Response|\Symfony\Component\HttpFoundation\Response
     {
         $show = in_array($request->query('show'), ['findings', 'all'], true) ? $request->query('show') : null;
         $common = ['filters' => ['show' => $show], 'pick' => ['key' => 'show', 'label' => 'To finish', 'options' => ['findings' => 'Findings to put on a quotation', 'all' => 'All inspections']]];

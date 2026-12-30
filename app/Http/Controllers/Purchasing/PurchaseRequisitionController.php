@@ -31,7 +31,7 @@ class PurchaseRequisitionController extends Controller
 
     public function __construct(private readonly RequisitionService $requisitions, private readonly BranchContext $branches, private readonly FeatureService $features) {}
 
-    public function index(Request $request, RequisitionList $list): Response|StreamedResponse
+    public function index(Request $request, RequisitionList $list): Response|\Symfony\Component\HttpFoundation\Response
     {
         $user = $request->user();
         $all = PurchaseRequisition::seesAll($user);

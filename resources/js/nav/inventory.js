@@ -2,7 +2,7 @@
 // grouping and names: docs/design/module-map/PLAN.md (approved 2026-12-23).
 import {
     AlertTriangle, ArrowLeftRight, Barcode, Boxes, Car, ClipboardCheck, Cog, Factory, FolderTree, GitBranch,
-    HeartPulse, Layers, LayoutDashboard, MapPin, Package, PackageOpen, PackageSearch, RefreshCw, ScanBarcode, ScrollText,
+    HeartPulse, Layers, LayoutDashboard, MapPin, Package, PackageOpen, PackageSearch, RefreshCw, ScanBarcode, ScrollText, Scale,
     Search, Settings, Shuffle, SlidersHorizontal, Smartphone, Tags, Truck, Undo2, Upload, Wrench,
 } from 'lucide-react';
 
@@ -30,6 +30,7 @@ export default {
         // A stock clerk's duties, in the order of the day: watch, count, correct, move.
         { title: 'Stock Work', items: [
             { label: 'Stock Movements', route: 'inventory.movements.index', icon: ScrollText, hint: 'Everything that went in or out, and the document behind it.' },
+            { label: 'Stock Reconciliation', route: 'inventory.reconciliation.index', icon: Scale, hint: 'What came in and went out of each part, and whether it agrees with the documents.' },
             { label: 'Count Stock', route: 'inventory.stock-takes.index', icon: ClipboardCheck, hint: 'Count the shelves and see what is missing.' },
             { label: 'Count with a Phone', route: 'inventory.phone.index', icon: Smartphone, hint: 'Count the shelves or receive goods with the camera of a phone.' },
             { label: 'Adjustments & Corrections', route: 'inventory.adjustments.index', icon: SlidersHorizontal, hint: 'Correct a quantity, or write off broken or lost parts, always with a reason.' },
