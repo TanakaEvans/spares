@@ -11,6 +11,7 @@ import navConfig from '@/nav/sales';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import ConfirmDialog from '@/Components/ConfirmDialog';
 import PartResults from '@/Components/Pos/PartResults';
+import SearchFilters from '@/Components/Pos/SearchFilters';
 import CartPanel from '@/Components/Pos/CartPanel';
 import CustomerPicker from '@/Components/Pos/CustomerPicker';
 import TenderDialog, { accountBlockReason } from '@/Components/Pos/TenderDialog';
@@ -49,7 +50,7 @@ export default function PosTerminal(props) {
     return <Till {...props} />;
 }
 
-function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers = [], categories = [], today, completedSale, openKit, fiscalState, shift = null, defaultPaymentMethod = 'cash' }) {
+function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers = [], categories = [], filterChoices, today, completedSale, openKit, fiscalState, shift = null, defaultPaymentMethod = 'cash' }) {
     const { errors, auth } = usePage().props;
     const { can } = useCan();
     const walkInCustomer = useMemo(() => ({ ...walkIn, is_walk_in: true }), [walkIn]);
@@ -68,6 +69,9 @@ function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers 
     // ── Search / browse ──
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState(null);
+    const [filters, setFilters] = useState({}); // make, model, year, engine, brand, supplier, shelf, in stock
+    const filterKey = JSON.stringify(filters);
+    const filtering = Object.values(filters).some(Boolean);
     const [results, setResults] = useState([]);
     const [foundKits, setFoundKits] = useState([]);
     const [read, setRead] = useState(null); // a VIN, number plate or engine number, and the car it stands for
@@ -104,23 +108,23 @@ function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers 
     // ── Live search / category browse ──
     useEffect(() => {
         clearTimeout(timer.current);
-        if (term.length < 2 && !category) { setResults([]); setFoundKits([]); setRead(null); setLoading(false); return; }
+        if (term.length < 2 && !category && !filtering) { setResults([]); setFoundKits([]); setRead(null); setLoading(false); return; }
         setLoading(true);
         let old = false; // an answer to words that are not there any more
         timer.current = setTimeout(async () => {
             try {
-                const json = await getJson('sales.pos.part-lookup', { q: term, customer_id: customer.id, ...(category ? { category_id: category.id } : {}) });
+                const json = await getJson('sales.pos.part-lookup', { q: term, customer_id: customer.id, ...(category ? { category_id: category.id } : {}), ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) });
                 if (old) return;
                 setResults(json.parts ?? []); setFoundKits(json.kits ?? []); setRead(json.read ?? null);
                 setHighlight(0);
             } catch { /* offline — keep prior results */ } finally { if (!old) setLoading(false); }
         }, 180);
         return () => { old = true; clearTimeout(timer.current); };
-    }, [term, category?.id, customer.id]);
+    }, [term, category?.id, customer.id, filterKey]);
 
     // Nothing found and the words stay there: that is a customer we could not help. Written down without asking.
     useEffect(() => {
-        if (loading || read || category || term.length < 3 || results.length > 0 || foundKits.length > 0 || !can('inventory.asked-for.store')) return undefined;
+        if (loading || read || category || filtering || term.length < 3 || results.length > 0 || foundKits.length > 0 || !can('inventory.asked-for.store')) return undefined;
         const wait = setTimeout(() => { window.axios.post(route('inventory.asked-for.store'), { reason: 'not_found', search_text: term }).catch(() => {}); }, 2500);
         return () => clearTimeout(wait);
     }, [term, loading, read, results.length, foundKits.length]);
@@ -271,7 +275,7 @@ function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers 
 
     // ── Keyboard: scan box ──
     function onScanKey(e) {
-        const hasResults = results.length > 0 && (term.length >= 2 || category);
+        const hasResults = results.length > 0 && (term.length >= 2 || category || filtering);
         if (e.key === 'ArrowDown') {
             e.preventDefault();
             if (hasResults) { arrowed.current = term; setHighlight((h) => Math.min(h + 1, results.length - 1)); }
@@ -291,7 +295,7 @@ function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers 
             else if (hasResults && results[highlight] && !loading) addPart(results[highlight], queryQty);
             else addByNumber(term, queryQty);
         } else if (e.key === 'Escape') {
-            if (query || category) { e.stopPropagation(); setQuery(''); setCategory(null); }
+            if (query || category || filtering) { e.stopPropagation(); setQuery(''); setCategory(null); setFilters({}); }
         } else if (query === '' && selected !== null && lines[selected]) {
             if (e.key === '+' || e.key === '=') { e.preventDefault(); setQty(selected, lines[selected].qty + 1); }
             else if (e.key === '-') { e.preventDefault(); if (lines[selected].qty > 1) setQty(selected, lines[selected].qty - 1); }
@@ -371,10 +375,11 @@ function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers 
                             <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-orange-100 px-2 py-1 text-xs font-bold text-orange-700">× {queryQty}</span>
                         )}
                     </div>
+                    <SearchFilters choices={filterChoices} categories={categories} category={category} onCategory={setCategory} value={filters} onChange={setFilters} />
                     <div className="h-80 overflow-hidden rounded-xl border border-slate-200 bg-white lg:h-auto lg:min-h-0 lg:flex-1">
                         <PartResults
                             term={term} read={read} onSearch={(words) => { setQuery(words); refocus(); }} results={results} loading={loading} highlight={highlight} setHighlight={setHighlight}
-                            category={category} onClearCategory={() => { setCategory(null); refocus(); }}
+                            filtering={filtering} category={category} onClearCategory={() => { setCategory(null); refocus(); }}
                             onAdd={(p) => (customer.is_walk_in ? addPart(p, queryQty) : addByNumber(p.part_number, queryQty))}
                             onUseReplacement={(n) => addByNumber(n, queryQty)}
                             kits={foundKits} onKit={(k) => setKitOpen({ kit_id: k.id, name: k.name, qty: queryQty })}

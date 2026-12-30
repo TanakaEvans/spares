@@ -3,6 +3,12 @@
 namespace App\Services;
 
 use App\Models\Branch;
+use App\Models\VehicleModel;
+use App\Models\VehicleMake;
+use App\Models\Supplier;
+use App\Models\PartFitment;
+use App\Models\PartBrand;
+use App\Models\BinLocation;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Models\PartCategory;
@@ -24,7 +30,7 @@ class PosTerminalService
     public function __construct(private readonly PricingService $pricing, private readonly PartTax $tax) {}
 
     /** Free-text / exact / category search, in-stock parts first. */
-    public function lookup(Branch $branch, ?Customer $customer, string $q = '', bool $exact = false, ?int $categoryId = null, int $limit = 20, ?array $read = null): Collection
+    public function lookup(Branch $branch, ?Customer $customer, string $q = '', bool $exact = false, ?int $categoryId = null, int $limit = 20, ?array $read = null, array $filters = []): Collection
     {
         $query = Part::query()->active()->with(['category:id,name', 'supersededBy.newPart:id,part_number']);
 
@@ -36,6 +42,7 @@ class PosTerminalService
                 $ids = $ids->merge(PartCategory::whereIn('parent_id', $ids)->pluck('id'))->unique();
                 $query->whereIn('category_id', $ids);
             }
+            $this->narrowTo($query, $filters, $branch);
             // The words are looked up when asked for: mostly the parts that lie here fill the list already.
             $read ??= $q !== '' ? app(CarNumbers::class)->read($q) : null;
             $asked = null;
@@ -52,7 +59,7 @@ class PosTerminalService
             if ($found->count() < $limit && $some && ! $some['all']) {
                 $found = $matches()->whereExists($lies)->orderBy('part_number')->limit($limit)->get(); // too many of those few are not sold any more
             }
-            if ($found->count() < $limit) {
+            if ($found->count() < $limit && empty($filters['in_stock'])) {
                 $found = $found->concat($matches()->whereNotExists($lies)->orderBy('part_number')->limit($limit - $found->count())->get());
             }
 
@@ -60,6 +67,42 @@ class PosTerminalService
         }
 
         return $this->present($query->get(), $branch, $customer);
+    }
+
+    /** The filters of the till: the car, brand, supplier, shelf and only what lies here. */
+    private function narrowTo($query, array $filters, Branch $branch): void
+    {
+        $id = fn (string $key) => (int) ($filters[$key] ?? 0);
+        $engine = trim((string) ($filters['engine'] ?? ''));
+
+        // One car: make, model, year and engine must be true of the same line of the parts list.
+        if ($id('make_id') || $id('model_id') || $id('year') || $engine !== '') {
+            $query->whereIn('parts.id', PartFitment::query()
+                ->when($id('make_id'), fn ($q, $v) => $q->where('make_id', $v))
+                ->when($id('model_id'), fn ($q, $v) => $q->where('model_id', $v))
+                ->when($id('year'), fn ($q, $year) => $q->where(fn ($y) => $y->whereNull('year_from')->orWhere('year_from', '<=', $year))->where(fn ($y) => $y->whereNull('year_to')->orWhere('year_to', '>=', $year)))
+                ->when($engine !== '', fn ($q) => $q->where('engine_code', $engine))
+                ->select('part_id'));
+        }
+        $query->when($id('brand_id'), fn ($q, $v) => $q->where('parts.brand_id', $v))
+            ->when($id('supplier_id'), fn ($q, $v) => $q->whereIn('parts.id', DB::table('approved_suppliers')->where('supplier_id', $v)->select('part_id')))
+            ->when($id('bin_id') || ! empty($filters['in_stock']), fn ($q) => $q->whereIn('parts.id', DB::table('stock_levels')->where('branch_id', $branch->id)
+                ->when($id('bin_id'), fn ($s, $v) => $s->where('bin_location_id', $v))
+                ->when(! empty($filters['in_stock']), fn ($s) => $s->where('qty_on_hand', '>', 0))
+                ->select('part_id')));
+    }
+
+    /** What the filters of the till can be set to: only what some part really has. */
+    public function filterChoices(Branch $branch): array
+    {
+        return Keep::ifSlow("till.filters.{$branch->id}", 600, fn () => [
+            'makes' => VehicleMake::whereIn('id', PartFitment::select('make_id'))->orderBy('name')->get(['id', 'name'])->toArray(),
+            'models' => VehicleModel::whereIn('id', PartFitment::select('model_id'))->orderBy('name')->get(['id', 'make_id', 'name'])->toArray(),
+            'engines' => PartFitment::whereNotNull('engine_code')->distinct()->orderBy('engine_code')->pluck('engine_code')->all(),
+            'brands' => PartBrand::whereIn('id', Part::active()->select('brand_id'))->orderBy('name')->get(['id', 'name'])->toArray(),
+            'suppliers' => Supplier::whereIn('id', DB::table('approved_suppliers')->select('supplier_id'))->orderBy('name')->get(['id', 'name'])->toArray(),
+            'bins' => BinLocation::whereIn('id', StockLevel::where('branch_id', $branch->id)->whereNotNull('bin_location_id')->select('bin_location_id'))->orderBy('code')->get(['id', 'code'])->toArray(),
+        ]);
     }
 
     /** Price + stock + bin rows for the till, in the given order. */

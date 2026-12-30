@@ -73,3 +73,6 @@ For each part the till finds the price in this order:
 
 ## Related
 - [Tax Invoices](route:sales.invoices.index) · [Customers](route:customers.index) · [Price Lists](route:sales.price-lists.index) · [Daily Cash-up](route:reports.cashup)
+
+## Filters
+- **Filters** under the search box narrows the list by make, model, year, engine, part type, brand, supplier and shelf, or to what is in stock. They work with the words you type, or on their own. **Esc** clears them.

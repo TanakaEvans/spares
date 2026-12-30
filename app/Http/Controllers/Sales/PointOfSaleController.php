@@ -55,6 +55,7 @@ class PointOfSaleController extends Controller
             'allowNegative' => (bool) $settings->get('inventory.allow_negative_stock', $branch->id),
             'topSellers' => $till->topSellers($branch),
             'categories' => $till->categories(),
+            'filterChoices' => $till->filterChoices($branch),
             'today' => $till->todayFor($request->user()->id, $branch),
             'openKit' => $request->integer('kit') ? Kit::at($branch->id)->find($request->integer('kit'), ['id', 'name']) : null, // from Find parts for a car
             'fiscalState' => app(FiscalState::class)->onTill($branch->id),
@@ -72,7 +73,8 @@ class PointOfSaleController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $categoryId = $request->integer('category_id') ?: null;
-        if (mb_strlen($q) < 2 && ! $categoryId) {
+        $filters = array_filter($request->only('make_id', 'model_id', 'year', 'engine', 'brand_id', 'supplier_id', 'bin_id', 'in_stock'), fn ($v) => is_string($v) && $v !== '' && $v !== '0');
+        if (mb_strlen($q) < 2 && ! $categoryId && $filters === []) {
             return response()->json(['parts' => []]);
         }
         $customer = $request->integer('customer_id') ? Customer::find($request->integer('customer_id')) : null;
@@ -82,7 +84,7 @@ class PointOfSaleController extends Controller
         $read = $q !== '' ? app(CarNumbers::class)->read($q) : null;
 
         return response()->json([
-            'parts' => $till->lookup($branch, $customer, $q, $request->boolean('exact'), $categoryId, $categoryId ? 40 : 20, $read),
+            'parts' => $till->lookup($branch, $customer, $q, $request->boolean('exact'), $categoryId, $categoryId || $filters ? 40 : 20, $read, $filters),
             'read' => $read['found'] ?? null, // a VIN, number plate or engine number, and what we made of it
             'kits' => $q !== '' && ! $request->boolean('exact') && app(FeatureService::class)->enabled('sales.kits', $branch)
                 ? app(KitService::class)->cards(Kit::at($branch->id)->search($q)->orderBy('name')->limit(5)->get(), $branch->id, $customer) : [],
