@@ -26,7 +26,7 @@ class BulletinController extends Controller
                     'dateColumn' => 'created_at',
                     'defaultSort' => ['id' => 'desc'],
                 ])
-                ->paginate(20)->withQueryString()
+                ->pages(20)->withQueryString()
                 ->through(fn (TechnicalBulletin $b) => ['id' => $b->id, 'title' => $b->title, 'make_id' => $b->make_id, 'make' => $b->make?->name, 'category' => $b->category, 'body' => $b->body, 'is_active' => $b->is_active, 'at' => $b->created_at->toDateString()]),
             'makes' => VehicleMake::orderBy('name')->get(['id', 'name']),
             'filters' => $this->listFilters($request, ['category']),

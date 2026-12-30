@@ -15,19 +15,13 @@ class PrintTemplateController extends Controller
 
     public function index(SettingsService $s): Response
     {
-        $reg = config('settings_registry');
-
-        return Inertia::render('Admin/PrintTemplates/Index', ['settings' => collect($this->keys)->map(fn ($k) => ['key' => $k, 'label' => $reg[$k]['label'] ?? $k, 'type' => $reg[$k]['type'] ?? 'string', 'help' => $reg[$k]['help'] ?? null, 'value' => $s->get($k)])->all()]);
+        return Inertia::render('Admin/PrintTemplates/Index', ['settings' => $s->forScreen($this->keys)]);
     }
 
     public function update(Request $request, SettingsService $s): RedirectResponse
     {
-        foreach ($this->keys as $k) {
-            if ($request->has($k)) {
-                $s->set($k, $request->input($k), null, $request->user()->id);
-            }
-        }
+        $s->save($request->validate(['values' => ['required', 'array']])['values'], null, $request->user()->id, $this->keys);
 
-        return back()->with('success', 'Document templates updated.');
+        return back()->with('success', 'Document texts saved.');
     }
 }

@@ -1,19 +1,23 @@
+import { today } from '@/lib/local';
 import { useEffect, useRef, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { Search, UserRound, X } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/finance';
 import FormField from '@/Components/FormField';
+import PayWith, { usePayWith } from '@/Components/PayWith';
+import FindRows from '@/Components/FindRows';
 
 const money = (n) => Number(n || 0).toFixed(2);
 
-export default function ReceiptCreate({ branches }) {
+export default function ReceiptCreate({ branches, preselected }) {
     const [customer, setCustomer] = useState(null);
     const [openInvoices, setOpenInvoices] = useState([]);
     const [alloc, setAlloc] = useState({}); // {invoiceId: amount}
+    const [byHand, setByHand] = useState(false); // the user shared the money out themselves
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
-    const [form, setForm] = useState({ branch_id: branches[0]?.id ?? '', receipt_date: new Date().toISOString().slice(0, 10), method: 'eft', amount: '', reference: '' });
+    const [form, setForm] = useState({ branch_id: branches[0]?.id ?? '', receipt_date: today(), method: 'eft', amount: '', reference: '' });
     const [processing, setProcessing] = useState(false);
     const [error, setError] = useState(null);
     const timer = useRef(null);
@@ -30,21 +34,29 @@ export default function ReceiptCreate({ branches }) {
         return () => clearTimeout(timer.current);
     }, [query]);
 
-    async function pickCustomer(c) {
+    async function pickCustomer(c, branch = form.branch_id) {
         setQuery(''); setResults([]);
-        const res = await fetch(route('finance.receipts.customer-lookup') + '?' + new URLSearchParams({ customer_id: c.id }), { headers: { Accept: 'application/json' } });
+        const res = await fetch(route('finance.receipts.customer-lookup') + '?' + new URLSearchParams({ customer_id: c.id, branch_id: branch }), { headers: { Accept: 'application/json' } });
         const data = await res.json();
         setCustomer({ ...data.customer, ar_balance: data.ar_balance });
         setOpenInvoices(data.open_invoices ?? []);
-        setAlloc({});
+        setAlloc({}); setByHand(false);
+        setForm((prev) => ({ ...prev, amount: '' }));
     }
 
-    const setF = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
-    const allocTotal = Object.values(alloc).reduce((n, v) => n + (Number(v) || 0), 0);
-    const amount = Number(form.amount) || 0;
+    // Arrived from an invoice or a customer's page: they are already chosen.
+    useEffect(() => { if (preselected) pickCustomer({ id: preselected }); }, [preselected]);
 
-    function autoSettle() {
-        let remaining = amount;
+    const setF = (k, v) => {
+        setForm((prev) => ({ ...prev, [k]: v }));
+        if (k === 'branch_id' && customer) pickCustomer(customer, v); // another branch may be another company, with other invoices
+    };
+    const allocTotal = Object.values(alloc).reduce((n, v) => n + (Number(v) || 0), 0);
+    const pay = usePayWith(form, openInvoices.reduce((n, i) => n + Number(i.outstanding), 0));
+    const amount = pay.amount;
+
+    function autoSettle(paid = amount) {
+        let remaining = paid;
         const next = {};
         for (const inv of openInvoices) {
             if (remaining <= 0) break;
@@ -61,6 +73,7 @@ export default function ReceiptCreate({ branches }) {
             ...form,
             customer_id: customer.id,
             amount,
+            ...pay.send(),
             allocations: Object.entries(alloc)
                 .filter(([, v]) => Number(v) > 0)
                 .map(([document_id, v]) => ({ document_id: Number(document_id), amount: Number(v) })),
@@ -72,14 +85,14 @@ export default function ReceiptCreate({ branches }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="New Receipt"
+            title="Record money received"
             breadcrumbs={[
-                { label: 'Finance & Accounts', href: route('modules.show', 'finance') },
-                { label: 'Customer Receipts', href: route('finance.receipts.index') },
-                { label: 'New Receipt' },
+                { label: 'Money', href: route('modules.show', 'finance') },
+                { label: 'Money received', href: route('finance.receipts.index') },
+                { label: 'Record money received' },
             ]}
         >
-            <Head title="New Receipt" />
+            <Head title="Record money received" />
 
             {error && <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
 
@@ -89,24 +102,24 @@ export default function ReceiptCreate({ branches }) {
                     {customer ? (
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
-                                <UserRound className="w-4 h-4 text-slate-400" />
+                                <UserRound className="w-4 h-4 text-slate-600" />
                                 <div>
                                     <div className="text-sm font-semibold text-slate-800">{customer.name}</div>
-                                    <div className="text-xs text-slate-400">{customer.customer_number} · owes {money(customer.ar_balance)}</div>
+                                    <div className="text-xs text-slate-600">{customer.customer_number} · owes {money(customer.ar_balance)}</div>
                                 </div>
                             </div>
-                            <button onClick={() => { setCustomer(null); setOpenInvoices([]); setAlloc({}); }} aria-label="Change" className="p-1 text-slate-300 hover:text-slate-600"><X className="w-4 h-4" /></button>
+                            <button onClick={() => { setCustomer(null); setOpenInvoices([]); setAlloc({}); }} aria-label="Change" className="p-1 text-slate-500 hover:text-slate-600"><X className="w-4 h-4" /></button>
                         </div>
                     ) : (
                         <div className="relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
                             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search customer…" aria-label="Search customer" className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm" />
                             {results.length > 0 && (
                                 <ul className="absolute z-30 mt-1 w-full rounded-lg bg-white shadow-lg border border-slate-100 overflow-hidden">
                                     {results.map((c) => (
                                         <li key={c.id}>
                                             <button type="button" onClick={() => pickCustomer(c)} className="w-full px-3 py-2 text-left text-sm hover:bg-orange-50">
-                                                {c.name} <span className="text-xs text-slate-400">{c.customer_number}</span>
+                                                {c.name} <span className="text-xs text-slate-600">{c.customer_number}</span>
                                             </button>
                                         </li>
                                     ))}
@@ -120,53 +133,50 @@ export default function ReceiptCreate({ branches }) {
                     <>
                         <div className="rounded-xl border border-slate-100 bg-white p-5 grid grid-cols-1 md:grid-cols-4 gap-4">
                             <FormField label="Date" htmlFor="r-date" required><input id="r-date" type="date" value={form.receipt_date} onChange={(e) => setF('receipt_date', e.target.value)} className={input} /></FormField>
-                            <FormField label="Method" htmlFor="r-method" required>
-                                <select id="r-method" value={form.method} onChange={(e) => setF('method', e.target.value)} className={input}>
-                                    <option value="eft">EFT</option><option value="cash">Cash</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option>
-                                </select>
-                            </FormField>
-                            <FormField label="Amount" htmlFor="r-amt" required><input id="r-amt" type="number" step="0.01" min="0" value={form.amount} onChange={(e) => setF('amount', e.target.value)} className={input} /></FormField>
+                            <PayWith id="r" form={form} input={input} pay={pay} methods={[['eft', 'EFT'], ['cash', 'Cash'], ['card', 'Card'], ['bank_transfer', 'Bank transfer']]}
+                                setMethod={(m) => { setF('method', m); setF('amount', ''); setByHand(false); setAlloc({}); }}
+                                setAmount={(v) => { setF('amount', v); if (!byHand) autoSettle(pay.worthOf(v)); }} />
                             <FormField label="Reference" htmlFor="r-ref"><input id="r-ref" value={form.reference} onChange={(e) => setF('reference', e.target.value)} className={input} /></FormField>
                         </div>
 
                         <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
                             <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100">
-                                <h2 className="text-sm font-semibold text-slate-700">Allocate to invoices</h2>
-                                <button type="button" onClick={autoSettle} disabled={!amount} className="text-xs font-medium text-orange-600 hover:text-orange-700 disabled:opacity-40">Auto-settle oldest first</button>
+                                <h2 className="text-base font-semibold text-slate-900">Which invoices does this pay?</h2>
+                                <button type="button" onClick={() => { setByHand(false); autoSettle(); }} disabled={!amount} className="text-xs font-medium text-orange-600 hover:text-orange-700 disabled:opacity-40">Oldest first</button>
                             </div>
                             {openInvoices.length === 0 ? (
-                                <p className="px-4 py-6 text-center text-sm text-slate-400">No open invoices — the receipt posts as a credit on account.</p>
+                                <p className="px-4 py-6 text-center text-sm text-slate-600">No open invoices — the money stays on their account.</p>
                             ) : (
-                                <table className="w-full text-sm">
+                                <FindRows><table className="w-full text-sm">
                                     <thead>
-                                        <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                                        <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                             <th className="px-4 py-2">Invoice</th>
                                             <th className="px-2 py-2">Due</th>
                                             <th className="px-2 py-2 text-right">Outstanding</th>
-                                            <th className="px-4 py-2 text-right w-32">Allocate</th>
+                                            <th className="px-4 py-2 text-right w-32">Pay now</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-50">
                                         {openInvoices.map((inv) => (
                                             <tr key={inv.id}>
                                                 <td className="px-4 py-2 font-mono text-slate-700">{inv.document_number}</td>
-                                                <td className="px-2 py-2 tabular-nums text-slate-400">{inv.due_date}</td>
+                                                <td className="px-2 py-2 tabular-nums text-slate-600">{inv.due_date}</td>
                                                 <td className="px-2 py-2 text-right tabular-nums text-slate-600">{money(inv.outstanding)}</td>
                                                 <td className="px-4 py-2 text-right">
                                                     <input type="number" step="0.01" min="0" max={inv.outstanding}
-                                                        value={alloc[inv.id] ?? ''} aria-label={`Allocate ${inv.document_number}`}
-                                                        onChange={(e) => setAlloc((prev) => ({ ...prev, [inv.id]: Math.min(inv.outstanding, Number(e.target.value) || 0) }))}
+                                                        value={alloc[inv.id] ?? ''} aria-label={`Pay now ${inv.document_number}`}
+                                                        onChange={(e) => { setByHand(true); setAlloc((prev) => ({ ...prev, [inv.id]: Math.min(inv.outstanding, Number(e.target.value) || 0) })); }}
                                                         className="w-28 rounded border border-slate-300 px-2 py-1 text-right tabular-nums" />
                                                 </td>
                                             </tr>
                                         ))}
                                     </tbody>
-                                </table>
+                                </table></FindRows>
                             )}
                             <div className="flex justify-between px-4 py-2.5 border-t border-slate-100 text-sm">
-                                <span className="text-slate-500">Allocated {money(allocTotal)} of {money(amount)}</span>
+                                <span className="text-slate-500">Used {money(allocTotal)} of {money(amount)}</span>
                                 <span className={allocTotal > amount + 0.001 ? 'text-red-600 font-medium' : 'text-slate-500'}>
-                                    {amount - allocTotal > 0.001 ? `${money(amount - allocTotal)} on account` : 'Fully allocated'}
+                                    {amount - allocTotal > 0.001 ? `${money(amount - allocTotal)} on account` : 'All used'}
                                 </span>
                             </div>
                         </div>
@@ -174,8 +184,8 @@ export default function ReceiptCreate({ branches }) {
                         <div className="flex justify-end gap-3">
                             <button type="button" onClick={() => window.history.back()} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
                             <button type="button" onClick={submit} disabled={processing || !amount || allocTotal > amount + 0.001}
-                                className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed">
-                                {processing ? 'Posting…' : 'Post Receipt'}
+                                className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                                {processing ? 'Saving…' : 'Save payment'}
                             </button>
                         </div>
                     </>

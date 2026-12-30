@@ -1,0 +1,21 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['', '1'] # one business per installation, then one among many
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', extensions: 'gd, sodium, pdo_sqlite, zip, intl', coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: npm }
+      - run: composer install --no-interaction --no-progress
+      - run: composer audit
+      - run: npm ci && npm run build
+      - run: php -r "file_put_contents('.env', 'APP_KEY=base64:'.base64_encode(random_bytes(32)));"
+      - run: vendor/bin/phpunit
+        env: { TENANCY_TESTS: '${{ matrix.mode }}' }

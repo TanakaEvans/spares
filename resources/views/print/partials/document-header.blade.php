@@ -5,8 +5,8 @@
 <table style="width:100%; border-collapse:collapse; margin-bottom:16px;">
     <tr>
         <td style="vertical-align:top; width:55%;">
-            @if(!empty($identity['logo']) && file_exists(public_path($identity['logo'])))
-                <img src="{{ public_path($identity['logo']) }}" alt="" style="max-height:64px; margin-bottom:6px;">
+            @if($logoFile = \App\Support\BrandFiles::path($identity['logo'] ?? null))
+                <img src="{{ $logoFile }}" alt="" style="max-height:64px; margin-bottom:6px;">
             @endif
             <div style="font-size:16px; font-weight:bold; color:#0F1B35;">
                 {{ $identity['trading_name'] ?: $identity['name'] }}
@@ -15,7 +15,7 @@
                 <div style="font-size:11px; color:#555;">{{ $identity['branch_name'] }}</div>
             @endif
             <div style="font-size:10px; color:#555; line-height:1.5; margin-top:4px;">
-                @if($identity['address']){{ $identity['address'] }}, @endif{{ $identity['city'] }}, {{ $identity['country'] }}<br>
+                {{ implode(', ', array_filter([$identity['address'], $identity['city'], $identity['country']])) }}<br>
                 @if($identity['phone'])Tel: {{ $identity['phone'] }} · @endif
                 @if($identity['email']){{ $identity['email'] }}@endif
                 @if($identity['website'])<br>{{ $identity['website'] }}@endif

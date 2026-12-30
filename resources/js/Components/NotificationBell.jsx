@@ -41,12 +41,12 @@ export default function NotificationBell({ dark = false }) {
                 onClick={() => setOpen((o) => !o)}
                 aria-label={`Notifications${notifications.unread ? ` (${notifications.unread} unread)` : ''}`}
                 className={`relative p-2 rounded-lg transition-colors ${
-                    dark ? 'text-slate-300 hover:bg-slate-800 hover:text-white' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                    dark ? 'text-white hover:bg-orange-800' : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
                 }`}
             >
                 <Bell className="w-5 h-5" />
                 {notifications.unread > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-orange-600 px-1 text-[10px] font-bold text-white flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] rounded-full bg-slate-900 px-1 text-xs font-medium text-white flex items-center justify-center">
                         {notifications.unread > 9 ? '9+' : notifications.unread}
                     </span>
                 )}
@@ -55,13 +55,13 @@ export default function NotificationBell({ dark = false }) {
             {open && (
                 <div className="absolute right-0 mt-2 w-80 rounded-xl bg-white shadow-xl border border-slate-100 overflow-hidden z-50">
                     <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100">
-                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <span className="text-xs font-semibold text-slate-600">
                             Notifications
                         </span>
                         {notifications.unread > 0 && (
                             <button
                                 onClick={() => router.post(route('notifications.read-all'), {}, { preserveScroll: true })}
-                                className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-orange-600"
+                                className="inline-flex items-center gap-1 text-xs text-slate-600 hover:text-orange-600"
                             >
                                 <CheckCheck className="w-3.5 h-3.5" />
                                 Mark all read
@@ -70,14 +70,14 @@ export default function NotificationBell({ dark = false }) {
                     </div>
                     <div className="max-h-96 overflow-y-auto">
                         {notifications.latest.length === 0 ? (
-                            <p className="px-4 py-8 text-center text-sm text-slate-400">All quiet — nothing needs you.</p>
+                            <p className="px-4 py-8 text-center text-sm text-slate-600">All quiet — nothing needs you.</p>
                         ) : (
                             notifications.latest.map((n) => (
                                 <button
                                     key={n.id}
                                     onClick={() => openItem(n)}
                                     className={`w-full flex items-start gap-2.5 px-4 py-3 text-left border-b border-slate-50 hover:bg-slate-50 ${
-                                        n.read ? 'opacity-60' : ''
+                                        n.read ? 'opacity-85' : ''
                                     }`}
                                 >
                                     <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${SEVERITY_DOT[n.severity] ?? SEVERITY_DOT.info}`} />
@@ -89,7 +89,7 @@ export default function NotificationBell({ dark = false }) {
                                             <span className="block text-xs text-slate-500 truncate">{n.message}</span>
                                         )}
                                     </span>
-                                    <span className="text-[10px] text-slate-400 shrink-0">{n.when}</span>
+                                    <span className="text-xs text-slate-600 shrink-0">{n.when}</span>
                                 </button>
                             ))
                         )}

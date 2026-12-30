@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Finance;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\VatReturn;
+use App\Services\Companies;
 use App\Services\VatReturnService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,8 +21,9 @@ class VatController extends Controller
         $to = $request->date('to')?->toDateString() ?? now()->endOfMonth()->toDateString();
 
         return Inertia::render('Finance/Vat/Index', [
+            'companyName' => app(Companies::class)->many() ? app(Companies::class)->onScreen()?->name : null,
             'preview' => $vat->compute($from, $to),
-            'returns' => $this->listApply(VatReturn::with('preparedBy:id,name'), $request, [
+            'returns' => $this->listApply(VatReturn::ofCompany(app(Companies::class)->onScreen()?->id)->with('preparedBy:id,name'), $request, [
                     'searchable' => ['reference'],
                     'sortable' => [
                         'reference' => 'reference', 'period_start' => 'period_start',
@@ -29,7 +31,7 @@ class VatController extends Controller
                     ],
                     'defaultSort' => ['period_end' => 'desc'],
                 ])
-                ->paginate(24)->withQueryString()
+                ->pages(24)->withQueryString()
                 ->through(fn (VatReturn $r) => [
                     'id' => $r->id,
                     'reference' => $r->reference,

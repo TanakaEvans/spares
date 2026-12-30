@@ -19,8 +19,8 @@ class NotificationsController extends Controller
             'channels' => $e['channels'] ?? ($e['default_channels'] ?? []),
         ])->values();
         $recent = DB::table('notifications')
-            ->when($request->date('date_from'), fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
-            ->when($request->date('date_to'), fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
+            ->when($request->date('date_from'), fn ($q, $d) => $q->fromDay('created_at', $d))
+            ->when($request->date('date_to'), fn ($q, $d) => $q->untilDay('created_at', $d))
             ->orderByDesc('created_at')->limit(50)->get()->map(function ($n) {
             $data = json_decode($n->data, true) ?? [];
 

@@ -1,9 +1,15 @@
 # About this page
 
-VAT returns for a period, computed **live from the ledger** — Output VAT (account 2210) less Input VAT (2220) equals the net payable. Nothing is cached, so a return always ties back to the journals behind it.
+The VAT of a period: what you charged your customers, less what you paid your suppliers. The difference goes to the tax office.
 
-## Filing
-Pick the period to see the live preview, then **Generate** a return (draft). Move it draft → submitted → paid as you file and settle with the revenue authority. Corrections are made with a journal, never by editing a filed return.
+## How it works
+1. Choose the first and last day.
+2. Compare the amounts with your own papers.
+3. Press **Save this return**. After you have sent it to the tax office, press **Submit**, and after paying, **Mark paid**.
+
+## Good to know
+- Sales are shown apart for normal VAT, zero-rated and exempt goods. If the rate changed in the period, each rate has its own line.
+- Everything comes straight from the books. A mistake is put right with a journal, never by changing a saved return.
 
 ## Related
-- [GL Enquiry](route:finance.gl.index) · [Trial Balance](route:finance.reports.trial-balance)
+- [Tax](route:my-business.tax) · [Every entry](route:finance.gl.index)

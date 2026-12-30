@@ -23,7 +23,7 @@ class ScheduledReportController extends Controller
                         'is_active' => 'is_active', 'last_run_at' => 'last_run_at',
                     ],
                     'defaultSort' => ['id' => 'desc'],
-                ])->paginate(20)->withQueryString()
+                ])->pages(20)->withQueryString()
                 ->through(fn (ScheduledReport $r) => [
                 'id' => $r->id, 'name' => $r->name, 'report_key' => $r->report_key, 'frequency' => $r->frequency,
                 'run_time' => $r->run_time, 'recipients' => $r->recipients, 'format' => $r->format,

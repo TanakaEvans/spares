@@ -31,7 +31,7 @@ class ImportShipmentController extends Controller
                     'dateColumn' => 'eta',
                     'defaultSort' => ['id' => 'desc'],
                 ]
-            )->paginate(20)->withQueryString()
+            )->pages(20)->withQueryString()
                 ->through(fn (ImportShipment $s) => [
                     'id' => $s->id, 'shipment_ref' => $s->shipment_ref,
                     'supplier_id' => $s->supplier_id, 'supplier' => $s->supplier?->name,

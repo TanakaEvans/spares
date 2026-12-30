@@ -1,0 +1,5 @@
+import{j as t}from"./client-B7PO7Skk.js";import{L as c}from"./index-kgr6u-pR.js";function u({data:e,className:s="",showInfo:n=!0,showCount:l=!0}){return!e||e.last_page<=1?null:t.jsxs("div",{className:`flex flex-col items-center gap-2 mt-4 ${s}`,children:[l&&e.total>0&&t.jsxs("span",{className:"text-sm text-slate-700",children:["Showing ",e.from||0," - ",e.to||0," of ",e.total," records"]}),t.jsx("div",{className:"flex justify-center items-center space-x-1",children:e.links.map((r,o)=>{const i=!r.url,a=r.active;return t.jsx(c,{href:r.url||"#",preserveScroll:!0,preserveState:!0,className:`
+                                inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border px-3 text-sm font-medium
+                                ${a?"bg-orange-700 text-white border-orange-700":"bg-white text-slate-800 hover:bg-slate-100 border-slate-300"}
+                                ${i?"opacity-50 cursor-not-allowed pointer-events-none":""}
+                            `,dangerouslySetInnerHTML:{__html:r.label}},o)})}),n&&t.jsxs("span",{className:"text-sm text-slate-700",children:["Page ",e.current_page," of ",e.last_page]})]})}export{u as P};

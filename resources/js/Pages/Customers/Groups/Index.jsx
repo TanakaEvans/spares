@@ -1,10 +1,11 @@
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, UsersRound } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/customers';
+import navConfig from '@/nav/sales';
 import DataTable from '@/Components/DataTable';
 import ListToolbar from '@/Components/ListToolbar';
 import EntityLink from '@/Components/EntityLink';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function CustomerGroupsIndex({ groups, priceLists, filters = {} }) {
@@ -53,7 +54,7 @@ export default function CustomerGroupsIndex({ groups, priceLists, filters = {} }
                 </div>
 
                 <form onSubmit={submit} className="rounded-xl border border-slate-100 bg-white p-5 space-y-4 h-fit">
-                    <h2 className="text-sm font-semibold text-slate-700">New group</h2>
+                    <h2 className="text-base font-semibold text-slate-900">New group</h2>
                     <div className="space-y-1">
                         <label htmlFor="g-name" className="block text-sm font-medium text-slate-700">Name</label>
                         <input id="g-name" value={data.name} onChange={(e) => setData('name', e.target.value)} className={input} placeholder="e.g. Trade Accounts" />
@@ -61,13 +62,13 @@ export default function CustomerGroupsIndex({ groups, priceLists, filters = {} }
                     </div>
                     <div className="space-y-1">
                         <label htmlFor="g-pl" className="block text-sm font-medium text-slate-700">Price list</label>
-                        <select id="g-pl" value={data.price_list_id} onChange={(e) => setData('price_list_id', e.target.value)} className={input}>
+                        <Select id="g-pl" value={data.price_list_id} onChange={(e) => setData('price_list_id', e.target.value)} className={input}>
                             <option value="">None (default retail)</option>
                             {priceLists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
+                        </Select>
                     </div>
                     <button type="submit" disabled={processing || !data.name}
-                        className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">
+                        className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40">
                         <Plus className="w-4 h-4" />
                         Create group
                     </button>

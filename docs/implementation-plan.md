@@ -178,6 +178,31 @@ Tasks: [tasks/11-go-live-hardening.md](tasks/11-go-live-hardening.md)
 
 ---
 
+## Phases 9–18 — SparesPro as hosted software for many businesses (2026-12-22)
+
+**Status: Phases 9–17 and 18.1 (speed) approved 2026-12-22. 9–16 are built (what is left of 14 is for the owner or needs a server); 17 is being built. Phases 19–24 (Zimbabwe, settings, fiscal receipts: [tasks 23](tasks/23-zimbabwe-settings-fiscalisation.md)) approved 2026-12-22: 19–23 are built and tested against a stand-in for ZIMRA; the offline till with fiscal receipts (D20), ZIMRA's own test and approval, and Phase 24 wait for ZIMRA and the owner. 18.2–18.10 are proposed: nothing of them starts until the owner approves it.** Start at [product/README.md](product/README.md); order, exit checks and decisions in [product/09-roadmap.md](product/09-roadmap.md).
+
+| Phase | Work | Spec | Tasks |
+|------:|------|------|-------|
+| 9 | SaaS foundation: many businesses, one application | [10](product/10-saas-architecture.md) | [tasks/12](tasks/12-saas-foundation.md) |
+| 10 | Business type and feature switches | [03](product/03-business-profile.md) | [tasks/13](tasks/13-business-profile.md) |
+| 11 | Platform console: customers, plans, rules, billing | [11](product/11-platform-console.md) | [tasks/14](tasks/14-platform-console.md) |
+| 12 | Owner's office and real multi-branch | [12](product/12-owners-office.md) | [tasks/15](tasks/15-owners-office.md) |
+| 13 | Money centre: who owes us, whom we owe, expenses | [04](product/04-money-centre.md) | [tasks/16](tasks/16-money-centre.md) |
+| 14 | Launch readiness and selling offline | [08](product/08-enterprise-scale.md) | [tasks/17](tasks/17-launch-readiness.md) |
+| 15 | Service kits and trade basics | [05](product/05-service-kits.md) | [tasks/18](tasks/18-service-kits.md) |
+| 16 | Workshop Pro: booking to follow-up | [06](product/06-workshop-pro.md) | [tasks/19](tasks/19-workshop-pro.md) |
+| 17 | First ten add-ons + backlog | [07](product/07-add-ons-catalogue.md) | [tasks/20](tasks/20-selling-add-ons.md) |
+| 18 | Many companies, head office, API, speed | [08](product/08-enterprise-scale.md) | [tasks/21](tasks/21-enterprise-scale.md) |
+
+---
+
+## Clear screens: type, forms and tables (2026-12-22)
+
+The body of every page was faint. Colours, boxes, tables and headings are strengthened at the source so all pages change together, outside the phase order because it adds no behaviour. Plan and checklist: [tasks/22](tasks/22-clear-screens.md).
+
+---
+
 ## The Plan ↔ Tasks ↔ Docs Relationship
 
 ```

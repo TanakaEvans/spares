@@ -191,7 +191,7 @@ class ProcureToPayFlowTest extends TestCase
         $po = $this->makePo(20, 3.40);
 
         app(GrnPostingService::class)->receive($po, [
-            ['po_line_id' => $po->lines->first()->id, 'qty_received' => 18, 'qty_rejected' => 2, 'rejection_reason' => 'crushed'],
+            ['po_line_id' => $po->lines->first()->id, 'qty_received' => 20, 'qty_rejected' => 2, 'rejection_reason' => 'crushed'], // 20 on the truck, 2 of them broken
         ]);
 
         $level = StockLevel::where('part_id', $this->part->id)->first();
@@ -292,13 +292,13 @@ class ProcureToPayFlowTest extends TestCase
         $this->assertSame(24.0, $rows[0]['suggested_qty']);
         $this->assertSame($this->supplier->id, $rows[0]['preferred_supplier_id']);
 
-        $pos = $reorder->createDraftPos($this->branch->id, [
+        $pos = $reorder->createOrders($this->branch->id, [
             ['part_id' => $this->part->id, 'qty' => 24, 'supplier_id' => $this->supplier->id],
         ]);
 
         $this->assertCount(1, $pos);
         $po = $pos->first();
-        $this->assertSame('draft', $po->status);
+        $this->assertSame('submitted', $po->status);
         $this->assertSame(24.0, (float) $po->lines->first()->qty_ordered);
         $this->assertSame(4.0, (float) $po->lines->first()->unit_cost); // fell back to AVCO
     }

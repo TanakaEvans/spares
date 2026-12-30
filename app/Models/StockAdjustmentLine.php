@@ -11,6 +11,11 @@ class StockAdjustmentLine extends Model
 
     protected $casts = ['qty' => 'decimal:2', 'unit_cost' => 'decimal:4'];
 
+    public function adjustment(): BelongsTo
+    {
+        return $this->belongsTo(StockAdjustment::class, 'adjustment_id');
+    }
+
     public function part(): BelongsTo
     {
         return $this->belongsTo(Part::class);

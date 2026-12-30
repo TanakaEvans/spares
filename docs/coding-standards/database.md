@@ -335,3 +335,10 @@ Module migrations are ordered by the sequence number within the `database/migrat
 ```
 
 Migration dependencies: if Table B has a FK to Table A, Table A's migration must run first.
+
+## Changing a live database (many businesses)
+
+- **Add first, remove later.** During an update some shops are on the new database and some on the old, with the same code. Add a column or table in one release; stop using the old one; remove it in a later release.
+- A migration touches only the business database it runs in. Tables about our customers go in `database/migrations/central/`.
+- No migration may take a lock for minutes on a large table; test on a large copy.
+- New permission keys, settings and reference data never overwrite what an owner changed.

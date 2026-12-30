@@ -1,13 +1,13 @@
 # About this page
 
-Draft a purchase order — a request to the supplier that becomes receivable once submitted.
+Order parts from a supplier.
 
-## How it works
-- Pick the **supplier first**: their price-list cost pre-fills each line, and the expected date defaults to today + their lead time.
-- Search parts like the till: part number or description words; `3*CODE` adds three at once.
-- An unfinished draft survives a refresh until you save. **Ctrl+Enter** creates the draft PO.
+## Steps
+1. Choose the **supplier**. Their prices fill in by themselves, and so does the date the goods should arrive.
+2. Find each part and type how many you want. `3*CODE` adds three at once.
+3. Press **Place order**. Then print it and give it to the supplier.
 
-Saving creates a **draft** — nothing is promised yet. Submit it from the order's page to send it to the supplier.
-
-## Related
-- [Goods Receiving](route:purchasing.grns.index) · [Reorder report](route:inventory.reorder.index)
+## Good to know
+- **Save for later** keeps the order without placing it.
+- Your typing is kept on this computer until you save, even if the power goes.
+- Not sure what to buy? See [What to order](route:inventory.reorder.index).

@@ -9,7 +9,7 @@ import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import StatChips from '@/Components/StatChips';
 import EntityLink from '@/Components/EntityLink';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
 import { useListFilter } from '@/lib/listFilters';
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -17,8 +17,8 @@ import {
 
 const PILLS = [
     { key: '', label: 'All' },
-    { key: 'draft', label: 'Draft' },
-    { key: 'shipped', label: 'Shipped' },
+    { key: 'draft', label: 'Not sent yet' },
+    { key: 'shipped', label: 'Sent back' },
     { key: 'credited', label: 'Credited' },
 ];
 
@@ -56,7 +56,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                     items={[
                         { label: 'To ship', value: stats.to_ship, tone: stats.to_ship > 0 ? 'amber' : 'slate' },
                         { label: 'Awaiting credit', value: stats.awaiting_credit, tone: stats.awaiting_credit > 0 ? 'red' : 'emerald' },
-                        { label: 'Value out for credit', value: `R${fmt(stats.awaiting_value)}`, tone: stats.awaiting_value > 0 ? 'orange' : 'slate' },
+                        { label: 'Value out for credit', value: `${money(stats.awaiting_value)}`, tone: stats.awaiting_value > 0 ? 'orange' : 'slate' },
                     ]}
                 />
 
@@ -68,15 +68,15 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                     dateRange
                     exportRoute="purchasing.returns.export"
                 >
-                    <div className="flex rounded-lg border border-slate-200 bg-white p-0.5" role="tablist">
+                    <div className="flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-white p-0.5" role="tablist">
                         {PILLS.map((p) => (
                             <button
                                 key={p.key}
                                 role="tab"
                                 aria-selected={(filters.status ?? '') === p.key}
                                 onClick={() => filter({ status: p.key })}
-                                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                                    (filters.status ?? '') === p.key ? 'bg-orange-600 text-white' : 'text-slate-500 hover:bg-slate-50'
+                                className={`px-3 py-1.5 text-sm font-medium rounded-md ${
+                                    (filters.status ?? '') === p.key ? 'bg-orange-700 text-white' : 'text-slate-500 hover:bg-slate-50'
                                 }`}
                             >
                                 {p.label}
@@ -85,7 +85,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                     </div>
                     <Link
                         href={route('purchasing.returns.create')}
-                        className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                        className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                     >
                         <Plus className="w-4 h-4" />
                         New Return
@@ -99,7 +99,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                         { key: 'reason', label: 'Reason', render: (r) => <span className="capitalize text-slate-500">{r.reason.replace('_', ' ')}</span> },
                         { key: 'supplier_rma', label: 'RMA', render: (r) => <span className="font-mono text-slate-500">{r.supplier_rma ?? '—'}</span> },
                         { key: 'value', label: 'Stock value', align: 'right', render: (r) => <MoneyDisplay amount={r.value} /> },
-                        { key: 'credit_total', label: 'Credited', align: 'right', render: (r) => r.credit_total !== null ? <MoneyDisplay amount={r.credit_total} /> : <span className="text-slate-300">—</span> },
+                        { key: 'credit_total', label: 'Credited', align: 'right', render: (r) => r.credit_total !== null ? <MoneyDisplay amount={r.credit_total} /> : <span className="text-slate-500">—</span> },
                         { key: 'status', label: 'Status', sortable: 'status', render: (r) => <StatusBadge status={r.status} /> },
                         {
                             key: 'actions', label: '',
@@ -112,7 +112,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                                     )}
                                     {r.status === 'shipped' && (
                                         <button onClick={() => { setAction({ type: 'credit', return: r }); setValue(''); setValue2(String(r.value)); }} className="text-xs font-semibold text-green-700 hover:underline">
-                                            Capture credit
+                                            Enter credit
                                         </button>
                                     )}
                                 </div>
@@ -132,7 +132,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                 <DialogContent className="bg-white rounded-xl sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>
-                            {action?.type === 'ship' ? `Ship ${action?.return.return_number}` : `Capture credit for ${action?.return.return_number}`}
+                            {action?.type === 'ship' ? `Ship ${action?.return.return_number}` : `Enter credit for ${action?.return.return_number}`}
                         </DialogTitle>
                         <DialogDescription>
                             {action?.type === 'ship'
@@ -155,8 +155,8 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                             <input
                                 value={value}
                                 onChange={(e) => setValue(e.target.value)}
-                                placeholder="Supplier credit note ref"
-                                aria-label="Credit note reference"
+                                placeholder="Supplier's credit number"
+                                aria-label="Credit numbererence"
                                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
                                 autoFocus
                             />
@@ -178,7 +178,7 @@ export default function ReturnsIndex({ returns, stats, filters }) {
                         <button
                             onClick={run}
                             disabled={!value || (action?.type === 'credit' && !value2)}
-                            className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
+                            className="rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40"
                         >
                             {action?.type === 'ship' ? 'Ship Return' : 'Capture Credit'}
                         </button>

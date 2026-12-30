@@ -29,7 +29,7 @@ class LabourCodeController extends Controller
                     ],
                     'defaultSort' => ['code' => 'asc'],
                 ]
-            )->paginate(25)->withQueryString()
+            )->pages(25)->withQueryString()
                 ->through(fn (LabourCode $c) => [
                     'id' => $c->id,
                     'code' => $c->code,

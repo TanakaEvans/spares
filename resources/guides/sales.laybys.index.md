@@ -1,10 +1,10 @@
 # About this page
 
-Lay-bys: the customer pays a deposit now and the balance over time; the goods only leave once paid in full.
+Lay-bys: the customer pays a deposit now and the rest over time. The goods leave when all of it is paid.
 
-- The bar on each row shows progress to full payment; the balance column is what's still owed.
-- **Payment** records an instalment from the list; open the lay-by for the full payment history.
-- A new lay-by requires the minimum deposit percentage shown on the form.
+- The bar on each row shows how much is paid. **Balance** is what is still to pay.
+- **Ready to collect** shows the ones that are paid up and wait for the customer.
+- Press **New lay-by** to start one. Open a lay-by to take a payment, hand over the goods or cancel it.
 
 ## Related
-- [Point of Sale](route:sales.pos) · [Customers](route:customers.index)
+- [Counter sale](route:sales.pos) · [Customers](route:customers.index)

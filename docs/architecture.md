@@ -2,6 +2,10 @@
 
 > Technical architecture for SparesPro ERP. Laravel 12 monolith with modular structure, Inertia.js SPA behaviour, React frontend.
 
+> **Two ways to run, same code (since 2026-12-22):** one business per installation (`TENANCY_ENABLED=false`, the default), or many businesses on one server: **platform → business → branch**, one database per business ([product/10-saas-architecture.md](product/10-saas-architecture.md), [operations/hosted.md](operations/hosted.md)). Platform code is in `app/Platform/`; its central database in `database/migrations/central/`.
+>
+> **Known gap:** the multi-branch rules below are the intent. Today the till always uses the main branch and logins have no branch (fix: [tasks/15-owners-office.md](tasks/15-owners-office.md) §12.1).
+
 ---
 
 ## Technology Stack

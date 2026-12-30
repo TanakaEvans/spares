@@ -12,7 +12,6 @@ use Database\Seeders\FinancialPeriodSeeder;
 use Database\Seeders\NumberSequenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
 /**
@@ -26,10 +25,8 @@ class OperationsHealthTest extends TestCase
     public function test_backup_run_writes_a_dump_file_and_applies_retention(): void
     {
         $backups = app(BackupService::class);
-        // Clean slate.
-        foreach (File::glob($backups->directory().'/backup-*') as $f) {
-            File::delete($f);
-        }
+        // Tests must never reach the live backups (tests/bootstrap.php).
+        $this->assertStringNotContainsString(base_path(), $backups->directory());
 
         $file = $backups->run();
 

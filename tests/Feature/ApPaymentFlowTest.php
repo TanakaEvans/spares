@@ -131,4 +131,14 @@ class ApPaymentFlowTest extends TestCase
         $row = collect($ageing['rows'])->firstWhere('supplier_id', $this->supplierA->id);
         $this->assertEqualsWithDelta(460.00, $row['current'], 0.001);
     }
+
+    public function test_a_payment_leaves_the_bank_account_it_was_paid_from(): void
+    {
+        $gl = app(GlPostingService::class);
+        $second = \App\Models\GlAccount::where('account_code', '1120')->first()->replicate()->fill(['account_code' => '1125', 'name' => 'Second bank account']);
+        $second->save();
+        app(ApPaymentService::class)->postPayment($this->supplierA, $this->branch->id, 'eft', 40, [], paidWith: ['into' => $second->id]);
+        $this->assertEqualsWithDelta(-40, $gl->accountBalance('1125'), 0.001);
+        $this->assertEqualsWithDelta(0, $gl->accountBalance('1120'), 0.001);
+    }
 }

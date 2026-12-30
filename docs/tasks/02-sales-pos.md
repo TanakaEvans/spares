@@ -48,7 +48,7 @@
 - [ ] Controller + routes (`sales.pos.*`) + SystemRoute permission seeds
 ### Frontend
 - [ ] POS screen (`Sales/POS/Index.jsx`): barcode scan → instant add, cross-ref search, vehicle-fitment filter, cart with line qty/price/discount editing, split tender, suspend/recall, CASH/CARD/ACCOUNT buttons
-- [ ] Thermal receipt (80mm) + A4 tax invoice print via Phase 0.8 pipeline
+- [x] Thermal receipt (80mm) + A4 tax invoice print via Phase 0.8 pipeline; slips go through `DocumentPdfService::slip()`: inside the 72 mm a printer can print, as long as their content (`SlipPaperTest`) — done 2026-12-23
 - [ ] Sidebar nav entry in sales module nav config
 ### Tests
 - [ ] Feature tests: split tender must equal total; on-account sale runs credit check; void only within same shift with reason; suspended sale recalls with intact cart
@@ -116,5 +116,7 @@
 ## Deferred (Phase 6)
 - [ ] 2.7 Promotions & discounts: `promotions` + `promotion_lines`, percent/fixed/BXGY/free-item/bundle engines, stacking + priority  ·  [spec](../modules/02-sales-pos/2.7-promotions-discounts.md)
 - [ ] 2.8 Lay-by management: `lay_bys` + `lay_by_payments`, minimum deposit %, release on full payment, overdue flagging  ·  [spec](../modules/02-sales-pos/2.8-layby-management.md)
+- [x] 2.8a **Lay-by money in the books, goods kept aside, invoice at collection**: `LaybyService`; goods on a document of type `layby`, payments through `PayWayService` into account 2300, invoice when the goods go out, cancel with what the shop keeps, older lay-bys get their goods at the agreed total, System check *Lay-by money agrees with the books*, `LaybyFlowTest`. As built: spec 2.8 — done 2026-12-22
+- [ ] 2.8b Lay-by: a slip for each payment, last day to pay and overdue list, swap of goods, a limit by country for what the shop may keep (needs legal advice)
 - [ ] 2.9 Delivery notes (`document_type = 'delivery_note'`, linked to order/invoice)  ·  [spec](../modules/02-sales-pos/2.9-delivery-notes.md)
 - [ ] Batch invoicing from multiple fulfilled orders

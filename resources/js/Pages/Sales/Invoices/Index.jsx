@@ -8,23 +8,25 @@ import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
 import StatChips from '@/Components/StatChips';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
+import { useCan } from '@/lib/can';
 import { useListFilter } from '@/lib/listFilters';
 
-export default function InvoicesIndex({ invoices, stats, filters }) {
+export default function InvoicesIndex({ invoices, stats, awaiting, filters }) {
+    const { can } = useCan();
     const filter = useListFilter('sales.invoices.index', filters);
     return (
         <ModuleLayout
             navConfig={navConfig}
             title="Tax Invoices"
-            breadcrumbs={[{ label: 'Sales & POS', href: route('modules.show', 'sales') }, { label: 'Tax Invoices' }]}
+            breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Tax Invoices' }]}
         >
             <Head title="Tax Invoices" />
             <div className="space-y-4">
                 <StatChips items={[
                     { label: 'Today', value: `${stats.today_count} sale${stats.today_count === 1 ? '' : 's'}`, icon: Receipt },
-                    { label: "Today's takings", value: `R${fmt(stats.today_total)}`, tone: 'emerald' },
-                    { label: 'On account', value: stats.on_account, tone: stats.on_account > 0 ? 'amber' : 'slate', icon: BookUser, hint: 'invoices awaiting payment' },
+                    { label: "Today's takings", value: `${money(stats.today_total)}`, tone: 'emerald' },
+                    { label: 'On account', value: awaiting ?? '…', tone: awaiting > 0 ? 'amber' : 'slate', icon: BookUser, hint: 'invoices awaiting payment' },
                 ]} />
 
                 <ListToolbar
@@ -35,10 +37,10 @@ export default function InvoicesIndex({ invoices, stats, filters }) {
                     dateRange
                     exportRoute="sales.invoices.export"
                 >
-                    <Link href={route('sales.pos')} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                    {can('sales.pos') && <Link href={route('sales.pos')} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                         <ScanBarcode className="w-4 h-4" />
                         New Sale
-                    </Link>
+                    </Link>}
                 </ListToolbar>
                 <DataTable
                     columns={[
@@ -59,7 +61,7 @@ export default function InvoicesIndex({ invoices, stats, filters }) {
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(d) => route('sales.invoices.show', d.id)}
                     emptyTitle="No invoices yet"
-                    emptyMessage="Post your first sale at the till."
+                    emptyMessage="Make your first sale at the counter."
                     emptyIcon={ScanBarcode}
                 />
             </div>

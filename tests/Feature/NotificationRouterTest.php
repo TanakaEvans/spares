@@ -143,6 +143,7 @@ class NotificationRouterTest extends TestCase
             'recipient_id' => $this->buyer->id,
         ]);
 
+        app(\App\Services\SettingsService::class)->set('comms.sms_enabled', true);
         $this->router->fire('workshop.job_completed', ['title' => 'Vehicle ready']);
 
         $this->assertDatabaseHas('notification_deliveries', [

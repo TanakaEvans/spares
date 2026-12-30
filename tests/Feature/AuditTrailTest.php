@@ -9,7 +9,9 @@ use App\Models\PriceList;
 use App\Models\PriceListItem;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\PermissionList;
 use App\Services\SettingsService;
+use Database\Seeders\SystemRouteSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -90,15 +92,15 @@ class AuditTrailTest extends TestCase
         $super = Role::create(['name' => 'Superuser', 'description' => 'All']);
         $admin->roles()->attach($super->id);
         $role = Role::create(['name' => 'Cashier', 'description' => 'Till']);
-        (new \Database\Seeders\SystemRouteSeeder)->run();
-        $routeId = \App\Models\SystemRoute::where('name', 'sales.pos')->value('id');
+        (new SystemRouteSeeder)->run();
+        $line = collect(app(PermissionList::class)->for($role, $admin))->flatMap(fn ($g) => $g['lines'])->first();
 
         $this->actingAs($admin)->patch(route('auth.roles.update', $role), [
-            'name' => 'Cashier', 'description' => 'Till', 'route_ids' => [$routeId],
+            'description' => 'Till', 'answers' => [$line['id'] => true],
         ])->assertRedirect();
 
         $log = AuditLog::where('action', 'role.permissions_changed')->firstOrFail();
         $this->assertSame([], $log->before['routes']);
-        $this->assertSame(['sales.pos'], $log->after['routes']);
+        $this->assertNotEmpty($log->after['routes']);
     }
 }

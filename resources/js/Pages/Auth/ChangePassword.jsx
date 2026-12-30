@@ -34,7 +34,7 @@ export default function ChangePassword({ flash }) {
                     <div className="mx-auto w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
                         <span className="text-4xl">🔐</span>
                     </div>
-                    <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+                    <h2 className="mt-6 text-center text-3xl font-semibold text-gray-900">
                         Change Password
                     </h2>
                     <p className="mt-2 text-center text-sm text-gray-600">
@@ -53,12 +53,12 @@ export default function ChangePassword({ flash }) {
                                     type={showCurrentPassword ? "text" : "password"}
                                     value={data.current_password}
                                     onChange={(e) => setData('current_password', e.target.value)}
-                                    className="block w-full text-lg p-3 pr-10 border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                                    className="block w-full text-lg p-3 pr-10 border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
                                     required
                                 />
                                 <button
                                     type="button"
-                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none"
+                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-600 hover:text-gray-600 focus:outline-none"
                                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                                 >
                                     {showCurrentPassword ? '🙈' : '👁️'}
@@ -76,12 +76,12 @@ export default function ChangePassword({ flash }) {
                                     type={showNewPassword ? "text" : "password"}
                                     value={data.password}
                                     onChange={(e) => setData('password', e.target.value)}
-                                    className="block w-full text-lg p-3 pr-10 border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
+                                    className="block w-full text-lg p-3 pr-10 border-gray-300 rounded-lg focus:ring-orange-500 focus:border-orange-500"
                                     required
                                 />
                                 <button
                                     type="button"
-                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none"
+                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-600 hover:text-gray-600 focus:outline-none"
                                     onClick={() => setShowNewPassword(!showNewPassword)}
                                 >
                                     {showNewPassword ? '🙈' : '👁️'}
@@ -102,13 +102,13 @@ export default function ChangePassword({ flash }) {
                                     type={showConfirmPassword ? "text" : "password"}
                                     value={data.password_confirmation}
                                     onChange={(e) => setData('password_confirmation', e.target.value)}
-                                    className={`block w-full text-lg p-3 pr-10 border rounded-lg focus:ring-blue-500 focus:border-blue-500 ${data.password_confirmation && (doPasswordsMatch ? 'border-green-300 focus:border-green-500 focus:ring-green-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500')
+                                    className={`block w-full text-lg p-3 pr-10 border rounded-lg focus:ring-orange-500 focus:border-orange-500 ${data.password_confirmation && (doPasswordsMatch ? 'border-green-300 focus:border-green-500 focus:ring-green-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500')
                                         }`}
                                     required
                                 />
                                 <button
                                     type="button"
-                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none"
+                                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-600 hover:text-gray-600 focus:outline-none"
                                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                 >
                                     {showConfirmPassword ? '🙈' : '👁️'}
@@ -126,7 +126,7 @@ export default function ChangePassword({ flash }) {
                     <div>
                         <Button
                             type="submit"
-                            className="w-full flex justify-center py-4 text-lg font-bold bg-blue-600 hover:bg-blue-700 transition duration-150 ease-in-out"
+                            className="w-full flex justify-center py-4 text-lg font-bold bg-orange-700 hover:bg-orange-800 transition duration-150 ease-in-out"
                             processing={processing}
                         >
                             Update Password

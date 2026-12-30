@@ -4,6 +4,8 @@
 
 ---
 
+> **As built (Phase 16, 2026-12-22):** ten steps, each of which a business can switch off: booking (`booked`) → check-in → estimate → yes → mechanic → work (clock) → parts → more work found (`awaiting_customer`) → final check (`quality_check`) and invoice → follow-up. Also `no_show`. With all switches off: open → in progress → completed → invoiced. Test of the whole way: `WorkshopTenStepsTest`. Where the picture below differs, [product/06](../product/06-workshop-pro.md) counts.
+
 ## Main Flow
 
 ```

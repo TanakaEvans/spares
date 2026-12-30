@@ -37,13 +37,13 @@ export default function ConfirmDialog({
             <div className="absolute inset-0 bg-slate-900/50" onClick={onCancel} />
             <div className="relative w-full max-w-md rounded-xl bg-white shadow-xl p-6">
                 <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-                {message && <p className="mt-2 text-sm text-slate-500">{message}</p>}
+                {message && <p className="mt-2 text-base text-slate-700">{message}</p>}
                 <div className="mt-6 flex justify-end gap-3">
                     <button
                         ref={cancelRef}
                         type="button"
                         onClick={onCancel}
-                        className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                        className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-orange-300"
                     >
                         {cancelLabel}
                     </button>
@@ -51,10 +51,10 @@ export default function ConfirmDialog({
                         type="button"
                         onClick={onConfirm}
                         disabled={processing}
-                        className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 focus:outline-none focus:ring-2 ${
+                        className={`rounded-lg px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50 focus:outline-none focus:ring-2 ${
                             destructive
                                 ? 'bg-red-600 hover:bg-red-700 focus:ring-red-300'
-                                : 'bg-orange-600 hover:bg-orange-700 focus:ring-orange-300'
+                                : 'bg-orange-700 hover:bg-orange-800 focus:ring-orange-300'
                         }`}
                     >
                         {processing ? 'Working…' : confirmLabel}

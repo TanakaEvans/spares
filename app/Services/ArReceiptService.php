@@ -4,9 +4,11 @@ namespace App\Services;
 
 use App\Models\Customer;
 use App\Models\CustomerReceipt;
+use App\Models\ReceiptAllocation;
 use App\Models\SalesDocument;
 use App\Models\SalesPayment;
-use App\Models\ReceiptAllocation;
+use App\Support\Books;
+use App\Support\Days;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -21,8 +23,7 @@ class ArReceiptService
     public function __construct(
         private readonly GlPostingService $gl,
         private readonly NumberSequenceService $sequences,
-    ) {
-    }
+    ) {}
 
     /** The on-account charge for an invoice (its 'account' payment lines). */
     public function invoiceAccountAmount(int $invoiceId): float
@@ -31,42 +32,33 @@ class ArReceiptService
             ->where('method', 'account')->sum('amount'), 2);
     }
 
-    /** Open (unsettled) account invoices for a customer, oldest first. */
-    public function openInvoices(Customer $customer): array
+    /**
+     * Open (unsettled) account invoices for a customer, oldest first.
+     *
+     * @param  list<int>|null  $branches  of one company; null: everything
+     */
+    public function openInvoices(Customer $customer, ?array $branches = null): array
     {
-        $invoices = SalesDocument::where('customer_id', $customer->id)
-            ->where('document_type', 'invoice')
-            ->where('status', 'posted')
-            ->orderBy('document_date')->orderBy('id')
-            ->get(['id', 'document_number', 'document_date']);
+        return OpenInvoices::query($branches, customer: $customer->id)->get(['d.*', 'o.charge', 'o.paid'])->map(fn ($r) => [
+            'id' => $r->id,
+            'document_number' => $r->document_number,
+            'document_date' => Carbon::parse($r->document_date)->toDateString(),
+            'due_date' => Carbon::parse($r->document_date)->addDays((int) $customer->payment_terms_days)->toDateString(),
+            'charge' => round((float) $r->charge, 2),
+            'allocated' => round((float) $r->paid, 2),
+            'outstanding' => round((float) $r->charge - (float) $r->paid, 2),
+        ])->all();
+    }
 
-        $rows = [];
-        foreach ($invoices as $inv) {
-            $charge = $this->invoiceAccountAmount($inv->id);
-            if ($charge <= 0.005) {
-                continue;
-            }
-            $allocated = round((float) ReceiptAllocation::where('document_id', $inv->id)->sum('amount'), 2);
-            $outstanding = round($charge - $allocated, 2);
-            if ($outstanding <= 0.005) {
-                continue;
-            }
-            $rows[] = [
-                'id' => $inv->id,
-                'document_number' => $inv->document_number,
-                'document_date' => $inv->document_date->toDateString(),
-                'due_date' => $inv->document_date->copy()->addDays($customer->payment_terms_days)->toDateString(),
-                'charge' => $charge,
-                'allocated' => $allocated,
-                'outstanding' => $outstanding,
-            ];
-        }
-
-        return $rows;
+    /** How many invoices on account are not paid up. */
+    public function openCount(int|array|null $branchId = null): int
+    {
+        return OpenInvoices::query($branchId)->count();
     }
 
     /**
-     * @param array $allocations [['document_id'=>, 'amount'=>], …] (optional)
+     * @param  array  $allocations  [['document_id'=>, 'amount'=>], …] (optional)
+     * @param  array{way?:?int,into?:?int}  $paidWith  `into`: the bank account it came to, when somebody knows (BankService)
      */
     public function postReceipt(
         Customer $customer,
@@ -77,6 +69,7 @@ class ArReceiptService
         ?string $reference = null,
         ?string $date = null,
         ?int $userId = null,
+        array $paidWith = [],
     ): CustomerReceipt {
         if ($amount <= 0) {
             throw new InvalidArgumentException('Receipt amount must be positive.');
@@ -85,13 +78,21 @@ class ArReceiptService
             throw new InvalidArgumentException('Invalid receipt method.');
         }
 
+        $ways = app(PayWayService::class);
+        [$paid] = $ways->read([['method' => $method === 'bank_transfer' ? 'eft' : $method, 'amount' => $amount, 'reference' => $reference] + $paidWith], $branchId, true);
+        $method = empty($paidWith['way']) ? $method : $paid['method'];
+
         $allocTotal = round(array_sum(array_map(fn ($a) => (float) $a['amount'], $allocations)), 2);
         if ($allocTotal > $amount + 0.009) {
             throw new InvalidArgumentException('Allocations exceed the receipt amount.');
         }
 
         // Validate each allocation against the invoice's outstanding.
+        $branches = app(Companies::class)->around($branchId);
         foreach ($allocations as $a) {
+            if ($branches !== null && ! in_array((int) SalesDocument::whereKey($a['document_id'])->value('branch_id'), $branches, true)) {
+                throw new InvalidArgumentException('One of these invoices is of another company. Money of one company cannot pay it.');
+            }
             $charge = $this->invoiceAccountAmount((int) $a['document_id']);
             $already = round((float) ReceiptAllocation::where('document_id', $a['document_id'])->sum('amount'), 2);
             $outstanding = round($charge - $already, 2);
@@ -100,7 +101,7 @@ class ArReceiptService
             }
         }
 
-        return DB::transaction(function () use ($customer, $branchId, $method, $amount, $allocations, $allocTotal, $reference, $date, $userId) {
+        return DB::transaction(function () use ($paid, $paidWith, $customer, $branchId, $method, $amount, $allocations, $allocTotal, $reference, $date, $userId) {
             $receipt = CustomerReceipt::create([
                 'receipt_number' => $this->sequences->next('receipt', $branchId),
                 'customer_id' => $customer->id,
@@ -112,6 +113,7 @@ class ArReceiptService
                 'reference' => $reference,
                 'received_by' => $userId,
                 'posted_at' => now(),
+                'pay_way_id' => $paid['pay_way_id'], 'currency' => $paid['currency'], 'exchange_rate' => $paid['exchange_rate'], 'amount_fc' => $paid['amount_fc'],
             ]);
 
             foreach ($allocations as $a) {
@@ -124,14 +126,16 @@ class ArReceiptService
                 ]);
             }
 
-            $bankAccount = $method === 'cash' ? '1110' : '1120';
+            OpenInvoices::mark(array_map(fn ($a) => (int) $a['document_id'], $allocations));
+
+            $bankAccount = $paidWith['into'] ?? $paid['account'] ?? ($method === 'cash' ? Books::TILL : Books::BANK);
             $journal = $this->gl->post(
                 journalType: 'receipt',
                 date: $receipt->receipt_date,
                 description: "Receipt {$receipt->receipt_number} — {$customer->name}",
                 lines: [
-                    ['account' => $bankAccount, 'debit' => $amount, 'credit' => 0, 'description' => ucfirst($method).' received'],
-                    ['account' => '1210', 'debit' => 0, 'credit' => $amount, 'description' => 'Debtors settlement'],
+                    ['account' => $bankAccount, 'debit' => $amount, 'credit' => 0, 'fc' => $paid['amount_fc'], 'description' => ucfirst($method).' received'],
+                    ['account' => Books::DEBTORS, 'debit' => 0, 'credit' => $amount, 'description' => 'Debtors settlement'],
                 ],
                 reference: $receipt->receipt_number,
                 sourceType: CustomerReceipt::class,
@@ -143,6 +147,8 @@ class ArReceiptService
 
             $receipt->update(['gl_journal_id' => $journal->id]);
 
+            app(PromiseService::class)->refresh($customer->id);
+
             return $receipt->fresh('allocations');
         });
     }
@@ -151,13 +157,15 @@ class ArReceiptService
      * Aged debtors as at a date. Returns per-customer buckets plus totals.
      * Buckets: current, 30, 60, 90+ (days past due date).
      */
-    public function ageing(string $asOf, ?int $branchId = null): array
+    public function ageing(string $asOf, int|array|null $branchId = null, ?int $customerId = null): array
     {
         $as = Carbon::parse($asOf);
+        $today = Days::number($as->toDateString());
+        $open = OpenInvoices::query($branchId, customer: $customerId)->get(['d.id', 'd.customer_id', 'd.document_number', 'd.document_date', 'o.charge', 'o.paid'])->groupBy('customer_id');
+        $credits = $this->credits($customerId, $branchId);
 
-        $customers = Customer::where('is_walk_in', false)
-            ->when($branchId, fn ($q) => $q) // AR is company-level; branch filter reserved
-            ->get(['id', 'name', 'customer_number', 'payment_terms_days']);
+        // Only customers with something open are read.
+        $customers = Customer::where('is_walk_in', false)->whereIntegerInRaw('id', array_keys($open->all() + $credits))->orderBy('id')->toBase()->get(['id', 'name', 'customer_number', 'payment_terms_days']);
 
         $rows = [];
         $totals = ['current' => 0.0, 'b30' => 0.0, 'b60' => 0.0, 'b90' => 0.0, 'total' => 0.0];
@@ -165,9 +173,9 @@ class ArReceiptService
         foreach ($customers as $customer) {
             $buckets = ['current' => 0.0, 'b30' => 0.0, 'b60' => 0.0, 'b90' => 0.0];
 
-            foreach ($this->openInvoices($customer) as $inv) {
-                $daysOverdue = Carbon::parse($inv['due_date'])->diffInDays($as, false);
-                $amt = $inv['outstanding'];
+            foreach ($open[$customer->id] ?? [] as $inv) {
+                $daysOverdue = $today - Days::number($inv->document_date) - (int) $customer->payment_terms_days;
+                $amt = round((float) $inv->charge - (float) $inv->paid, 2);
                 if ($daysOverdue <= 0) {
                     $buckets['current'] += $amt;
                 } elseif ($daysOverdue <= 30) {
@@ -180,7 +188,7 @@ class ArReceiptService
             }
 
             // Unapplied credits (unallocated receipts + account credit notes) net down current.
-            $unapplied = $this->unappliedCredit($customer);
+            $unapplied = $credits[$customer->id] ?? 0.0;
             $buckets['current'] = round($buckets['current'] - $unapplied, 2);
 
             $total = round(array_sum($buckets), 2);
@@ -212,15 +220,22 @@ class ArReceiptService
     /** Unallocated receipts + account-mode credit notes sitting on the account. */
     public function unappliedCredit(Customer $customer): float
     {
-        $unallocatedReceipts = (float) CustomerReceipt::where('customer_id', $customer->id)
-            ->get()->sum(fn (CustomerReceipt $r) => $r->unallocated());
+        return $this->credits($customer->id)[$customer->id] ?? 0.0;
+    }
 
-        $accountCredits = (float) SalesDocument::where('customer_id', $customer->id)
-            ->where('document_type', 'credit_note')
-            ->where('status', 'posted')
-            ->where('credit_mode', 'account')
-            ->sum('total_incl');
+    /** @return array<int, float> by customer; who has none is not there */
+    public function credits(?int $customerId, int|array|null $branch = null): array
+    {
+        $credits = [];
+        foreach ([
+            DB::table('customer_receipts')->selectRaw('customer_id, SUM(amount - allocated) as n'),
+            DB::table('sales_documents')->where('document_type', 'credit_note')->where('status', 'posted')->where('credit_mode', 'account')->selectRaw('customer_id, SUM(total_incl) as n'),
+        ] as $sum) {
+            foreach ($sum->when($branch, fn ($q) => $q->whereIn('branch_id', (array) $branch))->when($customerId, fn ($q) => $q->where('customer_id', $customerId))->groupBy('customer_id')->get() as $row) {
+                $credits[$row->customer_id] = round(($credits[$row->customer_id] ?? 0) + (float) $row->n, 2);
+            }
+        }
 
-        return round($unallocatedReceipts + $accountCredits, 2);
+        return array_filter($credits, fn ($n) => $n != 0.0);
     }
 }

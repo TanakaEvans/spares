@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockTake extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'take_number', 'branch_id', 'type', 'status', 'started_by',
         'adjustment_id', 'notes', 'posted_at',

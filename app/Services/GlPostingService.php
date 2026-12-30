@@ -10,6 +10,7 @@ use App\Models\Branch;
 use App\Models\GlAccount;
 use App\Models\GlJournal;
 use App\Models\GlPeriod;
+use App\Models\TillShift;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,18 +18,20 @@ use InvalidArgumentException;
 
 class GlPostingService
 {
-    public function __construct(private readonly NumberSequenceService $sequences)
-    {
-    }
+    public function __construct(private readonly NumberSequenceService $sequences, private readonly BookTotals $totals) {}
 
     /**
      * Post a balanced journal atomically. The ONLY write path into the GL.
      *
      * $lines: [['account' => 'code'|GlAccount|id, 'debit' => x, 'credit' => y,
-     *           'description' => ?, 'reference' => ?], …]
+     *           'description' => ?, 'reference' => ?, 'fc' => ?, 'department' => ?], …]
+     * `fc`: the same amount in the account's own currency (a till with ZiG); without it only the value changes.
+     * `department`: an id, or 0 for none; without it the system fills it in (Departments).
      *
      * @param  bool  $fromSubLedger  true when posting on behalf of a sub-ledger
      *                               (AR/AP/inventory) — control accounts allowed.
+     * @param  TillShift|bool  $shift  whose drawer: true = the open shift of this person, cash coming in
+     *                                 needs one; false = the same, but it may be missing; or that shift.
      */
     public function post(
         string $journalType,
@@ -41,15 +44,20 @@ class GlPostingService
         Branch|int|null $branch = null,
         ?int $userId = null,
         bool $fromSubLedger = false,
+        TillShift|bool $shift = true,
     ): GlJournal {
         $date = Carbon::parse($date);
         $branchId = $branch instanceof Branch ? $branch->id : $branch;
 
-        $period = $this->openPeriodFor($date);
+        $period = $this->openPeriodFor($date, $branchId);
         $resolved = $this->resolveLines($lines, $fromSubLedger);
         $this->assertBalanced($resolved);
+        $resolved = array_map(fn ($l) => ['department_id' => $l['department_id'] ?: null] + $l, app(Departments::class)->fill($resolved, $journalType, $sourceType, $sourceId, $branchId));
 
-        return DB::transaction(function () use ($journalType, $date, $description, $reference, $sourceType, $sourceId, $branchId, $userId, $period, $resolved) {
+        return DB::transaction(function () use ($journalType, $date, $description, $reference, $sourceType, $sourceId, $branchId, $userId, $period, $resolved, $shift) {
+            $this->totals->forget($date);
+            // Entries of these types move the safe or the books, never somebody's drawer.
+            $drawer = $shift instanceof TillShift ? $shift->id : (in_array($journalType, ['cash', 'manual', 'opening', 'bank', 'asset', 'standing'], true) ? null : app(TillShiftService::class)->forEntry($branchId, $userId, $resolved, $shift));
             $journal = GlJournal::create([
                 'journal_number' => $this->sequences->next('journal', $branchId),
                 'journal_type' => $journalType,
@@ -63,6 +71,7 @@ class GlPostingService
                 'status' => 'posted',
                 'posted_by' => $userId,
                 'posted_at' => now(),
+                'till_shift_id' => $drawer,
             ]);
 
             foreach ($resolved as $line) {
@@ -93,6 +102,8 @@ class GlPostingService
                     'debit' => (float) $l->credit,
                     'credit' => (float) $l->debit,
                     'description' => $l->description,
+                    'fc' => $l->amount_fc === null ? null : (float) $l->amount_fc,
+                    'department' => $l->department_id ?? 0,
                 ])->all(),
                 reference: $journal->journal_number,
                 sourceType: $journal->source_type,
@@ -100,6 +111,7 @@ class GlPostingService
                 branch: $journal->branch_id,
                 userId: $userId,
                 fromSubLedger: true, // reversal mirrors original lines incl. control accounts
+                shift: false,
             );
 
             $journal->update([
@@ -112,27 +124,28 @@ class GlPostingService
         });
     }
 
-    public function accountBalance(GlAccount|string $account): float
+    /** @param  int|null  $branchId  one branch's part of it; null = the whole business */
+    public function accountBalance(GlAccount|string $account, int|array|null $branchId = null, ?string $to = null): float
     {
         $account = $this->resolveAccount($account);
 
-        $sums = $account->journalLines()
-            ->whereHas('journal', fn ($q) => $q->where('status', '!=', 'void'))
-            ->selectRaw('COALESCE(SUM(debit),0) as d, COALESCE(SUM(credit),0) as c')
-            ->first();
-
-        $net = (float) $sums->d - (float) $sums->c;
+        $sums = $this->totals->sums(null, $to, $branchId, [$account->id])[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+        $net = round($sums['debit'] - $sums['credit'], 2);
 
         return $account->normal_balance === 'debit' ? $net : -$net;
     }
 
-    public function openPeriodFor(CarbonInterface|string $date): GlPeriod
+    /** What is really there, in the account's own currency. */
+    public function foreignBalance(GlAccount $account, int|array|null $branchId = null, ?string $to = null): float
+    {
+        return $this->totals->sums(null, $to, $branchId, [$account->id])[$account->id]['fc'] ?? 0.0;
+    }
+
+    public function openPeriodFor(CarbonInterface|string $date, ?int $branchId = null): GlPeriod
     {
         $date = Carbon::parse($date);
 
-        $period = GlPeriod::whereDate('start_date', '<=', $date)
-            ->whereDate('end_date', '>=', $date)
-            ->first();
+        $period = app(FinancialYearService::class)->periodFor($date, app(Companies::class)->idOf($branchId));
 
         if ($period === null) {
             throw new NoOpenPeriodException($date->toDateString());
@@ -174,6 +187,8 @@ class GlPostingService
                 'debit' => $debit,
                 'credit' => $credit,
                 'reference' => $line['reference'] ?? null,
+                'department_id' => $line['department'] ?? null,
+                'amount_fc' => isset($line['fc']) && $account->currency ? round(abs((float) $line['fc']) * ($debit > 0 ? 1 : -1), 2) : null,
             ];
         }, $lines);
     }
@@ -199,7 +214,7 @@ class GlPostingService
             : GlAccount::where('account_code', $account)->first();
 
         if ($model === null) {
-            throw new InvalidArgumentException("Unknown GL account [{$account}].");
+            throw new InvalidArgumentException("Unknown ledger account [{$account}].");
         }
 
         return $model;

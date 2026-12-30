@@ -24,7 +24,7 @@ class DocumentStampService
     {
         $token = $this->encode(['t' => $type, 'n' => $number, 'f' => $facts, 'i' => now()->timestamp]);
         $sig = $this->sign($token);
-        $verifyUrl = route('verify.document', ['d' => $token, 'c' => substr($sig, 0, 32)]);
+        $verifyUrl = $this->checkUrl(['d' => $token, 'c' => substr($sig, 0, 32)]);
 
         return [
             'type' => $type,
@@ -85,9 +85,23 @@ class DocumentStampService
 
     // ── Internals ────────────────────────────────────────────────────────
 
+    /** On a shared server the address names the business, so a printed code survives a change of web address. */
+    private function checkUrl(array $query): string
+    {
+        return tenant()
+            ? route('platform.verify', ['business' => tenant()->getTenantKey()] + $query)
+            : route('verify.document', $query);
+    }
+
     private function sign(string $token): string
     {
-        return hash_hmac('sha256', $token, (string) config('app.key'));
+        return hash_hmac('sha256', $token, self::key());
+    }
+
+    /** Travels with a shop that moves, so codes on paper stay good. */
+    public static function key(): string
+    {
+        return tenant()?->signing_key ?? (string) (config('setup.stamp_key') ?: config('app.key'));
     }
 
     /** First 12 hex of the signature, grouped for easy human cross-checking. */
@@ -110,7 +124,7 @@ class DocumentStampService
     }
 
     /** Render a QR of $text as a base64 PNG data URI (GD — DomPDF friendly). */
-    private function qr(string $text): string
+    public static function qr(string $text): string
     {
         $options = new QROptions([
             'outputInterface' => QRGdImagePNG::class,

@@ -106,5 +106,8 @@ Pairs with 1.6 Fitment Guide data capture in [tasks/01-inventory.md](01-inventor
 
 ## Search by any number  ·  [spec](../modules/08-vehicle-parts-reference/8.4-fitment-guide.md#search-by-any-number)
 
-- [x] VIN, number plate, engine number, frame number, licence disc and serial number in every part search; brand, make, model, engine and chassis code in the word index `part_terms` (`SearchByCarNumberTest`, `PartSearchTest`) — done 2026-12-24
+- [x] VIN, number plate, engine number, frame number, licence disc and serial number in every part search; brand, make, model, engine and chassis code in the word index (`SearchByCarNumberTest`) — done 2026-12-24
+- [x] Till: line with what the number was read as, models to choose from, `Enter` never adds a part after a car number alone — done 2026-12-24
+- [x] Cars in search at the top; Workshop › Cars by engine number, make, model and plate without spaces — done 2026-12-24
 - [ ] Functional pass by the counter staff with real VINs and engine numbers
+- [ ] The till without internet searches its own copy of the parts: no car numbers yet

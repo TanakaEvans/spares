@@ -12,6 +12,7 @@ class Company extends Model
     use HasFactory;
 
     protected $fillable = [
+        'short_code',
         'name',
         'trading_name',
         'registration_number',

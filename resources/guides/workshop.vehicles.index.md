@@ -1,6 +1,10 @@
 # About this page
 
-The vehicle registry — every customer vehicle and its full service history. Registering a vehicle links it to its owner; each invoiced job writes a service-history row automatically.
+Every car your customers bring, with its owner and when it is due for a service.
+
+## Good to know
+- Press a car to see everything that ever happened to it.
+- Choose the **make and model**: then the right kits and parts are offered on the job.
 
 ## Related
-- [Job Cards](route:workshop.jobs.index) · [Customers](route:customers.index)
+- [Job cards](route:workshop.jobs.index) · [Customers](route:customers.index)

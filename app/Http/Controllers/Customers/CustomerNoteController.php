@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerNote;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -27,12 +28,16 @@ class CustomerNoteController extends Controller
                     'dateColumn' => 'created_at',
                     'defaultSort' => ['id' => 'desc'],
                 ]
-            )->paginate(25)->withQueryString()
+            )->pages(25)->withQueryString()
                 ->through(fn (CustomerNote $n) => ['id' => $n->id, 'customer' => $n->customer?->name, 'customer_id' => $n->customer_id,
                     'channel' => $n->channel, 'subject' => $n->subject, 'body' => $n->body, 'user' => $n->user?->name, 'user_id' => $n->user_id, 'at' => $n->created_at->toDateTimeString()]),
-            'customers' => Customer::where('is_walk_in', false)->orderBy('name')->limit(200)->get(['id', 'name']),
             'filters' => $this->listFilters($request, ['channel']),
         ]);
+    }
+
+    public function customerLookup(Request $request): JsonResponse
+    {
+        return response()->json(['customers' => Customer::pick((string) $request->query('q', ''))]);
     }
 
     public function store(Request $request): RedirectResponse

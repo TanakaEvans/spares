@@ -167,48 +167,10 @@ class PartWords
         return implode(' ', $m[0]);
     }
 
-    /** @var array<int,true>|null parts to read once, while a file is loaded */
-    private static ?array $waiting = null;
-
-    /** While a file is loaded a part is saved several times: read its words once, many parts together. */
-    public static function together(Closure $work): mixed
-    {
-        if (self::$waiting !== null) {
-            return $work();
-        }
-        self::$waiting = [];
-        try {
-            return $work();
-        } finally {
-            self::keepWaiting();
-            self::$waiting = null;
-        }
-    }
-
-    private static function keepWaiting(): void
-    {
-        [$ids, self::$waiting] = [array_keys(self::$waiting), null];
-        try {
-            foreach (array_chunk($ids, 500) as $some) {
-                self::keep($some);
-            }
-        } finally {
-            self::$waiting = [];
-        }
-    }
-
     /** @param  list<int>  $ids */
     public static function keep(array $ids): void
     {
         if ($ids === []) {
-            return;
-        }
-        if (self::$waiting !== null) {
-            self::$waiting += array_fill_keys($ids, true);
-            if (count(self::$waiting) >= 1000) {
-                self::keepWaiting();
-            }
-
             return;
         }
         $others = [];

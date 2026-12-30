@@ -16,6 +16,11 @@
 | 1.6 | [Parts Fitment Guide](#16-parts-fitment-guide) | Vehicle compatibility matrix (which parts fit which cars) |
 | 1.7 | [Serial & Batch Tracking](#17-serial--batch-tracking) | Individual tracking for high-value items (engines, gearboxes) |
 | 1.8 | [Category Management](#18-category-management) | Hierarchical parts categorisation tree |
+| 1.9 | [Buying Units](01-inventory-management/1.9-buying-units.md) | Buy a drum, sell a litre |
+| 1.11 | [Stock Health](01-inventory-management/1.11-stock-health.md) | Fast, slow and dead stock |
+| 1.12 | [Counting and receiving with a phone](01-inventory-management/1.12-phone.md) | The camera of a phone as the scanner |
+| 1.10 | [What Customers Asked For](01-inventory-management/1.10-lost-sales.md) | Lost sales |
+| 1.13 | [Head Office](01-inventory-management/1.13-head-office.md) | One store supplies the branches, orders for all, planned prices, franchise fees |
 
 ---
 

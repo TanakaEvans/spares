@@ -6,9 +6,11 @@ use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\GoodsReceivedNote;
 use App\Models\SupplierInvoice;
+use App\Services\PricingService;
 use App\Services\SettingsService;
 use App\Services\SupplierInvoiceService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,10 +21,11 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 class SupplierInvoiceController extends Controller
 {
     use ListQuery;
+
     private function invoicesQuery(Request $request): Builder
     {
         return $this->listApply(
-            SupplierInvoice::with('supplier:id,name', 'grn:id,grn_number')
+            SupplierInvoice::seen()->with('supplier:id,name', 'grn:id,grn_number')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
             $request,
             [
@@ -41,7 +44,7 @@ class SupplierInvoiceController extends Controller
     /** The filtered supplier-invoice list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->invoicesQuery($request)->limit(5000)->get()->map(fn (SupplierInvoice $inv) => [
+        $rows = new ListRows($this->invoicesQuery($request), fn (SupplierInvoice $inv) => [
             $inv->invoice_number, $inv->supplier_ref, $inv->supplier?->name, $inv->grn?->grn_number,
             $inv->invoice_date?->toDateString(), $inv->due_date?->toDateString() ?? '—',
             ucwords(str_replace('_', ' ', $inv->status)),
@@ -49,14 +52,14 @@ class SupplierInvoiceController extends Controller
         ]);
 
         return ListExport::respond($request, 'supplier-invoices', 'Supplier Invoices',
-            ['Invoice No', 'Supplier Ref', 'Supplier', 'GRN', 'Invoice date', 'Due date', 'Status', 'Total'], $rows);
+            ['Invoice No', 'Supplier Ref', 'Supplier', 'Goods received', 'Invoice date', 'Due date', 'Status', 'Total'], $rows);
     }
 
     public function index(Request $request): Response
     {
         return Inertia::render('Purchasing/Invoices/Index', [
             'invoices' => $this->invoicesQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (SupplierInvoice $inv) => [
                     'id' => $inv->id,
@@ -72,32 +75,33 @@ class SupplierInvoiceController extends Controller
                     'status' => $inv->status,
                     'dispute_reason' => $inv->dispute_reason,
                 ]),
-            'uninvoicedGrns' => GoodsReceivedNote::with('supplier:id,name')
+            'uninvoicedGrns' => GoodsReceivedNote::seen()->with('supplier:id,name')
                 ->where('status', 'posted')
                 ->whereDoesntHave('lines', fn ($q) => $q->whereRaw('1=0')) // keep all
-                ->whereNotIn('id', SupplierInvoice::whereIn('status', ['matched', 'posted'])->pluck('grn_id'))
+                ->whereNotIn('id', SupplierInvoice::seen()->whereIn('status', ['matched', 'posted'])->pluck('grn_id'))
                 ->latest('received_date')->limit(10)->get()
                 ->map(fn ($g) => [
                     'id' => $g->id, 'grn_number' => $g->grn_number,
                     'supplier' => $g->supplier?->name, 'value' => $g->acceptedValue(),
                 ]),
             'stats' => [
-                'awaiting_capture' => (int) GoodsReceivedNote::where('status', 'posted')
-                    ->whereNotIn('id', SupplierInvoice::whereIn('status', ['matched', 'posted'])->pluck('grn_id'))->count(),
-                'disputed' => (int) SupplierInvoice::where('status', 'disputed')->count(),
-                'posted_month' => round((float) SupplierInvoice::where('status', 'posted')
+                'awaiting_capture' => (int) GoodsReceivedNote::seen()->where('status', 'posted')
+                    ->whereNotIn('id', SupplierInvoice::seen()->whereIn('status', ['matched', 'posted'])->pluck('grn_id'))->count(),
+                'disputed' => (int) SupplierInvoice::seen()->where('status', 'disputed')->count(),
+                'posted_month' => round((float) SupplierInvoice::seen()->where('status', 'posted')
                     ->whereBetween('invoice_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('total'), 2),
             ],
             'filters' => $this->listFilters($request, ['status']),
         ]);
     }
 
-    public function create(GoodsReceivedNote $grn, SettingsService $settings): Response
+    public function create(GoodsReceivedNote $grn, SettingsService $settings, SupplierInvoiceService $service): Response
     {
         $grn->load('supplier:id,name,payment_terms_days', 'purchaseOrder:id,po_number', 'lines.part:id,part_number');
 
         return Inertia::render('Purchasing/Invoices/Create', [
-            'vatRate' => (float) $settings->get('tax.vat_rate_default'),
+            'allowedDifference' => $service->allowedDifference($grn->acceptedValue()),
+            'vatRate' => app(PricingService::class)->vatRate(),
             'grn' => [
                 'id' => $grn->id,
                 'grn_number' => $grn->grn_number,
@@ -111,9 +115,9 @@ class SupplierInvoiceController extends Controller
                 'lines' => $grn->lines->map(fn ($l) => [
                     'part_id' => $l->part_id,
                     'part_number' => $l->part?->part_number,
-                    'qty_received' => (float) $l->qty_received,
+                    'qty_received' => $l->accepted(),
                     'unit_cost' => (float) $l->unit_cost,
-                    'line_total' => round((float) $l->qty_received * (float) $l->unit_cost, 2),
+                    'line_total' => round($l->accepted() * (float) $l->unit_cost, 2),
                 ]),
             ],
         ]);
@@ -137,11 +141,11 @@ class SupplierInvoiceController extends Controller
             $request->user()->id,
         );
 
-        return redirect()->route('purchasing.invoices.index')->with(
+        return redirect()->route('purchasing.invoices.show', $invoice)->with(
             $invoice->status === 'posted' ? 'success' : 'warning',
             $invoice->status === 'posted'
-                ? "Invoice {$invoice->supplier_ref} matched and posted to accounts payable."
-                : "Invoice {$invoice->supplier_ref} captured as DISPUTED: {$invoice->dispute_reason}"
+                ? "Invoice {$invoice->supplier_ref} saved. It matches the goods received."
+                : "Invoice {$invoice->supplier_ref} saved, but it does not match. {$invoice->dispute_reason}"
         );
     }
 
@@ -190,9 +194,9 @@ class SupplierInvoiceController extends Controller
                     'part_id' => $l->part_id,
                     'part_number' => $l->part?->part_number,
                     'description' => $l->part?->description,
-                    'qty_received' => (float) $l->qty_received,
+                    'qty_received' => $l->accepted(),
                     'unit_cost' => (float) $l->unit_cost,
-                    'line_total' => round((float) $l->qty_received * (float) $l->unit_cost, 2),
+                    'line_total' => round($l->accepted() * (float) $l->unit_cost, 2),
                 ]),
                 'payments' => $supplierInvoice->allocations
                     ->filter(fn ($a) => $a->payment !== null)
@@ -215,6 +219,6 @@ class SupplierInvoiceController extends Controller
 
         $service->post($invoice, $request->user()->id);
 
-        return back()->with('success', "Invoice {$invoice->supplier_ref} dispute resolved and posted.");
+        return back()->with('success', "Invoice {$invoice->supplier_ref} accepted.");
     }
 }

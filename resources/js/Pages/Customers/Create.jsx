@@ -1,9 +1,9 @@
 import { Head } from '@inertiajs/react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/customers';
+import navConfig from '@/nav/sales';
 import CustomerForm from './CustomerForm';
 
-export default function CustomerCreate({ groups, priceLists, types }) {
+export default function CustomerCreate({ groups, priceLists, types, tinLabel }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
@@ -18,7 +18,7 @@ export default function CustomerCreate({ groups, priceLists, types }) {
             <CustomerForm
                 groups={groups}
                 priceLists={priceLists}
-                types={types}
+                types={types} tinLabel={tinLabel}
                 action={route('customers.store')}
                 method="post"
                 submitLabel="Create Customer"

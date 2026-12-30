@@ -1,3 +1,4 @@
+import { place } from '@/lib/local';
 import { useEffect, useMemo, useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { AlertTriangle, Layers, Loader2, PackagePlus, Printer, ScanBarcode, Trash2 } from 'lucide-react';
@@ -8,6 +9,8 @@ import EmptyState from '@/Components/EmptyState';
 import FormField from '@/Components/FormField';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import PartLinePicker from '@/Components/PartLinePicker';
+import Select from '@/Components/Select';
+import FindRows from '@/Components/FindRows';
 
 const DRAFT_KEY = (branchId) => `labels.draft.${branchId}`;
 const readDraft = (branchId) => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY(branchId))) ?? []; } catch { return []; } };
@@ -26,7 +29,7 @@ async function getJson(params) {
 }
 
 /**
- * Inventory › Print Labels (Operational). Build a batch of barcode labels —
+ * Stock › Print labels (Operational). Build a batch of barcode labels —
  * from a part, a GRN, everything in stock or a hand-picked list — then print
  * on an A4 sheet, a label printer or the 80mm receipt roll. Every label
  * encodes something the till's scan recognises.
@@ -122,15 +125,15 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                 <div className="xl:col-span-2 space-y-4">
                     <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h1 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
                                 <ScanBarcode className="h-5 w-5 text-orange-500" /> Barcode labels
-                            </h1>
+                            </h2>
                             {branches.length > 1 && (
-                                <select aria-label="Branch" value={branch.id}
+                                <Select aria-label="Branch" value={branch.id}
                                     onChange={(e) => router.get(route('inventory.labels.index'), { branch_id: e.target.value })}
                                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
                                     {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                                </select>
+                                </Select>
                             )}
                         </div>
                         {source?.type === 'grn' && (
@@ -141,11 +144,11 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                         <PartLinePicker lookupRoute="inventory.labels.lookup" branchId={branch.id} onPick={addPart}
                             placeholder="Scan or search a part to add — type 5*CODE for five labels" />
                         <div className="flex flex-wrap items-center gap-2 text-sm">
-                            <select aria-label="Category for stock run" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
+                            <Select aria-label="Category for stock run" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
                                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
                                 <option value="">All categories</option>
                                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
+                            </Select>
                             <button type="button" onClick={addStocked} disabled={busy}
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
                                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackagePlus className="h-4 w-4" />}
@@ -168,10 +171,10 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                     <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
                         {lines.length === 0 ? (
                             <EmptyState title="No labels yet"
-                                message="Scan or search a part, or add everything in stock. Opening this page from a part or a goods received note fills it in for you." />
+                                message="Scan or search a part, or add everything in stock. Opening this page from a part or a delivery fills it in for you." />
                         ) : (
-                            <table className="w-full text-sm">
-                                <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <FindRows><table className="w-full text-sm">
+                                <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
                                     <tr>
                                         <th className="px-3 py-2">Part</th>
                                         <th className="px-3 py-2">Barcode</th>
@@ -195,18 +198,18 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                                             </td>
                                             <td className="px-3 py-2">
                                                 <img src={l.preview} alt={`Barcode ${l.value}`} className="h-7 w-32 object-fill" />
-                                                <div className="font-mono text-[11px] text-slate-500">
-                                                    {l.value} <span className="text-slate-400">· {l.symbology === 'ean13' ? 'EAN-13' : 'Code 128'}</span>
+                                                <div className="font-mono text-xs text-slate-500">
+                                                    {l.value} <span className="text-slate-600">· {l.symbology === 'ean13' ? 'EAN-13' : 'Code 128'}</span>
                                                 </div>
                                             </td>
                                             <td className="px-3 py-2 text-right tabular-nums">
                                                 {l.price_incl != null
-                                                    ? <><MoneyDisplay amount={l.price_incl} />{l.price_source === 'auto' && <div className="text-[10px] uppercase text-sky-600">Auto</div>}</>
-                                                    : <span className="text-xs text-slate-400" title="No price list entry and no cost yet">no price</span>}
+                                                    ? <><MoneyDisplay amount={l.price_incl} />{['auto', 'rule'].includes(l.price_source) && <div className="text-xs uppercase text-sky-600">Auto</div>}</>
+                                                    : <span className="text-xs text-slate-600" title="No price list entry and no cost yet">no price</span>}
                                             </td>
                                             <td className="px-3 py-2 text-right tabular-nums text-slate-500">
-                                                {Number(l.on_hand).toLocaleString('en-ZA')}
-                                                {l.bin && <div className="text-[11px] text-slate-400">{l.bin}</div>}
+                                                {Number(l.on_hand).toLocaleString(place())}
+                                                {l.bin && <div className="text-xs text-slate-600">{l.bin}</div>}
                                             </td>
                                             <td className="px-3 py-2 text-right">
                                                 <input type="number" min="0" max="9999" step="1" value={l.qty}
@@ -216,19 +219,19 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                                             </td>
                                             <td className="px-2 py-2">
                                                 <button type="button" onClick={() => remove(l.part_id)} aria-label={`Remove ${l.part_number}`}
-                                                    className="rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                                                    className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
-                            </table>
+                            </table></FindRows>
                         )}
                     </div>
                 </div>
 
                 {/* ── Print ── */}
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-4 xl:sticky xl:top-4">
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Print</h2>
+                    <h2 className="text-base font-semibold text-slate-900">Print</h2>
 
                     <FormField label="Format" htmlFor="lb-format">
                         <div className="space-y-1.5" id="lb-format" role="radiogroup">
@@ -259,15 +262,15 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
 
                     {preview && (
                         <div>
-                            <div className="mb-1 text-xs text-slate-400">Preview · {fmt.cell_w} × {fmt.cell_h} mm</div>
+                            <div className="mb-1 text-xs text-slate-600">Preview · {fmt.cell_w} × {fmt.cell_h} mm</div>
                             <div className="relative rounded border border-dashed border-slate-300 bg-white p-2"
                                 style={{ aspectRatio: `${fmt.cell_w} / ${fmt.cell_h}` }}>
                                 <div className="font-mono text-sm font-bold leading-tight text-slate-900 truncate">{preview.part_number}</div>
-                                <div className="truncate text-[10px] text-slate-600">{preview.description}</div>
+                                <div className="truncate text-xs text-slate-600">{preview.description}</div>
                                 <img src={preview.preview} alt="" className="mt-0.5 h-[38%] w-full object-fill" />
-                                <div className="text-center font-mono text-[9px] text-slate-600">{preview.value}</div>
+                                <div className="text-center font-mono text-xs text-slate-600">{preview.value}</div>
                                 <div className="absolute inset-x-2 bottom-1 flex items-end justify-between">
-                                    <span className="text-[10px] text-slate-600">{preview.bin}</span>
+                                    <span className="text-xs text-slate-600">{preview.bin}</span>
                                     {showPrice && preview.price_incl != null && <span className="text-sm font-bold"><MoneyDisplay amount={preview.price_incl} /></span>}
                                 </div>
                             </div>
@@ -275,9 +278,9 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                     )}
 
                     <div className="flex items-center gap-2 text-sm text-slate-600">
-                        <Layers className="h-4 w-4 text-slate-400" />
-                        {total.toLocaleString('en-ZA')} label{total === 1 ? '' : 's'}
-                        {total > 0 && <> · {pages.toLocaleString('en-ZA')} {format === 'a4' ? `sheet${pages === 1 ? '' : 's'}` : `page${pages === 1 ? '' : 's'}`}</>}
+                        <Layers className="h-4 w-4 text-slate-600" />
+                        {total.toLocaleString(place())} label{total === 1 ? '' : 's'}
+                        {total > 0 && <> · {pages.toLocaleString(place())} {format === 'a4' ? `sheet${pages === 1 ? '' : 's'}` : `page${pages === 1 ? '' : 's'}`}</>}
                     </div>
                     {tooLong.length > 0 && (
                         <p className="text-xs text-amber-700">{tooLong.length} code{tooLong.length === 1 ? ' is' : 's are'} too long for this size — they print, but may not scan.</p>
@@ -286,23 +289,23 @@ export default function LabelsIndex({ branch, branches, lines: incoming, source,
                     {batches === 1 ? (
                         <a href={block ? undefined : printUrl()} target="_blank" rel="noopener" aria-disabled={!!block} title={block ?? 'Opens the labels as a PDF — print from there'}
                             onClick={(e) => { if (block) e.preventDefault(); }}
-                            className={`flex w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 ${block ? 'cursor-not-allowed opacity-40' : ''}`}>
+                            className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold ${block ? 'cursor-not-allowed bg-slate-200 text-slate-600' : 'bg-orange-700 text-white hover:bg-orange-800'}`}>
                             <Printer className="h-4 w-4" /> Print labels
                         </a>
                     ) : (
                         <div className="space-y-1.5">
-                            <p className="text-xs text-slate-500">Large run — printed in {batches} parts of up to {defaults.max_per_print.toLocaleString('en-ZA')} so each PDF opens quickly.</p>
+                            <p className="text-xs text-slate-500">Large run — printed in {batches} parts of up to {defaults.max_per_print.toLocaleString(place())} so each PDF opens quickly.</p>
                             {Array.from({ length: batches }, (_, i) => (
                                 <a key={i} href={printUrl(i + 1)} target="_blank" rel="noopener"
-                                    className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${i === 0 ? 'bg-orange-600 text-white hover:bg-orange-700' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
-                                    <Printer className="h-4 w-4" /> Part {i + 1}: labels {(i * defaults.max_per_print + 1).toLocaleString('en-ZA')}–{Math.min(total, (i + 1) * defaults.max_per_print).toLocaleString('en-ZA')}
+                                    className={`flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${i === 0 ? 'bg-orange-700 text-white hover:bg-orange-800' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                                    <Printer className="h-4 w-4" /> Part {i + 1}: labels {(i * defaults.max_per_print + 1).toLocaleString(place())}–{Math.min(total, (i + 1) * defaults.max_per_print).toLocaleString(place())}
                                 </a>
                             ))}
                         </div>
                     )}
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-slate-600">
                         Sizes, sheet layout and printer resolution are in{' '}
-                        <a href={route('admin.settings.index')} className="underline hover:text-slate-600">Configuration Centre › Labels</a>.
+                        <a href={route('admin.settings.index')} className="underline hover:text-slate-600">Business rules › Labels</a>.
                     </p>
                 </div>
             </div>

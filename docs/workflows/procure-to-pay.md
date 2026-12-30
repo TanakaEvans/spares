@@ -13,7 +13,7 @@
    └─ Manual: buyer decides to stock a new line
       │
       ▼
-② Purchase Requisition (PR)  — optional but recommended
+② Purchase Requisition (PR)  — optional; a rule can ask for it (product/18 §18.7)
    - auto-created from reorder alerts (source='auto')
    [⚠] approval: buyer approves; manager if above threshold
       │

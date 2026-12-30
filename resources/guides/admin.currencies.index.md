@@ -1,16 +1,21 @@
-# About this page
+# Ways to pay and rates
 
-Manage the currencies the business trades in and capture the **daily exchange rate** against the base currency (USD).
+## Ways to pay
+- Cash, card and EFT in your own currency are always there.
+- Switch on what else your customers use, for example cash in another currency or a phone wallet. It then shows on the till and everywhere you take or pay money.
+- Each way has its own place in the books, so you can count and check it by itself.
+- Switching one off hides it. What was paid with it stays in the books.
 
-## Every morning
-1. Get today's rate.
-2. Pick the currency, enter **buy** (what you pay for foreign cash) and **sell** (what you charge), and press **Capture Rate**.
-3. The amber banner disappears once today's rates are in.
+## Every morning: the rate of the day
+1. Choose the currency.
+2. Enter what you **buy** it at and what you **sell** it at: how much of it for 1 of your own currency.
+3. Press **Save the rate**.
 
-## Watch out
-- **Sell must be at least buy** — the spread protects the business.
-- Old rates are never changed: documents from last week reprint at last week's rate.
-- Sales may fall back to the last known rate when today's is missing — or be blocked entirely, depending on the [Configuration Centre](route:admin.settings.index) setting.
+Customers pay at the selling rate. The money you already hold in that currency gets its new worth at once; the difference is written down as exchange profit or loss.
 
-## Related
-- Dual-currency display (base + a secondary currency on receipts) is switched on in the [Configuration Centre](route:admin.settings.index).
+## Good to know
+- Selling must be at least buying.
+- Old rates stay. A slip of last week prints with the rate of last week, and a return is paid back at the rate of the sale.
+- No rate yet today? The last one is used and the till says so. To stop it instead, use [All settings](route:admin.settings.index), Currency.
+- Prices, what customers owe and your books stay in your own currency.
+- Not yet in another currency: deposits on special orders, and selling without internet.

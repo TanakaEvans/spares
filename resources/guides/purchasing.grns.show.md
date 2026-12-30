@@ -1,10 +1,11 @@
 # About this page
 
-One goods received note — what physically arrived from the supplier, which bin each part went into, and the accounting accrual it booked (DR Inventory / CR GRN Accruals).
+One delivery: what arrived, how much it cost and which shelf it went to.
 
-## Follow the chain
-The **Connected to** card traces this receipt through the procure-to-pay flow: purchase order → GRN → supplier invoice → payment. Greyed steps have not happened yet; click any solid step to open it.
+## What to do next
+1. **Print labels** and put the parts on the shelf.
+2. **Enter supplier invoice** when it comes, if you did not enter it with the goods.
 
-## Watch out
-- A posted GRN is final. Wrong quantity or damaged goods? Raise a [supplier return](route:purchasing.returns.create) — never edit.
-- Capture the supplier's invoice from here once it arrives; the 3-way match checks it against these lines.
+## Good to know
+- The *Connected to* card shows the order, the invoice and the payment. Grey steps have not happened yet.
+- A delivery cannot be edited. For wrong or damaged goods use [Send goods back](route:purchasing.returns.index).

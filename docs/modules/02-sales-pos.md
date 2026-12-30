@@ -17,6 +17,12 @@
 | 2.7 | [Promotions & Discounts](#27-promotions--discounts) | Time-based deals, bulk discounts |
 | 2.8 | [Lay-by Management](#28-lay-by-management) | Deposit-based payment plans |
 | 2.9 | [Delivery Notes](#29-delivery-notes) | Delivery documentation |
+| 2.10 | [Service Kits](02-sales-pos/2.10-kits.md) | Parts sold together as one |
+| 2.11 | [Exchange Deposits](02-sales-pos/2.11-exchange-deposits.md) | Money held for old units |
+| 2.12 | [Parts Ordered for a Customer](02-sales-pos/2.12-special-orders.md) | Deposit, order in, collect |
+| 2.13 | [Price Rules](02-sales-pos/2.13-price-rules.md) | Mark-up by part type, brand or cost; rounding; lowest price |
+| 2.14 | [Send Documents](02-sales-pos/2.14-send-documents.md) | WhatsApp or email from every document, with a link to the paper |
+| 2.15 | [Trade Portal](02-sales-pos/2.15-trade-portal.md) | Account customers look up parts and order online |
 
 ---
 

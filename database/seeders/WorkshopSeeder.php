@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Models\Currency;
+use App\Services\CountryService;
 use App\Models\LabourCode;
 use Illuminate\Database\Seeder;
 
@@ -36,7 +38,9 @@ class WorkshopSeeder extends Seeder
             ['GEN-LAB-01', 'General labour (per hour)', 'General', 'actual_time', 1.00, 450.00],
         ];
 
+        $rand = Currency::where('is_base', true)->value('code') === 'ZAR';
         foreach ($codes as [$code, $desc, $cat, $type, $hours, $rate]) {
+            $rate = $rand ? $rate : round($rate * app(CountryService::class)->fact('rand_is_about', 1));
             LabourCode::updateOrCreate(['code' => $code], [
                 'description' => $desc, 'category' => $cat, 'rate_type' => $type,
                 'standard_hours' => $hours, 'default_rate' => $rate, 'is_active' => true,

@@ -6,6 +6,7 @@ import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function StockTakesIndex({ takes, filters = {} }) {
@@ -14,10 +15,10 @@ export default function StockTakesIndex({ takes, filters = {} }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Stock Takes"
-            breadcrumbs={[{ label: 'Inventory', href: route('modules.show', 'inventory') }, { label: 'Stock Takes' }]}
+            title="Stock counts"
+            breadcrumbs={[{ label: 'Inventory', href: route('modules.show', 'inventory') }, { label: 'Stock counts' }]}
         >
-            <Head title="Stock Takes" />
+            <Head title="Stock counts" />
             <div className="space-y-4">
                 <ListToolbar
                     filters={filters}
@@ -27,20 +28,20 @@ export default function StockTakesIndex({ takes, filters = {} }) {
                     dateRange
                     exportRoute="inventory.stock-takes.export"
                 >
-                    <select aria-label="Filter by status" value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })}
+                    <Select aria-label="Filter by status" value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })}
                         className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">All statuses</option>
                         {['counting', 'review', 'posted', 'cancelled'].map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    <select aria-label="Filter by type" value={filters.type ?? ''} onChange={(e) => filter({ type: e.target.value })}
+                    </Select>
+                    <Select aria-label="Filter by type" value={filters.type ?? ''} onChange={(e) => filter({ type: e.target.value })}
                         className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">Full & spot</option>
                         <option value="full">Full</option>
                         <option value="spot">Spot</option>
-                    </select>
-                    <Link href={route('inventory.stock-takes.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                    </Select>
+                    <Link href={route('inventory.stock-takes.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                         <Plus className="w-4 h-4" />
-                        New Stock Take
+                        New stock count
                     </Link>
                 </ListToolbar>
                 <DataTable
@@ -57,8 +58,8 @@ export default function StockTakesIndex({ takes, filters = {} }) {
                     pagination={takes}
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(t) => route('inventory.stock-takes.show', t.id)}
-                    emptyTitle="No stock takes"
-                    emptyMessage="Start a full or spot count to reconcile physical stock."
+                    emptyTitle="No stock counts"
+                    emptyMessage="Start a count to check the shelves against the system."
                     emptyIcon={ClipboardCheck}
                 />
             </div>

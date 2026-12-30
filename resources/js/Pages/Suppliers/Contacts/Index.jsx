@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { UsersRound, Star } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/suppliers';
+import navConfig from '@/nav/purchasing';
 import DataTable from '@/Components/DataTable';
 import ListToolbar from '@/Components/ListToolbar';
 import EntityLink from '@/Components/EntityLink';

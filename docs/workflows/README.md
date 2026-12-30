@@ -10,6 +10,7 @@
 | Stock Take Process | [stock-take-process.md](stock-take-process.md) | Inventory, Finance |
 | Returns & Credits (both directions) | [returns-and-credits.md](returns-and-credits.md) | Sales, Purchasing, Inventory, Finance |
 | Month-End Close | [month-end-close.md](month-end-close.md) | Finance, all modules |
+| Money in and out | [money-in-and-out.md](money-in-and-out.md) | Sales, Purchasing, Finance |
 | New Part Onboarding | [new-part-onboarding.md](new-part-onboarding.md) | Inventory, Suppliers, Vehicle Reference |
 
 ## Reading the diagrams

@@ -1,210 +1,73 @@
-# Module Sidebar Menus (Level 2)
+# Module Menus
 
-> The definitive **module-level** sidebar design for each module. **Rule: every module has its own sidebar; every sub-module is reachable from it.** Rendered by the shared `ModuleLayout` from a per-module `nav.js` config (see [navigation-and-layout.md](navigation-and-layout.md)); items are permission-filtered; icons are Lucide names.
->
-> **Stable-menu rule (2026-10-25):** this module menu is shown on EVERY page of the module, including its landing — it is never swapped for a sub-module menu ([navigation-and-layout.md §2](navigation-and-layout.md)). The live configs in `resources/js/nav/*.js` are authoritative where they differ from the trees below (they add screens built since, e.g. Serial & Batch, Bank Accounts, Technical Bulletins, Employees/Sections, Backups); sub-module actions appear as `children`, cross-module jumps as `related`.
+> The menu of each module, as built after the sidebar restructure of 2026-12-23. The live source is `resources/js/nav/*.js`; the rules are in [navigation-and-layout.md §2](navigation-and-layout.md); every entry with its address, hint and route is in the [module map](module-map/README.md), and the grouping was decided in [module-map/PLAN.md](module-map/PLAN.md). The older per-sub-module designs in [sidebars/](sidebars/README.md) are history and are not built.
 
-**Config shape** (`Modules/{X}/resources/js/nav.js`):
-```js
-export default [
-  { section: 'Section label', items: [
-    { label: 'Item', route: 'module.resource.index', icon: 'lucide-name', permission: 'module.resource.index' },
-  ]},
-];
-```
-Every sidebar ends with the fixed block: **⌂ Dashboard · ⚙ Module Settings (deep-link into Configuration Centre group) · ⎋ Logout**.
+Sections marked *(folded at first)* start folded; every section can be folded, and the choice is remembered per person. Queue entries show how many wait (see the module map).
 
----
+**Home**
 
-## 📦 1 Inventory Management
-```
-OVERVIEW
-  Module Home ............... inventory.index (KPIs: stock value, low stock, dead stock)
-CATALOGUE
-  Parts ..................... inventory.parts.index          (package-search)
-  Categories ................ inventory.categories.index     (folder-tree)
-  Brands .................... inventory.brands.index         (tags)
-STOCK
-  Stock Levels .............. inventory.stock.index          (layers)
-  Adjustments ............... inventory.adjustments.index    (sliders-horizontal)
-  Transfers ................. inventory.transfers.index      (arrow-left-right)
-  Bin Locations ............. inventory.bins.index           (map-pin)
-COUNTING
-  Stock Takes ............... inventory.stocktakes.index     (clipboard-check)
-REPLENISHMENT
-  Reorder Report ............ inventory.reorder              (refresh-cw)
-FITMENT
-  Fitment Guide ............. inventory.fitments.index       (car)
-  Serial/Batch (Ph6) ........ inventory.serials.index        (scan-barcode)
-TOOLS
-  Import Parts .............. inventory.imports.create       (upload)
-```
+- *Overview*: Business Dashboard · Activity Feed · Notifications
+- *Monitoring*: Pending Approvals · Alerts · Outstanding Actions
 
-## 🛒 2 Sales & POS
-```
-SELL
-  POS / Counter Sale ........ sales.pos                      (shopping-cart)   ← default landing
-  Suspended Sales ........... sales.pos.suspended            (pause-circle)
-DOCUMENTS
-  Quotations ................ sales.quotes.index             (file-text)
-  Sales Orders .............. sales.orders.index             (clipboard-list)
-  Invoices .................. sales.invoices.index           (receipt)
-  Credit Notes .............. sales.credits.index            (undo-2)
-  Delivery Notes (Ph6) ...... sales.deliveries.index         (truck)
-PRICING
-  Price Lists ............... sales.pricelists.index         (list-ordered)
-  Promotions (Ph6) .......... sales.promotions.index         (percent)
-OTHER
-  Lay-bys (Ph6) ............. sales.laybys.index             (calendar-clock)
-  Daily Summary / Z-Read .... sales.till.summary             (calculator)
-```
+**Sell**
 
-## 🏭 3 Purchasing
-```
-ORDER
-  Purchase Orders ........... purchasing.orders.index        (file-input)
-  Requisitions (Ph6) ........ purchasing.requisitions.index  (list-plus)
-RECEIVE
-  Goods Receiving (GRN) ..... purchasing.grns.index          (package-check)
-BILLS
-  Supplier Invoices ......... purchasing.invoices.index      (file-spreadsheet)
-  Supplier Credit Notes ..... purchasing.credits.index       (file-minus)
-RETURNS
-  Returns to Supplier ....... purchasing.returns.index       (package-x)
-IMPORTS (Ph6)
-  Shipments ................. purchasing.imports.index       (ship)
-TOOLS
-  Price Comparison (Ph6) .... purchasing.price-compare       (scale)
-```
+- *Selling*: Point of Sale · Find Parts for a Vehicle
+- *Before the Sale*: Quotations · Customer Orders · Online Orders · Ordered for Customers
+- *After the Sale*: Past Sales · Deliveries · Lay-bys · Sales Returns & Refunds
+- *Till & Payments*: Cashier Shifts · Money Received · End-of-Day Cash-Up · Exchange Deposits
+- *Customers*: Customers · Customer History · Customer Groups · Loyalty Points
+- *Prices & Set-up (folded at first)*: Price Lists · Price Rules · Discounts & Specials · Selling without Internet · Sales Settings
 
-## 🔧 4 Workshop
-```
-JOBS
-  Job Board ................. workshop.board                 (kanban-square)   ← default landing
-  Job Cards ................. workshop.jobs.index            (wrench)
-  New Job / Intake .......... workshop.jobs.create           (plus-circle)
-VEHICLES
-  Vehicle Registry .......... workshop.vehicles.index        (car-front)
-PEOPLE
-  Technicians ............... workshop.technicians.index     (hard-hat)
-SETUP
-  Labour Codes .............. workshop.labour.index          (timer)
-  Labour Rates .............. workshop.rates.index           (banknote)
-CLAIMS
-  Warranty Claims ........... workshop.warranty.index        (shield-check)
-```
+**Buy**
 
-## 👥 5 Customers
-```
-CUSTOMERS
-  All Customers ............. customers.index                (users)
-  Customer Groups ........... customers.groups.index         (users-round)
-ACCOUNTS
-  Credit Management ......... customers.credit               (gauge)
-  Statements ................ customers.statements           (file-stack)
-ENGAGEMENT (Ph6)
-  Loyalty Programme ......... customers.loyalty              (award)
-  Communications ............ customers.communications.index (message-square)
-```
+- *Deciding What to Buy*: Purchase Overview · Purchase Requisitions · What to Order · Compare Prices
+- *Ordering*: Purchase Orders · Order for All Branches · Import Shipments
+- *Goods Coming In*: Goods Received · Purchase Returns · Supplier Credits · Purchase History
+- *Suppliers*: Suppliers · Supplier Contacts · Supplier Performance
+- *Set-up (folded at first)*: Who Supplies What · Supplier Prices · What Customers Asked For · Purchasing Settings
 
-## 🚚 6 Suppliers
-```
-SUPPLIERS
-  All Suppliers ............. suppliers.index                (truck)
-PRICING
-  Price Lists ............... suppliers.pricelists.index     (list-ordered)
-  Import Price List ......... suppliers.pricelists.import    (upload)
-SOURCING
-  Approved Suppliers ........ suppliers.approved.index       (badge-check)
-  Performance (Ph6) ......... suppliers.performance          (trending-up)
-```
+**Stock**
 
-## 💰 7 Finance & Accounts
-```
-LEDGER
-  GL Enquiry ................ finance.gl.index               (book-open)
-  Journals .................. finance.journals.index         (pen-line)
-  Chart of Accounts ......... finance.coa.index              (list-tree)
-RECEIVABLES
-  Receipts .................. finance.receipts.index         (hand-coins)
-  AR Ageing ................. finance.ar.ageing              (hourglass)
-PAYABLES
-  Supplier Payments ......... finance.payments.index         (banknote)
-  Payment Run ............... finance.payment-run            (rows-3)
-  AP Ageing ................. finance.ap.ageing              (hourglass)
-BANKING
-  Bank Accounts ............. finance.bank.index             (landmark)
-  Reconciliation ............ finance.bank.reconcile         (git-compare)
-TAX
-  VAT Returns ............... finance.vat.index              (percent)
-CLOSE
-  Periods & Years ........... finance.periods.index          (calendar)
-  Month-End Close ........... finance.close                  (lock)
-STATEMENTS
-  Trial Balance ............. finance.reports.trial-balance  (scale)
-  Income Statement .......... finance.reports.pl             (trending-up)
-  Balance Sheet ............. finance.reports.balance-sheet  (columns-2)
-```
+- *Stock Today*: Stock Dashboard · Stock on Hand · What to Order · Stock Health
+- *Parts Catalogue*: Parts · Find Parts for a Vehicle · Matching Parts · Replaced Part Numbers · Brands · Part Types & Categories
+- *Stock Work*: Stock Movements · Count Stock · Count with a Phone · Adjustments & Corrections · Stock Transfers · Top Up Branches
+- *For the Workshop*: Workshop Parts Requests · Parts Issued & Returned
+- *Tools*: Print Labels · Shelf Locations · Serial Numbers · Stock Kits · Pack Kits · Import from Excel
+- *Vehicle Data & Settings (folded at first)*: Vehicle Makes · Vehicle Models · Engine Codes · Fitting Warnings · Stock Settings
 
-## 🚗 8 Vehicle Reference
-```
-LOOKUP
-  Fitment Lookup ............ vehicle-ref.fitment            (search)   ← default landing
-  Cross-Reference Search .... vehicle-ref.cross-ref          (shuffle)
-DATA
-  Makes ..................... vehicle-ref.makes.index        (factory)
-  Models & Variants ......... vehicle-ref.models.index       (car)
-  Engine Codes .............. vehicle-ref.engines.index      (cog)
-  Supersessions ............. vehicle-ref.supersessions.index (git-branch)
-  Technical Bulletins (Ph6) . vehicle-ref.bulletins.index    (alert-triangle)
-TOOLS
-  Import Fitments ........... vehicle-ref.imports.create     (upload)
-```
+**Workshop**
 
-## 📊 9 Reports & Analytics
-```
-DASHBOARD
-  Executive Dashboard ....... reports.dashboard              (layout-dashboard)  ← default landing
-REPORT SUITES
-  Sales ..................... reports.sales.index            (shopping-cart)
-  Inventory ................. reports.inventory.index        (package)
-  Financial ................. reports.finance.index          (banknote)
-  Customers ................. reports.customers.index        (users)
-  Suppliers ................. reports.suppliers.index        (truck)
-  Workshop .................. reports.workshop.index         (wrench)
-AUTOMATION
-  Scheduled Reports ......... reports.scheduled.index        (clock)
-```
+- *Workshop Overview*: Workshop Dashboard · Appointments & Calendar · Workshop Activity
+- *Cars Coming In*: Vehicle Reception · Job Cards · Work Board
+- *Inspection & Quotations*: Inspections & Diagnosis · Quotations & Estimates · Pending Customer Approvals
+- *Doing the Work*: Parts & Materials · Technician Schedule · Workshop Assignments · My Jobs · External Services
+- *Done & Collection*: Quality Control · Ready for Collection · Vehicle Handover
+- *Vehicle Records*: Vehicles · Service History · Maintenance Reminders · Warranty Claims · Comebacks
+- *Workshop Set-up (folded at first)*: Service Catalogue · Service Packages · Inspection Templates · Labour Rates & Pricing · Technicians & Skills · Workshop Bays · External Service Providers · Workshop Settings
 
-## ⚙️ 10 System Administration  *(existing sidebar, reorganised)*
-```
-ORGANISATION
-  Company Details ........... admin.company.index
-  Branches .................. admin.branches.index
-  Departments / Sections .... admin.departments.index
-ACCESS
-  Users ..................... auth.users.index
-  Roles & Permissions ....... auth.roles.index
-  Bulk Assign / Remove ...... auth.roles.bulk
-CONFIGURATION
-  Configuration Centre ...... admin.settings.index           ← the settings registry UI
-  Currencies & Rates ........ admin.currencies.index
-  Number Sequences .......... admin.sequences.index
-  Print Templates ........... admin.templates.index
-  Email & SMS ............... admin.email.index
-GOVERNANCE
-  System Health ............. admin.health                  ← ✓/⚠/✗ integrity dashboard
-  Activity Logs ............. admin.logs.index
-  Backups ................... admin.backup.index
-  Password Policy ........... admin.password-policy
-  Notifications ............. admin.notifications.routing   ← routing matrix + delivery log
-  Page Guides ............... admin.page-guides.index       ← local guide overrides
-```
+**Money**
 
----
+- *Money Today*: Money Today
+- *Money In — Customers*: Invoices · Money Received · Customer Balances & Statements · Credit Notes & Refunds
+- *Money Out — Suppliers*: Supplier Bills · Supplier Payments · Pay Many Suppliers · Supplier Balances & Statements
+- *Cash & Bank*: Cashier Shifts · Bank the Takings · Expenses · Bills That Repeat · Petty Cash · Bank Transactions · Owner's Money
+- *Financial Reports*: Income & Expenditure · Balance Sheet · Where the Money Went · By Department · Budget and Real · VAT Return
+- *Accounting (folded at first)*: Close the Month · For the Accountant · Journals · Ledger Enquiry · Trial Balance · Things We Own · Entries That Repeat
+- *Financial Settings (folded at first)*: Chart of Accounts · Kinds of Expense · Budget · Money Settings
 
-### Behaviour rules
-1. `(Ph6)` items render greyed with a "Coming soon" tag until the feature ships (driven by `system_routes.status`) — the menu structure is stable from day one so muscle memory never breaks.
-2. Active item: accent left-border + light background (longest route-prefix match); its section is forced open; sections are collapsible and remember state per module (`localStorage`) — **built 2026-10-25**.
-3. Badge counts on operational items where noted in module docs (e.g. Reorder Report shows count of below-reorder parts; Job Board shows open jobs; GRN shows POs awaiting receipt).
-4. Default landing per module is the ★-marked item, overridable per role in the Configuration Centre.
+**Reports**
+
+- *Business*: Business Today · All Companies Together · Franchise Fees · Automatic Reports
+- *Sell*: Sales Performance · Sales History · Customer Sales
+- *Buy*: Supplier Purchases · Purchases by Part
+- *Stock*: Stock Valuation · Stock Movement Summary · Stock Adjustments · Low Stock · Parts Consumption
+- *Workshop*: Job Profitability · Workshop Job Register · Jobs by Status · Workshop Revenue · Technician Performance · Technician Utilisation · Parts Used in Jobs · Outsourced Services · Vehicle Service History · Warranty & Comebacks
+- *Money*: Income & Expenditure · Customer Balances · Supplier Balances · Receipts · Outstanding Invoices
+
+**My business**
+
+- *Business Profile*: Branches & Approvals · Business Information · Companies · Branches & Locations · First Steps
+- *People & Access*: Users · Employees · Roles & Permissions · Departments · Sections · Sign-in and Safety
+- *How We Work*: Business Capabilities · Business Rules · Tax Configuration · Fiscal Receipts · Currencies & Payment Methods · Document Numbering · Slip and Invoice Layout · All Settings
+- *My Data (folded at first)*: Import from Excel · Backups · My Data · Integrations
+- *System (folded at first)*: Notifications · Email and SMS · Audit Logs · System Check · Technical Log · My Plan · Licence · Let SparesPro Help

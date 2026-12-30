@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 
 // Lightweight inline-SVG charts — no external dependency, theme-consistent.
@@ -9,12 +10,12 @@ export function StatTile({ label, value, sub, tone = 'slate', money: isMoney = f
         red: 'text-red-600', blue: 'text-blue-600',
     };
     return (
-        <div className="rounded-xl border border-slate-100 bg-white p-4">
-            <div className="text-xs uppercase tracking-wider text-slate-400">{label}</div>
-            <div className={`mt-1 text-2xl font-bold tabular-nums ${tones[tone] ?? tones.slate}`}>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="text-sm font-medium text-slate-700">{label}</div>
+            <div className={`mt-1 whitespace-nowrap font-heading text-xl font-semibold tabular-nums ${tones[tone] ?? tones.slate}`}>
                 {isMoney ? <MoneyDisplay amount={value} /> : value}
             </div>
-            {sub && <div className="mt-0.5 text-xs text-slate-400">{sub}</div>}
+            {sub && <div className="mt-0.5 text-xs text-slate-600">{sub}</div>}
         </div>
     );
 }
@@ -46,7 +47,7 @@ export function LabelledBars({ data, color = '#ea580c' }) {
                 <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1 h-full">
                     <span className="text-xs tabular-nums text-slate-500">{money(d.value)}</span>
                     <div className="w-full rounded-t" style={{ height: `${(Math.abs(d.value) / max) * 100}%`, background: color, opacity: 0.85, minHeight: 2 }} />
-                    <span className="text-[10px] text-slate-400 text-center truncate w-full">{d.label}</span>
+                    <span className="text-xs text-slate-600 text-center truncate w-full">{d.label}</span>
                 </div>
             ))}
         </div>
@@ -67,14 +68,14 @@ export function LineChart({ data, series, height = 200 }) {
         <div>
             <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height }} role="img">
                 {[0.25, 0.5, 0.75].map((f) => (
-                    <line key={f} x1={pad} x2={W - pad} y1={pad + f * (H - pad * 2)} y2={pad + f * (H - pad * 2)} stroke="#f1f5f9" strokeWidth="0.5" />
+                    <line key={f} x1={pad} x2={W - pad} y1={pad + f * (H - pad * 2)} y2={pad + f * (H - pad * 2)} stroke="#d5dde8" strokeWidth="0.5" />
                 ))}
                 {series.map((s) => (
                     <polyline key={s.key} fill="none" stroke={s.color} strokeWidth="1.5" strokeLinejoin="round"
                         points={data.map((d, i) => `${pad + i * stepX},${y(d[s.key] ?? 0)}`).join(' ')} />
                 ))}
             </svg>
-            <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+            <div className="mt-2 flex items-center justify-between text-xs text-slate-600">
                 {data.map((d, i) => <span key={i}>{d.month ?? d.label}</span>)}
             </div>
             <div className="mt-1 flex gap-4 text-xs">
@@ -108,7 +109,64 @@ export function HBarList({ data, labelKey, valueKey, isMoney = true, renderLabel
                     </span>
                 </div>
             ))}
-            {data.length === 0 && <p className="text-sm text-slate-400 py-4 text-center">No data for this range.</p>}
+            {data.length === 0 && <p className="text-sm text-slate-600 py-4 text-center">No data for this range.</p>}
         </div>
+    );
+}
+
+export const IN_COLOR = '#2563eb';
+export const OUT_COLOR = '#ea580c';
+
+/** Money in and out side by side per week. Every bar carries its amount, so no value depends on hovering. */
+export function InOutBars({ weeks }) {
+    const max = Math.max(1, ...weeks.flatMap((w) => [w.in, w.out]));
+    const bar = (value, color, name) => (
+        <div className="flex items-center gap-2" title={`${name}: ${money(value)}`}>
+            <div className="h-3 min-w-[2px] rounded-r" style={{ width: `${(value / max) * 65}%`, background: color }} />
+            <span className="text-sm text-slate-700"><MoneyDisplay amount={value} decimals={0} /></span>
+        </div>
+    );
+    return (
+        <div>
+            <div className="mb-3 flex gap-5 text-sm text-slate-700">
+                {[['In', IN_COLOR], ['Out', OUT_COLOR]].map(([l, c]) => <span key={l} className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm" style={{ background: c }} />{l}</span>)}
+            </div>
+            <ul className="space-y-3">
+                {weeks.map((w) => (
+                    <li key={w.label} className="flex items-center gap-3">
+                        <span className="w-14 shrink-0 text-sm text-slate-600">{w.label}</span>
+                        <div className="min-w-0 flex-1 space-y-0.5">{bar(w.in, IN_COLOR, 'In')}{bar(w.out, OUT_COLOR, 'Out')}</div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+/** One balance over time, with the nothing-left line and the lowest day marked. */
+export function BalanceLine({ days, lowest }) {
+    const [at, setAt] = useState(null);
+    const W = 600; const H = 170; const top = 16; const bottom = 24;
+    const values = days.map((d) => d.balance);
+    const max = Math.max(0, ...values); const min = Math.min(0, ...values);
+    const x = (i) => 8 + (i / Math.max(1, days.length - 1)) * (W - 16);
+    const y = (v) => top + ((max - v) / Math.max(1, max - min)) * (H - top - bottom);
+    const low = days.findIndex((d) => d.date === lowest.date);
+    const shown = at ?? low;
+    const move = (e) => {
+        const box = e.currentTarget.getBoundingClientRect();
+        setAt(Math.max(0, Math.min(days.length - 1, Math.round(((e.clientX - box.left) / box.width) * (days.length - 1)))));
+    };
+    return (
+        <figure className="max-w-3xl">
+            <figcaption className="mb-1 text-base text-slate-700">{at === null ? 'Lowest: ' : ''}<strong>{days[shown]?.label}</strong>, <MoneyDisplay amount={days[shown]?.balance} decimals={0} className="font-semibold" /></figcaption>
+            <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-none" role="img" aria-label={`Money expected over the next 30 days, lowest on ${days[low]?.label}`} onPointerMove={move} onPointerLeave={() => setAt(null)}>
+                <line x1="8" x2={W - 8} y1={y(0)} y2={y(0)} stroke="#cbd5e1" />
+                <polyline fill="none" stroke={IN_COLOR} strokeWidth="2" strokeLinejoin="round" points={days.map((d, i) => `${x(i)},${y(d.balance)}`).join(' ')} />
+                {at !== null && <line x1={x(at)} x2={x(at)} y1={top} y2={H - bottom} stroke="#94a3b8" />}
+                <circle cx={x(shown)} cy={y(days[shown]?.balance ?? 0)} r="5" fill={IN_COLOR} stroke="#fff" strokeWidth="2" />
+                {[0, 10, 20, 30].map((i) => days[i] && <text key={i} x={x(i)} y={H - 6} fontSize="13" fill="#475569" textAnchor={i === 0 ? 'start' : i === 30 ? 'end' : 'middle'}>{days[i].label}</text>)}
+            </svg>
+        </figure>
     );
 }

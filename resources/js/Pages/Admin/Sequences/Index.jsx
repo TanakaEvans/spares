@@ -4,25 +4,27 @@ import { ArrowLeft, Hash, Pencil, X } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/system-admin';
 import ListToolbar from '@/Components/ListToolbar';
+import Select from '@/Components/Select';
+import FindRows from '@/Components/FindRows';
 import { useListFilter } from '@/lib/listFilters';
 
 const TYPE_LABELS = {
     invoice: 'Tax Invoice',
-    quotation: 'Quotation',
-    sales_order: 'Sales Order',
-    credit_note: 'Credit Note',
+    quote: 'Quote',
+    sales_order: 'Customer order',
+    credit_note: 'Return',
     delivery_note: 'Delivery Note',
-    receipt: 'Payment Receipt',
-    purchase_order: 'Purchase Order',
+    receipt: 'Money received',
+    purchase_order: 'Order to supplier',
     purchase_requisition: 'Purchase Requisition',
-    grn: 'Goods Received Note',
+    grn: 'Goods received',
     supplier_return: 'Supplier Return',
     job_card: 'Job Card',
-    stock_take: 'Stock Take',
-    stock_adjustment: 'Stock Adjustment',
-    stock_transfer: 'Stock Transfer',
+    stock_take: 'Stock count',
+    stock_adjustment: 'Stock correction',
+    stock_transfer: 'Stock move',
     payment: 'Supplier Payment',
-    journal: 'GL Journal',
+    journal: 'Journal',
     warranty_claim: 'Warranty Claim',
     layby: 'Lay-by',
     customer: 'Customer Number',
@@ -61,7 +63,7 @@ function EditRow({ sequence, onClose }) {
                 />
             </td>
             <td className="px-3 py-3">
-                <select
+                <Select
                     aria-label="Date segment"
                     value={form.include_date ? form.date_format : 'none'}
                     onChange={(e) =>
@@ -75,10 +77,10 @@ function EditRow({ sequence, onClose }) {
                     <option value="Ymd">YYYYMMDD</option>
                     <option value="Ym">YYYYMM</option>
                     <option value="Y">YYYY</option>
-                </select>
+                </Select>
             </td>
             <td className="px-3 py-3">
-                <select
+                <Select
                     aria-label="Padding"
                     value={form.padding}
                     onChange={(e) => setForm({ ...form, padding: Number(e.target.value) })}
@@ -89,10 +91,10 @@ function EditRow({ sequence, onClose }) {
                             {p} digits
                         </option>
                     ))}
-                </select>
+                </Select>
             </td>
             <td className="px-3 py-3">
-                <select
+                <Select
                     aria-label="Reset"
                     value={form.reset_frequency}
                     onChange={(e) => setForm({ ...form, reset_frequency: e.target.value })}
@@ -101,17 +103,17 @@ function EditRow({ sequence, onClose }) {
                     <option value="never">Never</option>
                     <option value="yearly">Yearly</option>
                     <option value="monthly">Monthly</option>
-                </select>
+                </Select>
             </td>
-            <td className="px-3 py-3 font-mono text-sm text-slate-400">—</td>
+            <td className="px-3 py-3 font-mono text-sm text-slate-600">—</td>
             <td className="px-6 py-3 text-right whitespace-nowrap">
                 <button
                     onClick={save}
-                    className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 mr-2"
+                    className="rounded-lg bg-orange-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-orange-800 mr-2"
                 >
                     Save
                 </button>
-                <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600" aria-label="Cancel">
+                <button onClick={onClose} className="p-1.5 text-slate-600 hover:text-slate-600" aria-label="Cancel">
                     <X className="w-4 h-4" />
                 </button>
             </td>
@@ -128,7 +130,7 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
             navConfig={navConfig}
             title="Number Sequences"
             breadcrumbs={[
-                { label: 'System Administration', href: route('modules.show', 'system-admin') },
+                { label: 'My business', href: route('modules.show', 'system-admin') },
                 { label: 'Number Sequences' },
             ]}
         >
@@ -141,7 +143,6 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
                             <Hash className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                            <h1 className="text-2xl font-bold text-slate-900">Number Sequences</h1>
                             <p className="text-slate-500 text-sm mt-0.5">
                                 Document numbering formats. Numbers are gapless — a failed document releases its
                                 number.
@@ -157,9 +158,9 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
                     searchClass="w-64"
                 />
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <FindRows><table className="w-full text-sm">
                         <thead>
-                            <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                            <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                 <th className="px-6 py-3">Document Type</th>
                                 <th className="px-3 py-3">Prefix</th>
                                 <th className="px-3 py-3">Date Segment</th>
@@ -178,7 +179,7 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
                                         <td className="px-6 py-3 font-medium text-slate-700">
                                             {TYPE_LABELS[s.type] ?? s.type}
                                             {s.branch && (
-                                                <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                                                <span className="ml-2 text-xs font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
                                                     {s.branch}
                                                 </span>
                                             )}
@@ -195,7 +196,7 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
                                         <td className="px-6 py-3 text-right">
                                             <button
                                                 onClick={() => setEditingId(s.id)}
-                                                className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50"
+                                                className="p-1.5 rounded-lg text-slate-600 hover:text-orange-600 hover:bg-orange-50"
                                                 aria-label={`Edit ${s.type} sequence`}
                                             >
                                                 <Pencil className="w-4 h-4" />
@@ -205,7 +206,7 @@ export default function SequencesIndex({ auth, sequences, filters = {} }) {
                                 )
                             )}
                         </tbody>
-                    </table>
+                    </table></FindRows>
                 </div>
             </div>
         </ModuleLayout>

@@ -2,19 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SupplierReturn extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'return_number', 'supplier_id', 'branch_id', 'reason', 'status',
-        'supplier_rma', 'credit_note_ref', 'credit_total', 'gl_journal_id',
+        'supplier_rma', 'credit_note_ref', 'credit_total', 'credit_vat', 'gl_journal_id',
         'notes', 'shipped_at',
     ];
 
-    protected $casts = ['credit_total' => 'decimal:2', 'shipped_at' => 'datetime'];
+    protected $casts = ['credit_total' => 'decimal:2', 'credit_vat' => 'decimal:2', 'shipped_at' => 'datetime'];
 
     public function supplier(): BelongsTo
     {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Suppliers;
 
+use App\Models\DocumentSend;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Currency;
@@ -20,6 +21,7 @@ class SupplierController extends Controller
     /** Supplier directory as a CSV or PDF export (honours the search filter). */
     public function export(Request $request): HttpResponse
     {
+        $balances = Supplier::balances();
         $rows = Supplier::when($request->string('search')->toString(), fn ($q, $s) => $q->where(
             fn ($x) => $x->where('name', 'like', "%{$s}%")->orWhere('supplier_number', 'like', "%{$s}%")
         ))
@@ -27,12 +29,12 @@ class SupplierController extends Controller
             ->map(fn (Supplier $s) => [
                 $s->supplier_number, $s->name, $s->type, $s->phone, $s->email, $s->city,
                 $s->lead_time_days, $s->payment_terms_days,
-                number_format($s->apBalance(), 2, '.', ''),
+                number_format($balances[$s->id] ?? 0, 2, '.', ''),
                 $s->is_active ? 'active' : 'inactive',
             ]);
 
         return ListExport::respond($request, 'suppliers', 'Supplier Directory', [
-            'Supplier #', 'Name', 'Type', 'Phone', 'Email', 'City', 'Lead time (days)', 'Terms (days)', 'Account balance', 'Status',
+            'Supplier #', 'Name', 'Type', 'Phone', 'Email', 'City', 'Days to deliver', 'Terms (days)', 'Account balance', 'Status',
         ], $rows);
     }
 
@@ -41,7 +43,7 @@ class SupplierController extends Controller
     private function suppliersQuery(Request $request): Builder
     {
         return $this->listApply(
-            Supplier::withCount('purchaseOrders'),
+            Supplier::withCount(['purchaseOrders' => fn ($q) => $q->seen()]),
             $request,
             [
                 'searchable' => ['name', 'supplier_number', 'phone', 'email'],
@@ -58,7 +60,7 @@ class SupplierController extends Controller
     {
         return Inertia::render('Suppliers/Index', [
             'suppliers' => $this->suppliersQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (Supplier $s) => [
                     'id' => $s->id,
@@ -97,16 +99,17 @@ class SupplierController extends Controller
     {
         $supplier->load(['contacts', 'currency:id,code',
             'priceLists' => fn ($q) => $q->latest()->withCount('items'),
-            'invoices' => fn ($q) => $q->latest()->limit(15)->with('grn:id,grn_number'),
-            'purchaseOrders' => fn ($q) => $q->latest()->limit(15),
-            'grns' => fn ($q) => $q->latest('received_date')->latest('id')->limit(15)->with('purchaseOrder:id,po_number'),
-            'returns' => fn ($q) => $q->latest('id')->limit(15),
-            'payments' => fn ($q) => $q->latest('payment_date')->latest('id')->limit(15),
+            'invoices' => fn ($q) => $q->seen()->latest()->limit(15)->with('grn:id,grn_number'),
+            'purchaseOrders' => fn ($q) => $q->seen()->latest()->limit(15),
+            'grns' => fn ($q) => $q->seen()->latest('received_date')->latest('id')->limit(15)->with('purchaseOrder:id,po_number'),
+            'returns' => fn ($q) => $q->seen()->latest('id')->limit(15),
+            'payments' => fn ($q) => $q->seen()->latest('payment_date')->latest('id')->limit(15),
             'approvedParts' => fn ($q) => $q->orderByDesc('is_preferred')->with('part:id,part_number')->limit(50),
         ]);
         $activePriceList = $supplier->priceLists->firstWhere('status', 'active');
 
         return Inertia::render('Suppliers/Show', [
+            'sends' => DocumentSend::where('supplier_id', $supplier->id)->with('user:id,name')->latest('id')->limit(50)->get()->map->row(),
             'supplier' => [
                 'id' => $supplier->id,
                 'supplier_number' => $supplier->supplier_number,

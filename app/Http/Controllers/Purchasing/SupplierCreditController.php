@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\SupplierReturn;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ class SupplierCreditController extends Controller
     private function creditsQuery(Request $request): Builder
     {
         return $this->listApply(
-            SupplierReturn::query()
+            SupplierReturn::seen()
                 ->where('status', 'credited')
                 ->with('supplier:id,name', 'branch:id,name'),
             $request,
@@ -42,14 +43,14 @@ class SupplierCreditController extends Controller
     /** The filtered credits list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->creditsQuery($request)->limit(5000)->get()->map(fn (SupplierReturn $r) => [
+        $rows = new ListRows($this->creditsQuery($request), fn (SupplierReturn $r) => [
             $r->credit_note_ref, $r->return_number, $r->supplier?->name, $r->branch?->name,
             ucwords(str_replace('_', ' ', $r->reason)),
             number_format((float) $r->credit_total, 2, '.', ''),
             $r->updated_at?->toDateString(),
         ]);
 
-        return ListExport::respond($request, 'supplier-credits', 'Supplier Credit Notes',
+        return ListExport::respond($request, 'supplier-credits', 'Supplier credits',
             ['Credit ref', 'Return No', 'Supplier', 'Branch', 'Reason', 'Amount', 'Captured'], $rows);
     }
 
@@ -57,7 +58,7 @@ class SupplierCreditController extends Controller
     {
         return Inertia::render('Purchasing/SupplierCredits/Index', [
             'credits' => $this->creditsQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (SupplierReturn $r) => [
                     'id' => $r->id,
@@ -70,8 +71,8 @@ class SupplierCreditController extends Controller
                     'credit_total' => (float) $r->credit_total,
                 ]),
             'stats' => [
-                'count' => (int) SupplierReturn::where('status', 'credited')->count(),
-                'total' => round((float) SupplierReturn::where('status', 'credited')->sum('credit_total'), 2),
+                'count' => (int) SupplierReturn::seen()->where('status', 'credited')->count(),
+                'total' => round((float) SupplierReturn::seen()->where('status', 'credited')->sum('credit_total'), 2),
             ],
             'filters' => $this->listFilters($request),
         ]);

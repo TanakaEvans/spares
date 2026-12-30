@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers\Purchasing;
 
+use App\Services\DocumentPaper;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovalRequest;
 use App\Models\Branch;
 use App\Models\Part;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
 use App\Models\SupplierPriceListItem;
+use App\Services\BranchContext;
+use App\Services\BusinessRules;
 use App\Services\DocumentPdfService;
 use App\Services\NumberSequenceService;
+use App\Services\PlaceOrder;
+use App\Services\ReorderService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,12 +30,14 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class PurchaseOrderController extends Controller
 {
+    private const ONLY_FROM_REQUESTS = 'Orders are made only from a requisition, a job, a customer order or a part that runs low. Write a requisition first, or order from this list.';
+
     use ListQuery;
 
     private function ordersQuery(Request $request): Builder
     {
         return $this->listApply(
-            PurchaseOrder::with('supplier:id,name', 'branch:id,name')
+            PurchaseOrder::seen()->with('supplier:id,name', 'branch:id,name')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
             $request,
             [
@@ -46,22 +55,22 @@ class PurchaseOrderController extends Controller
     /** The filtered order list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->ordersQuery($request)->limit(5000)->get()->map(fn (PurchaseOrder $po) => [
+        $rows = new ListRows($this->ordersQuery($request), fn (PurchaseOrder $po) => [
             $po->po_number, $po->supplier?->name, $po->branch?->name,
             $po->order_date?->toDateString(), $po->expected_date?->toDateString() ?? '—',
             ucwords(str_replace('_', ' ', $po->status)),
             number_format((float) $po->total, 2, '.', ''),
         ]);
 
-        return ListExport::respond($request, 'purchase-orders', 'Purchase Orders',
-            ['PO No', 'Supplier', 'Branch', 'Ordered', 'Expected', 'Status', 'Total'], $rows);
+        return ListExport::respond($request, 'purchase-orders', 'Orders to suppliers',
+            ['Order no', 'Supplier', 'Branch', 'Ordered', 'Expected', 'Status', 'Total'], $rows);
     }
 
     public function index(Request $request): Response
     {
         return Inertia::render('Purchasing/Orders/Index', [
             'orders' => $this->ordersQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (PurchaseOrder $po) => [
                     'id' => $po->id,
@@ -79,23 +88,33 @@ class PurchaseOrderController extends Controller
                     'total' => (float) $po->total,
                 ]),
             'stats' => [
-                'open' => (int) PurchaseOrder::whereIn('status', ['submitted', 'confirmed', 'partial'])->count(),
-                'open_value' => round((float) PurchaseOrder::whereIn('status', ['submitted', 'confirmed', 'partial'])->sum('total'), 2),
-                'overdue' => (int) PurchaseOrder::whereIn('status', ['submitted', 'confirmed', 'partial'])
+                'open' => (int) PurchaseOrder::seen()->whereIn('status', ['submitted', 'confirmed', 'partial'])->count(),
+                'open_value' => round((float) PurchaseOrder::seen()->whereIn('status', ['submitted', 'confirmed', 'partial'])->sum('total'), 2),
+                'overdue' => (int) PurchaseOrder::seen()->whereIn('status', ['submitted', 'confirmed', 'partial'])
                     ->whereNotNull('expected_date')->where('expected_date', '<', now()->toDateString())->count(),
-                'drafts' => (int) PurchaseOrder::where('status', 'draft')->count(),
+                'drafts' => (int) PurchaseOrder::seen()->where('status', 'draft')->count(),
             ],
             'filters' => $this->listFilters($request, ['status']),
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
+        if ($this->onlyFromRequests(app(BranchContext::class)->current()->id)) {
+            return redirect()->route('inventory.reorder.index')->with('warning', self::ONLY_FROM_REQUESTS);
+        }
+
         return Inertia::render('Purchasing/Orders/Create', [
             'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name', 'lead_time_days']),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'preselectedSupplierId' => $request->integer('supplier_id') ?: null,
         ]);
+    }
+
+    /** The owner's rule: no order that nobody asked for (product/18 §18.7). */
+    private function onlyFromRequests(int $branch): bool
+    {
+        return app(BusinessRules::class)->isOn('orders_from_request', $branch);
     }
 
     /** Part search for PO lines — supplier price-list cost, plus stock/bin at a branch when given. */
@@ -103,14 +122,15 @@ class PurchaseOrderController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $supplierId = $request->integer('supplier_id') ?: null;
-        $branchId = $request->integer('branch_id') ?: null;
+        $branchId = $request->integer('branch_id') ?: app(BranchContext::class)->currentOrNull()?->id;
 
         if (mb_strlen($q) < 2) {
             return response()->json(['parts' => []]);
         }
 
-        $parts = Part::search($q)->active()->with('stockLevels.binLocation')->limit(8)->get()
-            ->map(function (Part $p) use ($supplierId, $branchId) {
+        $found = Part::search($q)->active()->with('stockLevels.binLocation')->limit(8)->get();
+        $units = ReorderService::buyingUnits($found->pluck('id')->all());
+        $parts = $found->map(function (Part $p) use ($supplierId, $branchId, $units) {
                 $listCost = $supplierId
                     ? SupplierPriceListItem::where('part_id', $p->id)
                         ->whereHas('priceList', fn ($x) => $x->where('supplier_id', $supplierId)->where('status', 'active'))
@@ -126,7 +146,8 @@ class PurchaseOrderController extends Controller
                     'suggested_cost' => $listCost !== null
                         ? (float) $listCost
                         : (float) ($p->stockLevels->first()?->average_cost ?? 0),
-                    'cost_source' => $listCost !== null ? 'price list' : 'last AVCO',
+                    'cost_source' => $listCost !== null ? 'price list' : 'last cost',
+                    'buy_unit' => $units->get($p->id)?->unit->name, 'buy_factor' => (float) ($units->get($p->id)?->factor ?? 1),
                     'on_hand' => $level ? (float) $level->qty_on_hand : null,
                     'bin' => $level?->binLocation?->code,
                     'bin_id' => $level?->bin_location_id,
@@ -136,19 +157,24 @@ class PurchaseOrderController extends Controller
         return response()->json(['parts' => $parts]);
     }
 
-    public function store(Request $request, NumberSequenceService $sequences): RedirectResponse
+    public function store(Request $request, NumberSequenceService $sequences, PlaceOrder $placing): RedirectResponse
     {
         $data = $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'branch_id' => ['required', 'exists:branches,id'],
             'expected_date' => ['nullable', 'date'],
             'supplier_ref' => ['nullable', 'string', 'max:100'],
+            'as_draft' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.part_id' => ['required', 'exists:parts,id'],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_cost' => ['required', 'numeric', 'gte:0'],
+            'lines.*.by_unit' => ['nullable', 'boolean'], // the quantity and the cost are for the drum, not the litre
         ]);
+        if ($this->onlyFromRequests((int) $data['branch_id'])) {
+            return back()->with('error', self::ONLY_FROM_REQUESTS);
+        }
 
         $po = DB::transaction(function () use ($data, $request, $sequences) {
             $po = PurchaseOrder::create([
@@ -163,8 +189,10 @@ class PurchaseOrderController extends Controller
                 'notes' => $data['notes'] ?? null,
             ]);
 
+            $units = ReorderService::buyingUnits(array_column($data['lines'], 'part_id'));
             $subtotal = 0.0;
             foreach ($data['lines'] as $line) {
+                $unit = ($line['by_unit'] ?? false) ? $units->get((int) $line['part_id']) : null;
                 $part = Part::findOrFail($line['part_id']);
                 $lineTotal = round((float) $line['qty'] * (float) $line['unit_cost'], 2);
                 $po->lines()->create([
@@ -173,6 +201,7 @@ class PurchaseOrderController extends Controller
                     'qty_ordered' => $line['qty'],
                     'unit_cost' => $line['unit_cost'],
                     'line_total' => $lineTotal,
+                    'buy_unit' => $unit?->unit->name, 'buy_factor' => $unit?->factor ?? 1,
                 ]);
                 $subtotal += $lineTotal;
             }
@@ -181,15 +210,20 @@ class PurchaseOrderController extends Controller
 
             return $po;
         });
+        if (! ($data['as_draft'] ?? true) && ! $placing->place($po, $request->user())) {
+            return redirect()->route('purchasing.orders.show', $po)->with(...PlaceOrder::say(collect([$po])));
+        }
 
         return redirect()->route('purchasing.orders.show', $po)
-            ->with('success', "Purchase order {$po->po_number} created as draft.");
+            ->with('success', $po->status === 'draft'
+                ? "Order {$po->po_number} saved for later."
+                : "Order {$po->po_number} saved. Print it and give it to the supplier.");
     }
 
     public function show(PurchaseOrder $order): Response
     {
         $order->load(['supplier:id,name,email,lead_time_days', 'branch:id,name',
-            'buyer:id,name', 'lines.part:id,part_number',
+            'buyer:id,name', 'lines.part:id,part_number', 'lines.customerLine.document:id,document_number', 'lines.jobPart.jobCard:id,job_number', 'lines.requisitionLine.requisition:id,number',
             'grns' => fn ($q) => $q->latest()->with([
                 'glJournal:id,journal_number',
                 'invoices' => fn ($i) => $i->latest('id')->with('allocations.payment:id,payment_number,payment_date,amount'),
@@ -217,6 +251,7 @@ class PurchaseOrderController extends Controller
                 'notes' => $order->notes,
                 'subtotal' => (float) $order->subtotal,
                 'total' => (float) $order->total,
+                'approval' => $order->status === 'draft' ? ApprovalRequest::whereMorphedTo('subject', $order)->latest('id')->first(['status', 'answer']) : null,
                 'is_editable' => $order->isEditable(),
                 'is_receivable' => $order->isReceivable(),
                 'lines' => $order->lines->map(fn ($l) => [
@@ -229,12 +264,17 @@ class PurchaseOrderController extends Controller
                     'qty_outstanding' => (float) $l->qty_ordered - (float) $l->qty_received,
                     'unit_cost' => (float) $l->unit_cost,
                     'line_total' => (float) $l->line_total,
+                    'buy_unit' => $l->buy_unit, 'buy_factor' => (float) $l->buy_factor,
+                    'for_customer' => $l->customerLine?->document ? ['order_id' => $l->customerLine->document_id, 'order' => $l->customerLine->document->document_number] : null,
+                    'for_job' => $l->jobPart?->jobCard?->only('id', 'job_number'),
+                    'for_requisition' => $l->requisitionLine?->requisition?->only('id', 'number'),
                 ]),
                 'grns' => $order->grns->map(fn ($g) => [
                     'id' => $g->id, 'grn_number' => $g->grn_number,
                     'received_date' => $g->received_date->toDateString(), 'status' => $g->status,
                     'gl_journal_id' => $g->gl_journal_id, 'journal_number' => $g->glJournal?->journal_number,
                     'invoiced' => $g->invoices->contains(fn ($inv) => in_array($inv->status, ['matched', 'posted'], true)),
+                    'can_invoice' => $g->status === 'posted' && $g->invoices->isEmpty(),
                 ]),
                 'invoices' => $invoices->map(fn ($inv) => [
                     'id' => $inv->id, 'invoice_number' => $inv->invoice_number, 'supplier_ref' => $inv->supplier_ref,
@@ -248,7 +288,7 @@ class PurchaseOrderController extends Controller
         ]);
     }
 
-    public function transition(Request $request, PurchaseOrder $order): RedirectResponse
+    public function transition(Request $request, PurchaseOrder $order, PlaceOrder $placing): RedirectResponse
     {
         $action = $request->validate(['action' => ['required', 'in:submit,confirm,cancel,close']])['action'];
 
@@ -260,9 +300,12 @@ class PurchaseOrderController extends Controller
         };
 
         if (! $allowed) {
-            return back()->withErrors(['action' => "Cannot {$action} a PO in status {$order->status}."]);
+            return back()->withErrors(['action' => "Cannot {$action} an order that is {$order->status}."]);
         }
 
+        if ($action === 'submit' && ! $placing->place($order, $request->user())) {
+            return back()->with(...PlaceOrder::say(collect([$order])));
+        }
         $order->update(['status' => match ($action) {
             'submit' => 'submitted',
             'confirm' => 'confirmed',
@@ -270,19 +313,16 @@ class PurchaseOrderController extends Controller
             'close' => 'closed',
         }]);
 
-        return back()->with('success', "PO {$order->po_number} ".match ($action) {
-            'submit' => 'submitted to supplier.',
+        return back()->with('success', "Order {$order->po_number} ".match ($action) {
+            'submit' => 'placed. Print it and give it to the supplier.',
             'confirm' => 'confirmed by supplier.',
             'cancel' => 'cancelled.',
-            'close' => 'closed — outstanding lines cancelled.',
+            'close' => 'closed. Nothing more is expected.',
         });
     }
 
-    public function print(PurchaseOrder $order, DocumentPdfService $pdf): \Symfony\Component\HttpFoundation\Response
+    public function print(PurchaseOrder $order, DocumentPaper $paper): HttpResponse
     {
-        $order->load('supplier', 'lines.part', 'branch');
-
-        return $pdf->render('print.purchase-order', ['order' => $order], $order->branch_id)
-            ->stream("{$order->po_number}.pdf");
+        return $paper->pdf('order', $order)->stream("{$order->po_number}.pdf");
     }
 }

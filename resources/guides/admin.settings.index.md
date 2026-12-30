@@ -1,17 +1,19 @@
 # About this page
 
-The Configuration Centre holds **every configurable business value** in the system — VAT rate, discount limits, credit rules, document texts and more. Nothing is hardcoded: change it here, and the whole system follows.
+Everything you can choose for your business: prices, limits, documents, reminders and more. A change works at once, for everybody.
 
 ## How it works
-- **Global (all branches)** edits the company-wide value.
-- Pick a **branch** to override a setting for that branch only. Settings that can't differ per branch are locked in branch view.
-- **Inherits global** means the branch has no override; **Overridden** means it does. Use the ↺ button to revert an override.
-- Nothing saves until you press **Save** — the button shows how many changes are pending.
+- Next to each setting you see **where its value comes from**: *Starting value*, *Your choice*, *Only this branch*, *From SparesPro* or *Held by our limit*.
+- To make one branch different, choose the **branch** at the top. What a branch does not choose, follows the business.
+- The ↺ button puts a setting back: at a branch it follows the business again; for the business it returns to the starting value.
+- Nothing is saved until you press **Save**. The button shows how many changes wait.
 
 ## Watch out
-- Settings marked with the shield are **sensitive** (e.g. base currency, VAT rate) — changing them affects money. Check with management first.
-- Changes take effect immediately for all users.
+- A shield means the setting touches money or tax. Ask before you change it.
+- Some settings have a limit of SparesPro. You may be stricter, not looser.
+- Every change is written in the [Audit Trail](route:admin.audit-log.index).
 
 ## Related
-- Exchange rates live in [Currencies & Rates](route:admin.currencies.index)
-- Document numbering lives in [Number Sequences](route:admin.sequences.index)
+- What needs your yes: [Rules](route:my-business.rules)
+- Exchange rates: [Currencies](route:admin.currencies.index)
+- Document numbers: [Number sequences](route:admin.sequences.index)

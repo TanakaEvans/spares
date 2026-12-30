@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Sales;
 
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\DeliveryNote;
+use App\Services\BranchContext;
 use App\Services\NumberSequenceService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,7 +25,7 @@ class DeliveryNoteController extends Controller
     private function notesQuery(Request $request): Builder
     {
         return $this->listApply(
-            DeliveryNote::with('customer:id,name', 'document:id,document_number,document_type')
+            DeliveryNote::seen()->with('customer:id,name', 'document:id,document_number,document_type')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
             $request,
             [
@@ -41,20 +43,20 @@ class DeliveryNoteController extends Controller
     /** The filtered delivery-note list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->notesQuery($request)->limit(5000)->get()->map(fn (DeliveryNote $d) => [
+        $rows = new ListRows($this->notesQuery($request), fn (DeliveryNote $d) => [
             $d->delivery_number, $d->customer?->name, $d->document?->document_number,
             $d->delivery_date?->toDateString(), $d->driver ?? '—', $d->vehicle_reg ?? '—',
             ucwords($d->status),
         ]);
 
-        return ListExport::respond($request, 'delivery-notes', 'Delivery Notes',
+        return ListExport::respond($request, 'delivery-notes', 'Deliveries',
             ['Delivery No', 'Customer', 'Document', 'Date', 'Driver', 'Vehicle', 'Status'], $rows);
     }
 
     public function index(Request $request): Response
     {
         return Inertia::render('Sales/DeliveryNotes/Index', [
-            'notes' => $this->notesQuery($request)->paginate(20)
+            'notes' => $this->notesQuery($request)->pages(20)
                 ->withQueryString()
                 ->through(fn (DeliveryNote $d) => [
                     'id' => $d->id, 'delivery_number' => $d->delivery_number,
@@ -62,10 +64,14 @@ class DeliveryNoteController extends Controller
                     'document' => $d->document?->only(['id', 'document_number', 'document_type']),
                     'delivery_date' => $d->delivery_date->toDateString(), 'driver' => $d->driver, 'vehicle_reg' => $d->vehicle_reg, 'status' => $d->status,
                 ]),
-            'customers' => Customer::orderBy('name')->limit(200)->get(['id', 'name']),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'filters' => $this->listFilters($request, ['status']),
         ]);
+    }
+
+    public function customerLookup(Request $request): JsonResponse
+    {
+        return response()->json(['customers' => Customer::pick((string) $request->query('q', ''))]);
     }
 
     public function show(DeliveryNote $deliveryNote): Response

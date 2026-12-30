@@ -15,27 +15,14 @@ class NumberSequenceService
      * MUST be called inside the same DB transaction as the document insert —
      * if the insert rolls back, the number is released with it.
      *
-     * Resolution: branch-specific sequence if configured, else the global one.
+     * Resolution: the sequence of the branch, else of its company, else the general one.
      */
     public function next(string $type, Branch|int|null $branch = null): string
     {
         $branchId = $branch instanceof Branch ? $branch->id : $branch;
 
         return DB::transaction(function () use ($type, $branchId) {
-            $sequence = NumberSequence::where('type', $type)
-                ->where(fn ($q) => $branchId === null
-                    ? $q->whereNull('branch_id')
-                    : $q->where('branch_id', $branchId))
-                ->lockForUpdate()
-                ->first();
-
-            // Fall back to the global sequence when no branch-specific one exists.
-            if ($sequence === null && $branchId !== null) {
-                $sequence = NumberSequence::where('type', $type)
-                    ->whereNull('branch_id')
-                    ->lockForUpdate()
-                    ->first();
-            }
+            $sequence = $this->find($type, $branchId, true);
 
             if ($sequence === null) {
                 throw new InvalidArgumentException("No number sequence configured for [{$type}].");
@@ -57,12 +44,7 @@ class NumberSequenceService
     {
         $branchId = $branch instanceof Branch ? $branch->id : $branch;
 
-        $sequence = NumberSequence::where('type', $type)
-            ->where(fn ($q) => $branchId === null
-                ? $q->whereNull('branch_id')
-                : $q->where('branch_id', $branchId))
-            ->first()
-            ?? NumberSequence::where('type', $type)->whereNull('branch_id')->first();
+        $sequence = $this->find($type, $branchId);
 
         if ($sequence === null) {
             throw new InvalidArgumentException("No number sequence configured for [{$type}].");
@@ -71,6 +53,15 @@ class NumberSequenceService
         $number = $this->isResetDue($sequence) ? 1 : $sequence->next_number;
 
         return $this->format($sequence, $number);
+    }
+
+    private function find(string $type, ?int $branchId, bool $lock = false): ?NumberSequence
+    {
+        $rows = NumberSequence::where('type', $type)->where(fn ($q) => $q->where(fn ($x) => $x->whereNull('branch_id')->whereNull('company_id'))
+            ->when($branchId, fn ($x) => $x->orWhere('branch_id', $branchId)->orWhere(fn ($c) => $c->whereNull('branch_id')->where('company_id', app(Companies::class)->idOf($branchId)))))->get();
+        $found = $rows->first(fn ($r) => $r->branch_id !== null) ?? $rows->first(fn ($r) => $r->company_id !== null) ?? $rows->first();
+
+        return $lock && $found ? NumberSequence::whereKey($found->id)->lockForUpdate()->first() : $found; // only the one in use is held
     }
 
     private function format(NumberSequence $sequence, int $number): string

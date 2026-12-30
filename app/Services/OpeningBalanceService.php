@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\StockLedgerEntry;
 use App\Models\StockLevel;
+use App\Models\StockTransferLine;
+use App\Support\Books;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,16 +21,36 @@ class OpeningBalanceService
     }
 
     /** Current physical stock value at AVCO. */
-    public function stockValue(?int $branchId = null): float
+    /**
+     * The books hold whole cents, the average cost has four decimals. So every movement can put the two up to half
+     * a cent apart, one way or the other; together that grows with the root of their number: 0.32 after a thousand.
+     * More than this is not rounding.
+     */
+    public function rounding(): float
     {
-        return round(StockLevel::when($branchId, fn ($q) => $q->where('branch_id', $branchId))
-            ->get()->sum(fn (StockLevel $s) => (float) $s->qty_on_hand * (float) $s->average_cost), 2);
+        return round(0.01 + 0.01 * sqrt((float) StockLedgerEntry::max('id')), 2);
     }
 
-    /** The un-journalised portion of inventory = stock value − current 1310 balance. */
+    public function stockValue(int|array|null $branchId = null): float
+    {
+        return round((float) StockLevel::when($branchId, fn ($q) => $q->whereIn('branch_id', (array) $branchId))->sum(DB::raw('qty_on_hand * average_cost')), 2);
+    }
+
+    /**
+     * Goods sent by one branch and not yet received by the other. They are on no
+     * shelf, but the business still owns them and they are still in 1310. Not so
+     * between two companies: there they were sold.
+     */
+    public function onTheWayValue(): float
+    {
+        return round((float) StockTransferLine::whereHas('transfer', fn ($q) => $q->where('status', 'dispatched')->whereNull('sales_document_id'))
+            ->sum(DB::raw('qty * unit_cost')), 2);
+    }
+
+    /** The un-journalised portion of inventory = stock owned (shelves + on the way) − current 1310 balance. */
     public function inventoryGlGap(): float
     {
-        return round($this->stockValue() - $this->gl->accountBalance('1310'), 2);
+        return round($this->stockValue() + $this->onTheWayValue() - $this->gl->accountBalance(Books::STOCK), 2);
     }
 
     /**
@@ -45,12 +68,12 @@ class OpeningBalanceService
         return DB::transaction(function () use ($gap, $userId) {
             $lines = $gap > 0
                 ? [
-                    ['account' => '1310', 'debit' => $gap, 'credit' => 0, 'description' => 'Opening inventory'],
-                    ['account' => '3300', 'debit' => 0, 'credit' => $gap, 'description' => 'Opening balance equity'],
+                    ['account' => Books::STOCK, 'debit' => $gap, 'credit' => 0, 'description' => 'Opening inventory'],
+                    ['account' => Books::OPENING, 'debit' => 0, 'credit' => $gap, 'description' => 'Opening balance equity'],
                 ]
                 : [
-                    ['account' => '3300', 'debit' => abs($gap), 'credit' => 0, 'description' => 'Opening balance equity'],
-                    ['account' => '1310', 'debit' => 0, 'credit' => abs($gap), 'description' => 'Opening inventory'],
+                    ['account' => Books::OPENING, 'debit' => abs($gap), 'credit' => 0, 'description' => 'Opening balance equity'],
+                    ['account' => Books::STOCK, 'debit' => 0, 'credit' => abs($gap), 'description' => 'Opening inventory'],
                 ];
 
             return $this->gl->post(

@@ -2,10 +2,12 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\User;
-use App\Models\Role;
+use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\CountryService;
+use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class SuperuserSeeder extends Seeder
@@ -15,7 +17,7 @@ class SuperuserSeeder extends Seeder
         // Create Superuser role
         $superuserRole = Role::firstOrCreate(
             ['name' => 'Superuser'],
-            ['description' => 'Has access to all system functions and routes']
+            ['description' => 'The owner: may do everything, and the only one who sees the plan and the invoices from SparesPro']
         );
 
         // Create Admin role
@@ -26,10 +28,14 @@ class SuperuserSeeder extends Seeder
 
         // Operational roles for a motor-spares business.
         $defaultRoles = [
-            ['name' => 'Manager', 'description' => 'Branch manager — full operational access, approvals and overrides'],
+            ['name' => 'Manager', 'description' => 'Runs the whole business day to day, in every branch'],
+            ['name' => 'Branch manager', 'description' => 'Runs the branches where they work, and sees only those'],
+            ['name' => 'Mechanic', 'description' => 'Works on job cards: hours, parts and progress'],
+            ['name' => 'Workshop tablet', 'description' => 'One tablet in the workshop for all mechanics: opens only My jobs'],
             ['name' => 'Cashier', 'description' => 'Point of sale, receipts and daily cash-up'],
             ['name' => 'Buyer', 'description' => 'Purchasing — purchase orders, receiving and supplier management'],
             ['name' => 'Accountant', 'description' => 'Finance — ledger, receipts/payments, VAT and financial reports'],
+            ['name' => 'Outside accountant', 'description' => 'An accountant outside the business: sees the books and downloads them, changes nothing'],
             ['name' => 'Workshop', 'description' => 'Workshop — job cards, labour, parts issue and invoicing'],
             ['name' => 'Inventory Clerk', 'description' => 'Stock — levels, adjustments, transfers and stock takes'],
         ];
@@ -43,81 +49,42 @@ class SuperuserSeeder extends Seeder
         // Create Superuser account. Credentials come from SUPERUSER_* env vars so a
         // production .env can set a real password; they only apply at first seed —
         // an existing user is matched on username and left untouched.
+        if (config('setup.admin.create')) {
+            $this->admin($superuserRole);
+        }
+
+        // The business itself. A new one starts blank (config/setup.php); one that
+        // exists is never overwritten.
+        $company = Company::first() ?? Company::create(array_filter(config('setup.company')) + [
+            'trading_name' => config('setup.company.name'), 'currency' => app(CountryService::class)->fact('currency', 'USD', app(CountryService::class)->find((string) config('setup.company.country'))), 'status' => 'active',
+        ]);
+        if (! Branch::where('is_main_branch', true)->exists()) {
+            Branch::create(array_filter([
+                'company_id' => $company->id,
+                'code' => config('setup.branch.code'),
+                'name' => config('setup.branch.name'),
+                'address' => config('setup.company.address'),
+                'city' => config('setup.company.city'),
+                'phone' => config('setup.company.phone'),
+                'email' => config('setup.company.email'),
+            ]) + ['is_main_branch' => true, 'status' => 'active']);
+        }
+    }
+
+    /** The first login of an installation in a shop. Hosted shops get a one-time link instead. */
+    private function admin(Role $superuserRole): void
+    {
+        $admin = config('setup.admin');
         $superuser = User::firstOrCreate(
-            ['username' => env('SUPERUSER_USERNAME', 'admin')],
-            [
-                'email' => env('SUPERUSER_EMAIL', 'admin@sparespro.local'),
-                'name' => 'System Administrator',
-                'password' => Hash::make(env('SUPERUSER_PASSWORD', 'password123')),
-                'status' => 'active',
-            ]
+            ['username' => $admin['username']],
+            ['email' => $admin['email'], 'name' => 'System Administrator', 'password' => Hash::make($admin['password']), 'status' => 'active']
         );
-
-        // Assign Superuser role
-        if (!$superuser->hasRole('Superuser')) {
-            $superuser->roles()->attach($superuserRole->id, [
-                'assigned_by' => null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+        if (! $superuser->hasRole('Superuser')) {
+            $superuser->roles()->attach($superuserRole->id, ['assigned_by' => null, 'created_at' => now(), 'updated_at' => now()]);
         }
-
-        // Company identity — Mokone Auto Spares, Bochum, Limpopo (from the business's
-        // own branding). Registration/VAT numbers and banking are added under
-        // System Admin › Company. Updates the single company record in place.
-        $details = [
-            'name' => 'Mokone Auto Spares',
-            'trading_name' => 'Mokone Auto Spares',
-            'email' => 'lcemojela@gmail.com',
-            'phone' => '+27 76 472 3635 / +27 73 314 7504',
-            'address' => 'Stand No 20, Ga-Tibunyana',
-            'city' => 'Bochum',
-            'state' => 'Limpopo',
-            'country' => 'South Africa',
-            'postal_code' => '0790',
-            'currency' => 'ZAR',
-            'logo' => file_exists(public_path('uploads/company/company_logo.jpg')) ? 'uploads/company/company_logo.jpg' : null,
-            'status' => 'active',
-        ];
-        $company = Company::first();
-        if ($company) {
-            if ($company->logo || $details['logo'] === null) {
-                unset($details['logo']); // never clobber a logo uploaded through the UI
-            }
-            $company->update($details);
-        } else {
-            $company = Company::create($details);
-        }
-
-        $branchDetails = [
-            'company_id' => $company->id,
-            'code' => 'BOC-01',
-            'name' => 'Bochum Main',
-            'address' => 'Stand No 20, Ga-Tibunyana',
-            'city' => 'Bochum',
-            'phone' => '+27 76 472 3635',
-            'email' => 'lcemojela@gmail.com',
-            'is_main_branch' => true,
-            'status' => 'active',
-        ];
-        $main = \App\Models\Branch::where('is_main_branch', true)->first();
-        $main ? $main->update($branchDetails) : \App\Models\Branch::create($branchDetails);
-
-        // Brand voice on documents and email — only where still at the shipped default.
-        $settings = app(\App\Services\SettingsService::class);
-        $registry = config('settings_registry'); // flat keys contain dots — index directly, not via config() dot-paths
-        foreach ([
-            'documents.invoice_footer_text' => 'Quality Parts. Reliable Service. Driven by Trust.',
-            'comms.email_from_name' => 'Mokone Auto Spares',
-        ] as $key => $value) {
-            if ($settings->get($key) == ($registry[$key]['default'] ?? null)) {
-                $settings->set($key, $value);
-            }
-        }
-
-        $this->command->info('Superuser ready — username: ' . env('SUPERUSER_USERNAME', 'admin'));
-        if (env('SUPERUSER_PASSWORD') === null) {
-            $this->command->warn('No SUPERUSER_PASSWORD in .env — seeded with the default. Change it on first sign-in.');
+        $this->command?->info('Superuser ready — username: '.$admin['username']);
+        if ($superuser->wasRecentlyCreated && $admin['password'] === 'password123') {
+            $this->command?->warn('No SUPERUSER_PASSWORD in .env — seeded with the default. Change it on first sign-in.');
         }
     }
 }

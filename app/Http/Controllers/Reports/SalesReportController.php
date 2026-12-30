@@ -3,7 +3,8 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
+use App\Services\BranchContext;
+use App\Services\FeatureService;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -20,8 +21,9 @@ class SalesReportController extends Controller
             'byCategory' => $reports->salesByCategory($from, $to, $branchId),
             'byCustomer' => $reports->salesByCustomer($from, $to, 15, $branchId),
             'topParts' => $reports->topPartsByValue($from, $to, 15, $branchId),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
-            'filters' => ['from' => $from, 'to' => $to, 'branch_id' => $branchId],
+            'kits' => app(FeatureService::class)->enabled('sales.kits') ? $reports->kits($from, $to, $branchId) : null,
+            'branches' => app(BranchContext::class)->choices(),
+            'filters' => ['from' => $from, 'to' => $to, 'branch_id' => is_int($branchId) ? $branchId : null],
         ]);
     }
 
@@ -30,7 +32,7 @@ class SalesReportController extends Controller
         return [
             $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString(),
             $request->date('to')?->toDateString() ?? now()->toDateString(),
-            $request->integer('branch_id') ?: null,
+            app(BranchContext::class)->seen($request),
         ];
     }
 }

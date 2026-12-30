@@ -1,13 +1,11 @@
 # About this page
 
-This is the home of SparesPro. Each card is a **module** — a major area of the business. Click a card to see that module's sub-modules and enter its screens.
+Home shows the tasks you do most as large buttons, and the work that is waiting for you.
 
-## Where things live
-- Selling at the counter, quotes and invoices → [Sales & POS](route:modules.show) *(open the Sales card)*
-- Parts, stock levels and stock takes → Inventory Management
-- Buying and receiving stock → Purchasing
-- Users, roles, company setup and system configuration → System Administration
+## How to use it
+- Click a button to start that task.
+- **Waiting for you** counts work that still needs doing, such as orders to receive or finished jobs to invoice. Click a line to go there. A green tick means there is nothing to do.
+- The bar across the top opens the other parts of the system you work in.
 
 ## Watch out
-- Cards marked **In Planning** show what's coming; their screens are not built yet.
-- What you see is filtered by your role — missing a card you need? Ask your administrator.
+- You only see what your role may do. If a button you need is missing, ask the person who manages logins.

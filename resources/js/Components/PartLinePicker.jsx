@@ -70,8 +70,8 @@ export default function PartLinePicker({ supplierId = null, branchId = null, onP
 
     return (
         <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-            {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-slate-300" />}
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600 pointer-events-none" />
+            {loading && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 animate-spin text-slate-500" />}
             <input
                 ref={inputRef}
                 type="text"
@@ -97,14 +97,16 @@ export default function PartLinePicker({ supplierId = null, branchId = null, onP
                                 <span className="font-mono font-semibold text-slate-800">{p.part_number}</span>
                                 <span className="flex-1 min-w-0 truncate text-slate-500">{p.description}</span>
                                 {p.on_hand != null && (
-                                    <span className={`inline-flex items-center gap-1 text-[11px] tabular-nums ${p.on_hand > 0 ? 'text-slate-400' : 'text-red-500'}`}>
+                                    <span className={`inline-flex items-center gap-1 text-xs tabular-nums ${p.on_hand > 0 ? 'text-slate-600' : 'text-red-500'}`}>
                                         {p.bin && <span className="inline-flex items-center gap-0.5"><MapPin className="w-3 h-3" />{p.bin}</span>}
                                         {fmt(p.on_hand)} on hand
                                     </span>
                                 )}
+                                {p.instead_of && <span className="text-xs text-slate-600">instead of {p.instead_of}</span>}
+                                {(p.coming > 0 || p.asked > 0) && <span className="text-xs font-medium text-amber-900">{p.coming > 0 ? `${fmt(p.coming)} on order` : `${fmt(p.asked)} asked for`}</span>}
                                 {p.suggested_cost != null && (
-                                    <span className="text-xs text-slate-400 tabular-nums shrink-0">
-                                        {Number(p.suggested_cost).toFixed(2)} <span className="text-slate-300">({p.cost_source})</span>
+                                    <span className="text-xs text-slate-600 tabular-nums shrink-0">
+                                        {Number(p.suggested_cost).toFixed(2)} <span className="text-slate-500">({p.cost_source})</span>
                                     </span>
                                 )}
                             </button>

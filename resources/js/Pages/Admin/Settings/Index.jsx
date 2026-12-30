@@ -1,8 +1,9 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { ArrowLeft, Globe, MapPin, RotateCcw, Save, Search, ShieldAlert } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/system-admin';
+import { NAVS, activeItem } from '@/nav';
+import Select from '@/Components/Select';
 
 function SettingInput({ setting, value, onChange, disabled }) {
     const base =
@@ -15,7 +16,7 @@ function SettingInput({ setting, value, onChange, disabled }) {
                 disabled={disabled}
                 onClick={() => onChange(!value)}
                 className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                    value ? 'bg-orange-600' : 'bg-slate-300'
+                    value ? 'bg-orange-700' : 'bg-slate-300'
                 } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                 aria-pressed={value}
             >
@@ -30,15 +31,17 @@ function SettingInput({ setting, value, onChange, disabled }) {
 
     if (setting.type === 'select') {
         return (
-            <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={base}>
+            <Select value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={base}>
                 {Object.entries(setting.options ?? {}).map(([optValue, optLabel]) => (
                     <option key={optValue} value={optValue}>
                         {optLabel}
                     </option>
                 ))}
-            </select>
+            </Select>
         );
     }
+
+    if (setting.type === 'text') return <textarea rows={6} value={value ?? ''} onChange={(e) => onChange(e.target.value)} disabled={disabled} className={base} />;
 
     if (['int', 'decimal', 'percent', 'money'].includes(setting.type)) {
         return (
@@ -52,7 +55,7 @@ function SettingInput({ setting, value, onChange, disabled }) {
                     className={`${base} text-right tabular-nums ${setting.type === 'percent' ? 'pr-8' : ''}`}
                 />
                 {setting.type === 'percent' && (
-                    <span className="absolute inset-y-0 right-3 flex items-center text-sm text-slate-400">%</span>
+                    <span className="absolute inset-y-0 right-3 flex items-center text-sm text-slate-600">%</span>
                 )}
             </div>
         );
@@ -69,7 +72,19 @@ function SettingInput({ setting, value, onChange, disabled }) {
     );
 }
 
-export default function SettingsIndex({ auth, settings, branches, editingBranchId }) {
+const FROM = {
+    branch: ['Only this branch', 'bg-orange-100 text-orange-900'],
+    business: ['Your choice', 'bg-sky-100 text-sky-900'],
+    limit: ['Held by our limit', 'bg-amber-100 text-amber-900'],
+    platform: ['From SparesPro', 'bg-slate-100 text-slate-700'],
+    country: ['From your country', 'bg-emerald-100 text-emerald-900'],
+    default: ['Starting value', 'bg-slate-100 text-slate-700'],
+};
+
+export default function SettingsIndex({ settings, branches, editingBranchId, menu = 'system-admin', mayChange = true }) {
+    const here = route().current() ?? 'admin.settings.index';
+    const navConfig = NAVS.find((n) => n.moduleKey === menu);
+    const label = activeItem(navConfig, here)?.label ?? 'All Settings';
     const { errors } = usePage().props;
     const [search, setSearch] = useState('');
     const [dirty, setDirty] = useState({});
@@ -97,7 +112,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
 
     function switchBranch(branchId) {
         setDirty({});
-        router.get(route('admin.settings.index'), branchId ? { branch: branchId } : {}, {
+        router.get(route(here), branchId ? { branch: branchId } : {}, {
             preserveState: false,
         });
     }
@@ -126,41 +141,38 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Configuration Centre"
+            title={label}
             breadcrumbs={[
-                { label: 'System Administration', href: route('modules.show', 'system-admin') },
-                { label: 'Configuration Centre' },
+                { label: navConfig.moduleLabel, href: route('modules.show', menu) },
+                { label },
             ]}
         >
-            <Head title="Configuration Centre" />
-
             <div className="space-y-6">
                 <div className="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-2xl font-bold text-slate-900">Configuration Centre</h1>
                             <p className="text-slate-500 mt-1 text-sm">
-                                Every configurable business value in one place — nothing is hardcoded.
+                                Everything you can choose for your business. Each one shows where its value comes from.
                             </p>
                         </div>
                         <div className="flex items-center gap-3">
-                            <select
+                            <Select
                                 value={editingBranchId ?? ''}
                                 onChange={(e) => switchBranch(e.target.value || null)}
                                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium"
                             >
-                                <option value="">🌐 Global (all branches)</option>
+                                <option value="">All branches</option>
                                 {branches.map((b) => (
                                     <option key={b.id} value={b.id}>
-                                        📍 {b.name}
+                                        {b.name}
                                     </option>
                                 ))}
-                            </select>
+                            </Select>
                             <button
                                 onClick={save}
-                                disabled={dirtyCount === 0 || processing}
-                                title={dirtyCount === 0 ? 'No changes to save' : undefined}
-                                className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                disabled={!mayChange || dirtyCount === 0 || processing}
+                                title={!mayChange ? 'Your role may look at this, not change it' : dirtyCount === 0 ? 'No changes to save' : undefined}
+                                className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                             >
                                 <Save className="w-4 h-4" />
                                 Save{dirtyCount > 0 ? ` (${dirtyCount})` : ''}
@@ -169,8 +181,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                     </div>
                     {isBranchView && (
                         <div className="mt-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-sm text-amber-800">
-                            Editing branch overrides. Settings without an override inherit the global value; only
-                            per-branch settings can be changed here.
+                            Here you choose what is different at this branch. Everything else follows the business.
                         </div>
                     )}
                 </div>
@@ -180,7 +191,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                     <aside className="hidden lg:block w-56 shrink-0">
                         <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-3 sticky top-6">
                             <div className="relative mb-3">
-                                <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400" />
+                                <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-600" />
                                 <input
                                     type="text"
                                     placeholder="Search settings…"
@@ -208,7 +219,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                                     }`}
                                 >
                                     {group}
-                                    <span className="text-slate-300">{items.length}</span>
+                                    <span className="text-slate-500">{items.length}</span>
                                 </button>
                             ))}
                         </div>
@@ -218,7 +229,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                     <div className="flex-1 space-y-6 min-w-0">
                         {visibleGroups.map(([group, items]) => (
                             <div key={group} className="bg-white rounded-xl shadow-sm border border-slate-100">
-                                <h2 className="px-6 pt-5 pb-3 text-sm font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                                <h2 className="px-6 pt-5 pb-3 text-base font-semibold text-slate-900 border-b border-slate-100">
                                     {group}
                                 </h2>
                                 <div className="divide-y divide-slate-50">
@@ -236,21 +247,14 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                                                         {setting.sensitive && (
                                                             <ShieldAlert className="w-3.5 h-3.5 text-amber-500" title="Sensitive setting" />
                                                         )}
-                                                        {isBranchView && setting.per_branch && (
-                                                            <span
-                                                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
-                                                                    setting.is_overridden
-                                                                        ? 'bg-orange-100 text-orange-700'
-                                                                        : 'bg-slate-100 text-slate-500'
-                                                                }`}
-                                                            >
-                                                                {setting.is_overridden ? 'Overridden' : 'Inherits global'}
-                                                            </span>
-                                                        )}
+                                                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${FROM[setting.source][1]}`}>{FROM[setting.source][0]}</span>
                                                     </div>
                                                     {setting.help && (
-                                                        <p className="text-xs text-slate-400 mt-0.5">{setting.help}</p>
+                                                        <p className="text-sm text-slate-600 mt-0.5">{setting.help}</p>
                                                     )}
+                                                    {setting.note && <p className="mt-0.5 text-sm font-medium text-slate-700">{setting.note}</p>}
+                                                    {setting.limit && <p className="mt-0.5 text-sm font-medium text-slate-700">{setting.limit}</p>}
+                                                    {isBranchView && !setting.per_branch && <p className="mt-0.5 text-sm text-slate-600">The same for every branch.</p>}
                                                     {errors?.[`values.${setting.key}`] && (
                                                         <p className="text-xs text-red-600 mt-1">
                                                             {errors[`values.${setting.key}`]}
@@ -263,14 +267,14 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                                                             setting={setting}
                                                             value={currentValue}
                                                             onChange={(v) => setValue(setting.key, v)}
-                                                            disabled={branchLocked}
+                                                            disabled={!mayChange || branchLocked || setting.locked}
                                                         />
                                                     </div>
-                                                    {isBranchView && setting.is_overridden && (
+                                                    {mayChange && (isBranchView ? setting.is_overridden : ['business', 'limit'].includes(setting.source)) && (
                                                         <button
                                                             onClick={() => revert(setting.key)}
-                                                            title="Revert to global value"
-                                                            className="p-2 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50 transition-colors"
+                                                            title={isBranchView ? 'Follow the business again' : 'Back to the starting value'} aria-label={isBranchView ? 'Follow the business again' : 'Back to the starting value'}
+                                                            className="p-2 rounded-lg text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-colors"
                                                         >
                                                             <RotateCcw className="w-4 h-4" />
                                                         </button>
@@ -283,7 +287,7 @@ export default function SettingsIndex({ auth, settings, branches, editingBranchI
                             </div>
                         ))}
                         {visibleGroups.length === 0 && (
-                            <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-12 text-center text-slate-400">
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-12 text-center text-slate-600">
                                 No settings match "{search}".
                             </div>
                         )}

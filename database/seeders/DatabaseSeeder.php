@@ -28,7 +28,7 @@ class DatabaseSeeder extends Seeder
             SystemRouteSeeder::class,      // every route registered as a permission key
             RolePermissionSeeder::class,   // default grants per role (additive, idempotent)
 
-            // Finance backbone (ZAR)
+            // Finance backbone, in the currency of the country (config/setup.php)
             CurrencySeeder::class,
             NumberSequenceSeeder::class,
             ChartOfAccountsSeeder::class,

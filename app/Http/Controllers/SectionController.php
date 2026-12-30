@@ -18,7 +18,7 @@ class SectionController extends Controller
             'searchable' => ['name', 'department.name'],
             'sortable' => ['name' => 'name', 'created_at' => 'created_at'],
             'defaultSort' => ['id' => 'desc'],
-        ])->paginate(10)->withQueryString();
+        ])->pages(10)->withQueryString();
         $departments = Department::where('status', 'active')->get();
         // Optimize: select only necessary fields for dropdown
         $employees = Employee::select('id', 'first_name', 'last_name', 'employee_number')->get();

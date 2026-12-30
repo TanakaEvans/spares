@@ -4,6 +4,8 @@
 
 ---
 
+> **Stock value = 1310** counts goods on their way between branches (sent, not yet received) as stock the business owns.
+
 ## The screen
 
 ```
@@ -44,6 +46,8 @@ Every ⚠/✗ links to the exact records ([UI-13](../design/ui-rules.md)) and st
 | | Scheduler heartbeat, backup age + restore-verification age, off-site copy age | [backup-and-resilience.md](backup-and-resilience.md) |
 | | Disk space, log error/critical counts (24 h) | Server + log channel |
 | | Today's exchange rate present | [multi-currency.md](multi-currency.md) |
+| | Program is kept in memory (OPcache without looking at the files again) | [speed-and-size.md](speed-and-size.md) |
+| Financial | Totals per day = the entries; a wrong day is taken away and made again | `BookTotals` |
 | Hygiene | Documents stuck in draft > N days (GRNs, invoices, takes) — N per type in Configuration Centre | Prevents forgotten half-work |
 | Per branch | Till closed daily, print agent reachable, stock-take freshness (A-class > 30 d overdue) | |
 

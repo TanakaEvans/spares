@@ -2,9 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Platform\Services\BackupVault;
+use App\Platform\Services\FileCopies;
 use App\Services\BackupService;
 use App\Services\NotificationRouterService;
+use App\Services\SettingsService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 
 class BackupDatabase extends Command
@@ -17,6 +21,12 @@ class BackupDatabase extends Command
     {
         try {
             $file = $backups->run();
+            // A locked copy in another place: a second disk, or a folder that a cloud service copies when there is a line.
+            if (! config('tenancy.enabled') && $away = config('tenancy.backup.second_location')) {
+                File::ensureDirectoryExists($away);
+                app(BackupVault::class)->encrypt($file, $away.DIRECTORY_SEPARATOR.basename($file).'.enc');
+                app(FileCopies::class)->keep($away.'/files', (int) app(SettingsService::class)->get('backup.retention_days'));
+            }
             $this->info('Backup written: '.basename($file).' ('.round(filesize($file) / 1024).' KB)');
 
             return self::SUCCESS;

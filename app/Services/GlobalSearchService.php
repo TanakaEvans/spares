@@ -2,13 +2,17 @@
 
 namespace App\Services;
 
+use App\Http\Middleware\EnforceRoutePermission;
 use App\Models\CustomerVehicle;
+use App\Models\Part;
 use App\Models\User;
 use App\Support\LicenceDisc;
 use Illuminate\Support\Facades\Route as RouteFacade;
 
 class GlobalSearchService
 {
+    public function __construct(private readonly FeatureService $features, private readonly BranchContext $branches) {}
+
     /**
      * Grouped palette results. Prefix operators scope the search:
      *   > pages/actions only · u: users only
@@ -42,7 +46,7 @@ class GlobalSearchService
         }
 
         if ($scope === null || $scope === 'pages') {
-            $pages = $this->searchPages($query);
+            $pages = $this->searchPages($query, $user);
             if ($pages !== []) {
                 $groups[] = ['group' => 'Pages', 'items' => $pages];
             }
@@ -64,11 +68,11 @@ class GlobalSearchService
             return [];
         }
 
-        return \App\Models\Part::search($query)
+        return Part::search($query)
             ->with('stockLevels')
             ->limit(6)
             ->get()
-            ->map(fn (\App\Models\Part $p) => [
+            ->map(fn (Part $p) => [
                 'type' => 'part',
                 'label' => "{$p->part_number} — {$p->description}",
                 'icon' => 'package',
@@ -85,7 +89,7 @@ class GlobalSearchService
     {
         $number = LicenceDisc::plain($query);
         $page = 'workshop.vehicles.show';
-        if (strlen($number) < 3 || ! $user->hasRouteAccess($page)) {
+        if (strlen($number) < 3 || ! $user->hasRouteAccess($page) || ! $this->features->routeOpen($page, $this->branches->forFeatures())) {
             return [];
         }
 
@@ -99,7 +103,7 @@ class GlobalSearchService
             ->all();
     }
 
-    private function searchPages(string $query): array
+    private function searchPages(string $query, User $user): array
     {
         if ($query === '') {
             return [];
@@ -110,6 +114,8 @@ class GlobalSearchService
         return collect(config('search_pages', []))
             ->filter(fn ($page) => RouteFacade::has($page['route']))
             ->filter(fn ($page) => str_contains(mb_strtolower($page['label'].' '.($page['keywords'] ?? '')), $needle))
+            ->filter(fn ($page) => EnforceRoutePermission::isExempt($page['route']) || $user->hasRouteAccess($page['route']))
+            ->filter(fn ($page) => $this->features->routeOpen($page['route'], $this->branches->forFeatures()))
             ->take(6)
             ->map(fn ($page) => [
                 'type' => 'page',

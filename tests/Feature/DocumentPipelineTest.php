@@ -71,7 +71,7 @@ class DocumentPipelineTest extends TestCase
             heading: 'Your invoice is attached',
             bodyText: "Good day,\n\nPlease find invoice INV-20260923-0001 attached.",
             identity: $identity,
-            pdfBinary: '%PDF-fake-binary',
+            pdfBase64: base64_encode('%PDF-fake-binary'),
             pdfFilename: 'INV-20260923-0001.pdf',
         ));
 

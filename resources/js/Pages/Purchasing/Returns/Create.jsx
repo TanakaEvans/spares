@@ -6,6 +6,7 @@ import navConfig from '@/nav/purchasing';
 import FormField from '@/Components/FormField';
 import PartLinePicker from '@/Components/PartLinePicker';
 import EntityLink from '@/Components/EntityLink';
+import Select from '@/Components/Select';
 
 const CONDITION_FOR = { damaged: 'damaged', incorrect_part: 'new', excess_stock: 'new', warranty: 'used' };
 
@@ -54,29 +55,29 @@ export default function ReturnCreate({ suppliers, branches }) {
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField label="Supplier" htmlFor="rt-supplier" required error={errors.supplier_id}>
-                            <select id="rt-supplier" value={data.supplier_id} onChange={(e) => setData('supplier_id', e.target.value)} className={input}>
+                            <Select id="rt-supplier" value={data.supplier_id} onChange={(e) => setData('supplier_id', e.target.value)} className={input}>
                                 <option value="">Select…</option>
                                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label="From branch" htmlFor="rt-branch" required error={errors.branch_id}>
-                            <select id="rt-branch" value={data.branch_id} onChange={(e) => setData('branch_id', e.target.value)} className={input}>
+                            <Select id="rt-branch" value={data.branch_id} onChange={(e) => setData('branch_id', e.target.value)} className={input}>
                                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label="Reason" htmlFor="rt-reason" required error={errors.reason}>
-                            <select id="rt-reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} className={input}>
+                            <Select id="rt-reason" value={data.reason} onChange={(e) => setData('reason', e.target.value)} className={input}>
                                 <option value="damaged">Damaged</option>
                                 <option value="incorrect_part">Incorrect part</option>
                                 <option value="excess_stock">Excess stock</option>
                                 <option value="warranty">Warranty</option>
-                            </select>
+                            </Select>
                         </FormField>
                     </div>
                 </div>
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 space-y-4">
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Parts to return</h2>
+                    <h2 className="text-base font-semibold text-slate-900">Parts to return</h2>
                     <PartLinePicker
                         branchId={data.branch_id || null}
                         onPick={addLine}
@@ -97,13 +98,13 @@ export default function ReturnCreate({ suppliers, branches }) {
                             <span className="flex-1 min-w-0 text-slate-500 truncate">
                                 {l.description}
                                 {l.on_hand != null && (
-                                    <span className={`ml-2 text-[11px] tabular-nums ${l.qty > l.on_hand ? 'font-semibold text-red-600' : 'text-slate-400'}`}>
+                                    <span className={`ml-2 text-xs tabular-nums ${l.qty > l.on_hand ? 'font-semibold text-red-600' : 'text-slate-600'}`}>
                                         {l.on_hand} on hand
                                     </span>
                                 )}
                             </span>
                             <div className="flex items-center gap-1">
-                                <button type="button" onClick={() => sync(lines.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x))} aria-label="Decrease" className="p-1 rounded border border-slate-200 text-slate-400 hover:bg-slate-50">
+                                <button type="button" onClick={() => sync(lines.map((x, idx) => idx === i ? { ...x, qty: Math.max(0, x.qty - 1) } : x))} aria-label="Decrease" className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50">
                                     <Minus className="w-3.5 h-3.5" />
                                 </button>
                                 <input
@@ -112,11 +113,11 @@ export default function ReturnCreate({ suppliers, branches }) {
                                     onChange={(e) => sync(lines.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x))}
                                     className={`w-16 rounded-lg border px-2 py-1.5 text-right tabular-nums ${l.on_hand != null && l.qty > l.on_hand ? 'border-red-400' : 'border-slate-300'}`}
                                 />
-                                <button type="button" onClick={() => sync(lines.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x))} aria-label="Increase" className="p-1 rounded border border-slate-200 text-slate-400 hover:bg-slate-50">
+                                <button type="button" onClick={() => sync(lines.map((x, idx) => idx === i ? { ...x, qty: x.qty + 1 } : x))} aria-label="Increase" className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50">
                                     <Plus className="w-3.5 h-3.5" />
                                 </button>
                             </div>
-                            <select
+                            <Select
                                 value={l.condition}
                                 aria-label={`Condition for ${l.part_number}`}
                                 onChange={(e) => sync(lines.map((x, idx) => idx === i ? { ...x, condition: e.target.value } : x))}
@@ -125,8 +126,8 @@ export default function ReturnCreate({ suppliers, branches }) {
                                 <option value="new">New</option>
                                 <option value="damaged">Damaged</option>
                                 <option value="used">Used</option>
-                            </select>
-                            <button type="button" onClick={() => sync(lines.filter((_, idx) => idx !== i))} aria-label="Remove line" className="p-1.5 rounded text-slate-300 hover:text-red-600 hover:bg-red-50">
+                            </Select>
+                            <button type="button" onClick={() => sync(lines.filter((_, idx) => idx !== i))} aria-label="Remove line" className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50">
                                 <Trash2 className="w-4 h-4" />
                             </button>
                         </div>
@@ -140,7 +141,7 @@ export default function ReturnCreate({ suppliers, branches }) {
                     <button
                         type="submit"
                         disabled={processing || !data.supplier_id || lines.length === 0}
-                        className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
+                        className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40"
                     >
                         {processing ? 'Creating…' : 'Create Return'}
                     </button>

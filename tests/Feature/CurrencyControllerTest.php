@@ -113,4 +113,106 @@ class CurrencyControllerTest extends TestCase
 
         $this->assertTrue($this->usd->fresh()->is_active);
     }
+
+    public function test_base_can_be_switched_before_any_journal(): void
+    {
+        $zar = Currency::factory()->create(['code' => 'ZAR', 'is_active' => true]);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.set-base', $zar), ['confirm' => 'ZAR'])
+            ->assertRedirect(route('admin.currencies.index'));
+
+        $this->assertTrue($zar->fresh()->is_base);
+        $this->assertFalse($this->usd->fresh()->is_base);
+    }
+
+    public function test_base_switch_requires_typing_the_code(): void
+    {
+        $zar = Currency::factory()->create(['code' => 'ZAR', 'is_active' => true]);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.set-base', $zar), ['confirm' => 'wrong'])
+            ->assertSessionHasErrors('confirm');
+
+        $this->assertFalse($zar->fresh()->is_base);
+    }
+
+    public function test_a_way_to_pay_can_be_renamed(): void
+    {
+        $way = \App\Models\PayWay::factory()->create(['name' => 'EcoCash', 'code' => 'ecocash']);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.ways.rename', $way), ['name' => 'EcoCash USD'])
+            ->assertRedirect();
+
+        $this->assertSame('EcoCash USD', $way->fresh()->name);
+        $this->assertSame('ecocash', $way->fresh()->code, 'The code never changes.');
+    }
+
+    public function test_renaming_blocks_duplicate_names(): void
+    {
+        \App\Models\PayWay::factory()->create(['name' => 'EcoCash']);
+        $other = \App\Models\PayWay::factory()->create(['name' => 'InnBucks']);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.ways.rename', $other), ['name' => 'EcoCash'])
+            ->assertSessionHasErrors('way');
+
+        $this->assertSame('InnBucks', $other->fresh()->name);
+    }
+
+    public function test_moving_a_way_swaps_sort_order(): void
+    {
+        $first = \App\Models\PayWay::factory()->create(['sort_order' => 10, 'is_active' => true]);
+        $second = \App\Models\PayWay::factory()->create(['sort_order' => 20, 'is_active' => true]);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.ways.move', $first), ['direction' => 'down'])
+            ->assertRedirect();
+
+        $this->assertSame(20, (int) $first->fresh()->sort_order);
+        $this->assertSame(10, (int) $second->fresh()->sort_order);
+    }
+
+    public function test_the_default_till_method_can_be_set(): void
+    {
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.ways.default'), ['method' => 'card'])
+            ->assertRedirect();
+
+        $this->assertSame('card', app(\App\Services\SettingsService::class)->get('sales.default_payment_method'));
+    }
+
+    public function test_the_default_method_rejects_anything_else(): void
+    {
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.ways.default'), ['method' => 'bitcoin'])
+            ->assertSessionHasErrors('method');
+    }
+
+    public function test_base_switch_refused_once_a_journal_exists(): void
+    {
+        $zar = Currency::factory()->create(['code' => 'ZAR', 'is_active' => true]);
+
+        $year = \App\Models\GlYear::create(['name' => '2026', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31']);
+        $period = \App\Models\GlPeriod::create([
+            'year_id' => $year->id, 'period_number' => 1, 'name' => 'Jan 2026',
+            'start_date' => '2026-01-01', 'end_date' => '2026-01-31',
+        ]);
+        \App\Models\GlJournal::create([
+            'journal_number' => 'JV-TEST-0001',
+            'journal_type' => 'opening',
+            'period_id' => $period->id,
+            'journal_date' => '2026-01-01',
+            'description' => 'Any journal blocks base switch',
+            'status' => 'posted',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->patch(route('admin.currencies.set-base', $zar), ['confirm' => 'ZAR'])
+            ->assertSessionHasErrors('currency');
+
+        $this->assertFalse($zar->fresh()->is_base);
+        $this->assertTrue($this->usd->fresh()->is_base);
+    }
 }

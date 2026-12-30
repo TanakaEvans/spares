@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { Eye, Factory, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/vehicle-reference';
+import navConfig from '@/nav/inventory';
 import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import ListToolbar from '@/Components/ListToolbar';
@@ -21,32 +21,31 @@ export default function MakesIndex({ makes, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Vehicle Makes"
+            title="Car makes"
             breadcrumbs={[
-                { label: 'Vehicle Reference', href: route('modules.show', 'vehicle-reference') },
+                { label: 'Cars', href: route('modules.show', 'vehicle-reference') },
                 { label: 'Makes' },
             ]}
         >
-            <Head title="Vehicle Makes" />
+            <Head title="Car makes" />
 
             <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-xl font-bold text-slate-900">Vehicle Makes</h1>
                         <p className="text-sm text-slate-500">Click a make to see its models, engines and every part that fits it.</p>
                     </div>
-                    <button onClick={() => editor.open()} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                    <button onClick={() => editor.open()} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                         <Plus className="w-4 h-4" /> New Make
                     </button>
                 </div>
 
                 <ListToolbar filters={filters} onFilter={filter} searchPlaceholder="Make, code or country…" searchClass="w-72">
-                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+                    <div className="inline-flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-white p-0.5">
                         {STATUS.map(([value, label]) => (
                             <button
                                 key={value}
                                 onClick={() => filter({ status: value })}
-                                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${(filters.status ?? '') === value ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                                className={`rounded-md px-3 py-1.5 text-sm font-medium ${(filters.status ?? '') === value ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-800'}`}
                             >
                                 {label}
                             </button>
@@ -60,7 +59,7 @@ export default function MakesIndex({ makes, filters }) {
                         { key: 'code', label: 'Code', render: (m) => <span className="font-mono text-slate-500">{m.code}</span> },
                         { key: 'country_of_origin', label: 'Origin', render: (m) => <span className="text-slate-500">{m.country_of_origin ?? '—'}</span> },
                         { key: 'models_count', label: 'Models', align: 'right', sortable: 'models_count', render: (m) => <span className="tabular-nums">{m.models_count}</span> },
-                        { key: 'parts_count', label: 'Parts fitted', align: 'right', render: (m) => <span className={`tabular-nums ${m.parts_count ? 'font-semibold text-slate-800' : 'text-slate-300'}`}>{m.parts_count.toLocaleString()}</span> },
+                        { key: 'parts_count', label: 'Parts fitted', align: 'right', render: (m) => <span className={`tabular-nums ${m.parts_count ? 'font-semibold text-slate-800' : 'text-slate-500'}`}>{m.parts_count.toLocaleString()}</span> },
                         { key: 'is_active', label: 'Status', render: (m) => <StatusBadge status={m.is_active ? 'active' : 'inactive'} /> },
                         {
                             key: 'actions', label: '', align: 'right', render: (m) => (
@@ -79,7 +78,7 @@ export default function MakesIndex({ makes, filters }) {
                     rowHref={(m) => route('vehicle-ref.makes.show', m.id)}
                     emptyIcon={Factory}
                     emptyTitle={filters.search || filters.status ? 'No makes match' : 'No makes yet'}
-                    emptyMessage={filters.search || filters.status ? 'Clear the search or status filter.' : 'Add the first vehicle make, or run the ReferenceDataSeeder.'}
+                    emptyMessage={filters.search || filters.status ? 'Clear the search or status filter.' : 'Add the first car make, or run the ReferenceDataSeeder.'}
                 />
             </div>
 

@@ -33,7 +33,7 @@ class VehicleMakeController extends Controller
                     'sortable' => ['name' => 'name', 'sort_order' => 'sort_order', 'models_count' => 'models_count'],
                     'defaultSort' => ['sort_order' => 'asc', 'name' => 'asc'],
                 ])
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (VehicleMake $m) => $m->toArray() + ['parts_count' => (int) ($partsByMake[$m->id] ?? 0)]),
             'filters' => $this->listFilters($request, ['status']),

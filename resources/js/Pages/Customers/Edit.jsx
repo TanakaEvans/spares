@@ -1,9 +1,9 @@
 import { Head } from '@inertiajs/react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/customers';
+import navConfig from '@/nav/sales';
 import CustomerForm from './CustomerForm';
 
-export default function CustomerEdit({ customer, groups, priceLists, types }) {
+export default function CustomerEdit({ customer, groups, priceLists, types, tinLabel }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
@@ -20,7 +20,7 @@ export default function CustomerEdit({ customer, groups, priceLists, types }) {
                 customer={customer}
                 groups={groups}
                 priceLists={priceLists}
-                types={types}
+                types={types} tinLabel={tinLabel}
                 action={route('customers.update', customer.id)}
                 method="patch"
                 submitLabel="Save Changes"

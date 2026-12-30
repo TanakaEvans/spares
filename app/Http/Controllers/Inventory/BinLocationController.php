@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Inventory;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\BinLocation;
-use App\Models\Branch;
+use App\Services\BranchContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -19,7 +19,7 @@ class BinLocationController extends Controller
     {
         return Inertia::render('Inventory/Bins/Index', [
             'bins' => $this->listApply(
-                BinLocation::with('branch:id,name')
+                BinLocation::seen()->with('branch:id,name')
                     ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('branch_id', $id)),
                 $request,
                 [
@@ -28,9 +28,9 @@ class BinLocationController extends Controller
                     'defaultSort' => ['code' => 'asc'],
                 ]
             )
-                ->paginate(50)
+                ->pages(50)
                 ->withQueryString(),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'filters' => $this->listFilters($request, ['branch_id']),
         ]);
     }
@@ -95,7 +95,7 @@ class BinLocationController extends Controller
 
         BinLocation::create($data);
 
-        return back()->with('success', "Bin {$data['code']} added.");
+        return back()->with('success', "Shelf {$data['code']} added.");
     }
 
     public function update(Request $request, BinLocation $bin): RedirectResponse
@@ -118,7 +118,7 @@ class BinLocationController extends Controller
 
         $bin->update($data);
 
-        return back()->with('success', "Bin {$data['code']} updated.");
+        return back()->with('success', "Shelf {$data['code']} updated.");
     }
 
     public function destroy(BinLocation $bin): RedirectResponse
@@ -128,11 +128,11 @@ class BinLocationController extends Controller
         if ($bin->stockLevels()->exists()) {
             $bin->update(['is_active' => false]);
 
-            return back()->with('success', "Bin {$bin->code} has stock records — deactivated instead of deleted.");
+            return back()->with('success', "Shelf {$bin->code} has stock records — deactivated instead of deleted.");
         }
 
         $bin->delete();
 
-        return back()->with('success', "Bin {$bin->code} deleted.");
+        return back()->with('success', "Shelf {$bin->code} deleted.");
     }
 }

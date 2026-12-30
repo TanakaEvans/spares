@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockLedgerEntry extends Model
 {
+    use BelongsToBranch;
+
     protected $table = 'stock_ledger';
 
     protected $fillable = [
@@ -19,6 +22,16 @@ class StockLedgerEntry extends Model
         'unit_cost' => 'decimal:4',
         'running_balance' => 'decimal:2',
     ];
+
+    public function part(): BelongsTo
+    {
+        return $this->belongsTo(Part::class)->withTrashed();
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     public function branch(): BelongsTo
     {

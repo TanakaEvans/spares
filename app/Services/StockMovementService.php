@@ -6,6 +6,7 @@ use App\Models\StockAdjustment;
 use App\Models\StockLevel;
 use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
+use App\Support\Books;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -80,6 +81,8 @@ class StockMovementService
             }
 
             // Shortage: DR 5300 Write-offs / CR 1310 Inventory. Surplus: opposite.
+            // What the business already had when it started is the owner's, not something we earned: 3300.
+            $other = $reasonCode === 'opening' ? Books::OPENING : Books::STOCK_WRITTEN_OFF;
             $net = round($valueIn - $valueOut, 2);
             if (abs($net) >= 0.01) {
                 $journal = $this->gl->post(
@@ -87,11 +90,11 @@ class StockMovementService
                     date: now(),
                     description: "Stock adjustment {$adjustment->adjustment_number} ({$reasonCode})",
                     lines: $net < 0 ? [
-                        ['account' => '5300', 'debit' => abs($net), 'credit' => 0],
-                        ['account' => '1310', 'debit' => 0, 'credit' => abs($net)],
+                        ['account' => $other, 'debit' => abs($net), 'credit' => 0],
+                        ['account' => Books::STOCK, 'debit' => 0, 'credit' => abs($net)],
                     ] : [
-                        ['account' => '1310', 'debit' => $net, 'credit' => 0],
-                        ['account' => '5300', 'debit' => 0, 'credit' => $net],
+                        ['account' => Books::STOCK, 'debit' => $net, 'credit' => 0],
+                        ['account' => $other, 'debit' => 0, 'credit' => $net],
                     ],
                     reference: $adjustment->adjustment_number,
                     sourceType: StockAdjustment::class,
@@ -102,6 +105,8 @@ class StockMovementService
                 );
                 $adjustment->update(['gl_journal_id' => $journal->id]);
             }
+
+            app(ExceptionAlerts::class)->corrected($adjustment, $valueIn, $valueOut);
 
             return $adjustment->fresh('lines');
         });
@@ -147,7 +152,9 @@ class StockMovementService
         }
 
         return DB::transaction(function () use ($transfer, $userId) {
-            foreach ($transfer->lines as $line) {
+            $sisters = app(SisterCompanies::class);
+            $sold = $sisters->between($transfer) ? $sisters->sell($transfer, $userId) : null;
+            foreach ($sold ? [] : $transfer->lines as $line) {
                 $entry = $this->stock->post(
                     $line->part_id, $transfer->from_branch_id, 'TRANSFER_OUT',
                     (float) $line->qty, null,
@@ -170,7 +177,10 @@ class StockMovementService
         }
 
         return DB::transaction(function () use ($transfer, $userId) {
-            foreach ($transfer->lines as $line) {
+            if ($transfer->sales_document_id) {
+                app(SisterCompanies::class)->buy($transfer, $userId);
+            }
+            foreach ($transfer->sales_document_id ? [] : $transfer->lines as $line) {
                 $this->stock->post(
                     $line->part_id, $transfer->to_branch_id, 'TRANSFER_IN',
                     (float) $line->qty, (float) $line->unit_cost,
@@ -179,6 +189,7 @@ class StockMovementService
             }
 
             $transfer->update(['status' => 'received', 'received_at' => now()]);
+            app(JobPartsService::class)->transferArrived($transfer);
 
             return $transfer;
         });
@@ -245,25 +256,31 @@ class StockMovementService
         });
     }
 
-    /** Capture the supplier's credit note: DR Creditors / CR Inventory (variance → 5300). */
-    public function creditSupplierReturn(SupplierReturn $return, string $creditRef, float $creditTotal, ?int $userId = null): SupplierReturn
+    /** The supplier's credit: DR Creditors / CR Inventory + VAT Input (difference → 5300). `$creditTotal` includes `$vat`. */
+    public function creditSupplierReturn(SupplierReturn $return, string $creditRef, float $creditTotal, ?int $userId = null, float $vat = 0): SupplierReturn
     {
         if ($return->status !== 'shipped') {
             throw new InvalidArgumentException('Only shipped returns can be credited.');
         }
+        if (! app(FeatureService::class)->enabled('money.vat')) {
+            $vat = 0.0; // never claimed, so nothing to give back
+        }
 
-        return DB::transaction(function () use ($return, $creditRef, $creditTotal, $userId) {
+        return DB::transaction(function () use ($return, $creditRef, $creditTotal, $userId, $vat) {
             $stockValue = $return->totalValue();
-            $variance = round($creditTotal - $stockValue, 2);
+            $variance = round($creditTotal - $vat - $stockValue, 2);
 
             $lines = [
-                ['account' => '2110', 'debit' => $creditTotal, 'credit' => 0, 'description' => 'Supplier credit note'],
-                ['account' => '1310', 'debit' => 0, 'credit' => $stockValue, 'description' => 'Stock returned'],
+                ['account' => Books::CREDITORS, 'debit' => $creditTotal, 'credit' => 0, 'description' => 'Supplier credit note'],
+                ['account' => Books::STOCK, 'debit' => 0, 'credit' => $stockValue, 'description' => 'Stock returned'],
             ];
+            if ($vat > 0) {
+                $lines[] = ['account' => Books::VAT_INPUT, 'debit' => 0, 'credit' => $vat, 'description' => 'VAT no longer claimed'];
+            }
             if ($variance > 0) {
-                $lines[] = ['account' => '5300', 'debit' => 0, 'credit' => $variance, 'description' => 'Credit above stock value'];
+                $lines[] = ['account' => Books::STOCK_WRITTEN_OFF, 'debit' => 0, 'credit' => $variance, 'description' => 'Credit above stock value'];
             } elseif ($variance < 0) {
-                $lines[] = ['account' => '5300', 'debit' => abs($variance), 'credit' => 0, 'description' => 'Credit below stock value'];
+                $lines[] = ['account' => Books::STOCK_WRITTEN_OFF, 'debit' => abs($variance), 'credit' => 0, 'description' => 'Credit below stock value'];
             }
 
             $journal = $this->gl->post(
@@ -283,6 +300,7 @@ class StockMovementService
                 'status' => 'credited',
                 'credit_note_ref' => $creditRef,
                 'credit_total' => $creditTotal,
+                'credit_vat' => $vat,
                 'gl_journal_id' => $journal->id,
             ]);
 

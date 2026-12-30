@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GoodsReceivedNote extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'grn_number', 'po_id', 'supplier_id', 'branch_id', 'received_by',
         'received_date', 'status', 'delivery_note_number', 'gl_journal_id',
@@ -54,6 +57,6 @@ class GoodsReceivedNote extends Model
 
     public function acceptedValue(): float
     {
-        return round($this->lines->sum(fn ($l) => (float) $l->qty_received * (float) $l->unit_cost), 2);
+        return round($this->lines->sum(fn ($l) => $l->accepted() * (float) $l->unit_cost), 2);
     }
 }

@@ -22,7 +22,7 @@
     </style>
 </head>
 <body>
-    @include('print.partials.document-header', ['identity' => $identity])
+    @include('print.partials.document-header', ['documentTitle' => 'CASH-UP', 'identity' => $identity])
 
     <div class="sec">
         <h1>Daily Cash-up</h1>
@@ -65,6 +65,35 @@
             </tbody>
         </table>
     </div>
+
+    @if($cashup['by_way'] !== [])
+        <div class="sec">
+            <h2>Other ways to pay (part of the totals above)</h2>
+            <table>
+                <thead><tr><th>Way</th><th class="num">Taken</th><th class="num">Worth</th><th class="num">Txns</th></tr></thead>
+                <tbody>
+                    @foreach($cashup['by_way'] as $w)
+                        <tr><td>{{ $w['name'] }}</td><td class="num">{{ $w['symbol'] }}{{ number_format($w['taken'], 2) }}</td><td class="num">{{ number_format($w['worth'], 2) }}</td><td class="num">{{ $w['count'] }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
+    @if($cashup['shifts'] !== [])
+        <div class="sec">
+            <h2>Shifts</h2>
+            <table>
+                <thead><tr><th>Cashier</th><th>From</th><th>To</th><th class="num">Began with</th><th class="num">Should be</th><th class="num">Counted</th><th class="num">Over or short</th></tr></thead>
+                <tbody>
+                    @foreach($cashup['shifts'] as $s)
+                        <tr><td>{{ $s['cashier'] }}</td><td>{{ $s['opened'] }}</td><td>{{ $s['closed'] ?? 'open' }}</td><td class="num">{{ number_format($s['began'], 2) }}</td>
+                            @foreach(['expected', 'counted', 'over'] as $k)<td class="num">{{ $s[$k] === null ? '' : number_format($s[$k], 2) }}</td>@endforeach</tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
 
     <div class="sec">
         <h2>By cashier</h2>

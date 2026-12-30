@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Role extends Model
 {
     use Auditable;
+
     /** Audited events (rule 10). */
     protected static array $auditEvents = ['created', 'updated', 'deleted'];
 
@@ -33,8 +34,8 @@ class Role extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'auth_user_roles', 'role_id', 'user_id')
-                    ->withPivot('assigned_by')
-                    ->withTimestamps();
+            ->withPivot('assigned_by')
+            ->withTimestamps();
     }
 
     /**
@@ -43,7 +44,7 @@ class Role extends Model
     public function systemRoutes(): BelongsToMany
     {
         return $this->belongsToMany(SystemRoute::class, 'role_routes', 'role_id', 'system_route_id')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 
     /**
@@ -52,6 +53,12 @@ class Role extends Model
     public function hasRouteAccess(string $routeName): bool
     {
         return $this->systemRoutes()->where('name', $routeName)->exists();
+    }
+
+    /** The name on the screen. */
+    public function label(): string
+    {
+        return ['Superuser' => 'Owner', 'Admin' => 'Office manager', 'Inventory Clerk' => 'Storeroom'][$this->name] ?? $this->name;
     }
 
     /**

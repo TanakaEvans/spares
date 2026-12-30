@@ -1,73 +1,29 @@
-import { Head, Link, router } from '@inertiajs/react';
-import AdminLayout from '@/Layouts/AdminLayout';
-import DataTable from '@/Components/DataTable';
-import ListToolbar from '@/Components/ListToolbar';
-import { useListFilter } from '@/lib/listFilters';
-import { Eye, Pencil, Trash2, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useForm } from '@inertiajs/react';
+import ModuleLayout from '@/Layouts/ModuleLayout';
+import FormField from '@/Components/FormField';
+import { Card, crumbs, input, navConfig, primary, quiet } from '@/Components/MyBusiness';
+import Select from '@/Components/Select';
+import FindRows from '@/Components/FindRows';
+import { useCan } from '@/lib/can';
 
-export default function RolesIndex({ auth, roles, filters = {} }) {
-    const filter = useListFilter('auth.roles.index', filters);
-
-    const deleteRole = (role) => {
-        if (confirm('Are you sure you want to delete this role? This action cannot be undone.')) {
-            router.delete(route('auth.roles.destroy', role.id));
-        }
-    };
-
+export default function RolesIndex({ roles }) {
+    const { can } = useCan();
+    const [adding, setAdding] = useState(false);
+    const form = useForm({ name: '', copy_from: '', description: '' });
     return (
-        <AdminLayout title="Role Management" auth={auth}>
-            <Head title="Role Management" />
-
-            <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Role Management</h1>
-                        <p className="text-gray-600">Manage system roles and permissions</p>
-                    </div>
-                    <Link
-                        href={route('auth.roles.create')}
-                        className="bg-orange-600 hover:bg-orange-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
-                    >
-                        <Plus className="w-4 h-4" />
-                        Create New Role
-                    </Link>
-                </div>
-
-                <ListToolbar
-                    filters={filters}
-                    onFilter={filter}
-                    searchPlaceholder="Search by name or description…"
-                    searchClass="w-72"
-                />
-
-                <DataTable
-                    columns={[
-                        { key: 'name', label: 'Role Name', sortable: 'name', render: (r) => <span className="font-medium text-gray-900">{r.name}</span> },
-                        { key: 'description', label: 'Description', render: (r) => <span className="text-gray-600">{r.description || 'No description'}</span> },
-                        { key: 'users', label: 'Users', render: (r) => <span className="px-2 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">{r.users_count}</span> },
-                        { key: 'permissions', label: 'Permissions', render: (r) => <span className="px-2 py-1 bg-purple-100 text-purple-800 text-sm rounded-full">{r.system_routes_count || 0}</span> },
-                        { key: 'created_at', label: 'Created', render: (r) => <span className="text-gray-600">{new Date(r.created_at).toLocaleDateString()}</span> },
-                        { key: 'actions', label: '', align: 'right', render: (r) => (
-                            <div className="flex justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-                                <Link href={route('auth.roles.show', r.id)} className="text-blue-600 hover:text-blue-800 px-2 py-1 rounded transition-colors" title="View Details">
-                                    <Eye className="w-4 h-4" />
-                                </Link>
-                                <Link href={route('auth.roles.edit', r.id)} className="text-green-600 hover:text-green-800 px-2 py-1 rounded transition-colors" title="Edit Role">
-                                    <Pencil className="w-4 h-4" />
-                                </Link>
-                                <button onClick={() => deleteRole(r)} className="text-red-600 hover:text-red-800 px-2 py-1 rounded transition-colors" title="Delete Role">
-                                    <Trash2 className="w-4 h-4" />
-                                </button>
-                            </div>
-                        ) },
-                    ]}
-                    rows={roles.data}
-                    pagination={roles}
-                    sorting={{ filters, onFilter: filter }}
-                    emptyTitle="No roles found"
-                    emptyMessage="Try adjusting your search criteria"
-                />
+        <ModuleLayout navConfig={navConfig} title="What each role can do" breadcrumbs={crumbs({ label: 'What each role can do' })}
+            actions={can('auth.roles.store') && !adding && <button type="button" onClick={() => setAdding(true)} className={primary}>Make a new role</button>}>
+            <div className="max-w-3xl space-y-5">
+                {adding && <Card title="A new role"><form onSubmit={(e) => { e.preventDefault(); form.post(route('auth.roles.store')); }} className="space-y-4">
+                    <FormField label="Name" htmlFor="r-name" required error={form.errors.name}><input id="r-name" autoFocus value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder="Senior cashier" className={input} /></FormField>
+                    <FormField label="Start as a copy of" htmlFor="r-copy" required error={form.errors.copy_from} help="You change it on the next page."><Select id="r-copy" value={form.data.copy_from} onChange={(e) => form.setData('copy_from', e.target.value)} className={input}><option value="">Choose…</option>{roles.filter((r) => r.key !== 'Superuser').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></FormField>
+                    <div className="flex gap-2"><button type="submit" disabled={form.processing || !form.data.name || !form.data.copy_from} className={primary}>Make it</button><button type="button" onClick={() => setAdding(false)} className={quiet}>Cancel</button></div>
+                </form></Card>}
+                <FindRows><ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">{roles.map((r) => (
+                    <li key={r.id}><Link href={route('auth.roles.show', r.id)} className="flex items-center gap-4 p-4 hover:bg-slate-50"><span className="flex-1"><strong className="block text-lg text-orange-800 underline">{r.name}</strong><span className="text-base text-slate-600">{r.description}</span></span><span className="text-base text-slate-700">{r.people === 1 ? '1 person' : `${r.people} people`}</span></Link></li>
+                ))}</ul></FindRows>
             </div>
-        </AdminLayout>
+        </ModuleLayout>
     );
 }

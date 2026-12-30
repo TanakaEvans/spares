@@ -6,6 +6,7 @@ import DataTable from '@/Components/DataTable';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import EntityLink from '@/Components/EntityLink';
 import ListToolbar from '@/Components/ListToolbar';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function PaymentsIndex({ payments, ageing, filters }) {
@@ -15,34 +16,34 @@ export default function PaymentsIndex({ payments, ageing, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Supplier Payments"
-            breadcrumbs={[{ label: 'Finance & Accounts', href: route('modules.show', 'finance') }, { label: 'Supplier Payments' }]}
+            title="Pay suppliers"
+            breadcrumbs={[{ label: 'Money', href: route('modules.show', 'finance') }, { label: 'Pay suppliers' }]}
         >
-            <Head title="Supplier Payments" />
+            <Head title="Pay suppliers" />
 
             <div className="space-y-6">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <label className="text-sm text-slate-500">Ageing as at</label>
+                        <label className="text-sm text-slate-500">Show balances on</label>
                         <input type="date" value={filters.as_of}
                             onChange={(e) => router.get(route('finance.payments.index'), { as_of: e.target.value }, { preserveState: true, replace: true })}
                             className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                     </div>
-                    <div className="flex gap-2">
-                        <Link href={route('finance.payment-run.index')} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                            <Play className="w-4 h-4" /> Payment Run
+                    <div className="flex flex-wrap gap-2">
+                        <Link href={route('finance.payment-run.index')} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            <Play className="w-4 h-4" /> Pay many suppliers
                         </Link>
-                        <Link href={route('finance.payments.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
-                            <Plus className="w-4 h-4" /> New Payment
+                        <Link href={route('finance.payments.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
+                            <Plus className="w-4 h-4" /> Pay a supplier
                         </Link>
                     </div>
                 </div>
 
                 <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
-                    <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50"><h2 className="text-sm font-semibold text-slate-700">Aged Creditors — as at {ageing.as_of}</h2></div>
+                    <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50"><h2 className="text-base font-semibold text-slate-900">Who we owe, by age — as at {ageing.as_of}</h2></div>
                     <table className="w-full text-sm">
                         <thead>
-                            <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                            <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                 <th className="px-4 py-2">Supplier</th>
                                 <th className="px-2 py-2 text-right">Current</th>
                                 <th className="px-2 py-2 text-right">30</th>
@@ -53,7 +54,7 @@ export default function PaymentsIndex({ payments, ageing, filters }) {
                         </thead>
                         <tbody className="divide-y divide-slate-50">
                             {rows.length === 0 ? (
-                                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-400">Nothing outstanding.</td></tr>
+                                <tr><td colSpan={6} className="px-4 py-6 text-center text-slate-600">Nothing outstanding.</td></tr>
                             ) : rows.map((r) => (
                                 <tr key={r.supplier_id} className="hover:bg-slate-50">
                                     <td className="px-4 py-2"><EntityLink type="supplier" id={r.supplier_id} label={r.supplier} className="font-medium" /></td>
@@ -79,7 +80,7 @@ export default function PaymentsIndex({ payments, ageing, filters }) {
                 </div>
 
                 <div>
-                    <h2 className="text-sm font-semibold text-slate-700 mb-2">Payments</h2>
+                    <h2 className="text-base font-semibold text-slate-900 mb-2">Payments</h2>
                     <ListToolbar
                         filters={filters}
                         onFilter={filter}
@@ -88,10 +89,10 @@ export default function PaymentsIndex({ payments, ageing, filters }) {
                         dateRange
                         exportRoute="finance.payments.export"
                     >
-                        <select aria-label="Payment method" value={filters.method ?? ''} onChange={(e) => filter({ method: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <Select aria-label="Payment method" value={filters.method ?? ''} onChange={(e) => filter({ method: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             <option value="">All methods</option>
                             {['eft', 'cash', 'cheque', 'bank_transfer'].map((m) => <option key={m} value={m}>{m.replace('_', ' ')}</option>)}
-                        </select>
+                        </Select>
                     </ListToolbar>
                     <div className="mt-3">
                         <DataTable
@@ -99,15 +100,15 @@ export default function PaymentsIndex({ payments, ageing, filters }) {
                                 { key: 'payment_number', label: 'Payment', sortable: 'payment_number', render: (p) => <EntityLink type="payment" id={p.id} label={p.payment_number} mono className="font-semibold" /> },
                                 { key: 'supplier', label: 'Supplier', render: (p) => <EntityLink type="supplier" id={p.supplier_id} label={p.supplier} /> },
                                 { key: 'payment_date', label: 'Date', sortable: 'payment_date', render: (p) => <span className="tabular-nums text-slate-500">{p.payment_date}</span> },
-                                { key: 'method', label: 'Method', sortable: 'method', render: (p) => <span className="capitalize text-slate-500">{p.method?.replace('_', ' ')}</span> },
-                                { key: 'batch', label: 'Batch', render: (p) => <span className="font-mono text-xs text-slate-400">{p.batch_ref ?? '—'}</span> },
+                                { key: 'method', label: 'Method', sortable: 'method', render: (p) => <span className="text-slate-600">{p.paid.name}{p.paid.amount_fc !== null && <> · <MoneyDisplay amount={p.paid.amount_fc} currency={p.paid.symbol} /></>}</span> },
+                                { key: 'batch', label: 'Batch', render: (p) => <span className="font-mono text-xs text-slate-600">{p.batch_ref ?? '—'}</span> },
                                 { key: 'amount', label: 'Amount', align: 'right', sortable: 'amount', render: (p) => <MoneyDisplay amount={p.amount} /> },
                             ]}
                             rows={payments.data}
                             pagination={payments}
                             sorting={{ filters, onFilter: filter }}
                             rowHref={(p) => route('finance.payments.show', p.id)}
-                            emptyTitle="No payments captured yet"
+                            emptyTitle="No payments yet"
                             emptyIcon={Rows3}
                         />
                     </div>

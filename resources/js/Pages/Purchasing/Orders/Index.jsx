@@ -8,14 +8,13 @@ import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import StatChips from '@/Components/StatChips';
 import EntityLink from '@/Components/EntityLink';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
 import { useListFilter } from '@/lib/listFilters';
 
 const PILLS = [
     { key: '', label: 'All' },
-    { key: 'draft', label: 'Draft' },
-    { key: 'submitted', label: 'Submitted' },
-    { key: 'confirmed', label: 'Confirmed' },
+    { key: 'draft', label: 'Saved for later' },
+    { key: 'submitted', label: 'Ordered' },
     { key: 'partial', label: 'Part received' },
     { key: 'received', label: 'Received' },
     { key: 'closed', label: 'Closed' },
@@ -28,19 +27,19 @@ export default function OrdersIndex({ orders, stats, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Purchase Orders"
+            title="Orders to suppliers"
             breadcrumbs={[
                 { label: 'Purchasing', href: route('modules.show', 'purchasing') },
-                { label: 'Purchase Orders' },
+                { label: 'Orders to suppliers' },
             ]}
         >
-            <Head title="Purchase Orders" />
+            <Head title="Orders to suppliers" />
 
             <div className="space-y-4">
                 <StatChips
                     items={[
                         { label: 'Open orders', value: stats.open },
-                        { label: 'Open value', value: `R${fmt(stats.open_value)}`, tone: stats.open_value > 0 ? 'orange' : 'slate' },
+                        { label: 'Open value', value: `${money(stats.open_value)}`, tone: stats.open_value > 0 ? 'orange' : 'slate' },
                         { label: 'Overdue', value: stats.overdue, tone: stats.overdue > 0 ? 'red' : 'emerald' },
                         { label: 'Drafts', value: stats.drafts, tone: stats.drafts > 0 ? 'amber' : 'slate' },
                     ]}
@@ -49,20 +48,20 @@ export default function OrdersIndex({ orders, stats, filters }) {
                 <ListToolbar
                     filters={filters}
                     onFilter={filter}
-                    searchPlaceholder="PO number or supplier…"
+                    searchPlaceholder="Order number or supplier…"
                     searchClass="w-64"
                     dateRange
                     exportRoute="purchasing.orders.export"
                 >
-                    <div className="flex rounded-lg border border-slate-200 bg-white p-0.5" role="tablist">
+                    <div className="flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-white p-0.5" role="tablist">
                         {PILLS.map((p) => (
                             <button
                                 key={p.key}
                                 role="tab"
                                 aria-selected={(filters.status ?? '') === p.key}
                                 onClick={() => filter({ status: p.key })}
-                                className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize ${
-                                    (filters.status ?? '') === p.key ? 'bg-orange-600 text-white' : 'text-slate-500 hover:bg-slate-50'
+                                className={`px-3 py-1.5 text-sm font-medium rounded-md capitalize ${
+                                    (filters.status ?? '') === p.key ? 'bg-orange-700 text-white' : 'text-slate-500 hover:bg-slate-50'
                                 }`}
                             >
                                 {p.label}
@@ -71,7 +70,7 @@ export default function OrdersIndex({ orders, stats, filters }) {
                     </div>
                     <Link
                         href={route('purchasing.orders.create')}
-                        className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                        className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                     >
                         <Plus className="w-4 h-4" />
                         New Order
@@ -80,7 +79,7 @@ export default function OrdersIndex({ orders, stats, filters }) {
 
                 <DataTable
                     columns={[
-                        { key: 'po_number', label: 'PO No', sortable: 'po_number', render: (po) => <EntityLink type="purchase_order" id={po.id} label={po.po_number} mono className="font-semibold" /> },
+                        { key: 'po_number', label: 'Order no', sortable: 'po_number', render: (po) => <EntityLink type="purchase_order" id={po.id} label={po.po_number} mono className="font-semibold" /> },
                         { key: 'supplier', label: 'Supplier', render: (po) => <EntityLink type="supplier" id={po.supplier_id} label={po.supplier} /> },
                         { key: 'branch', label: 'Branch', render: (po) => <EntityLink type="branch" id={po.branch_id} label={po.branch} muted /> },
                         { key: 'order_date', label: 'Ordered', sortable: 'order_date', render: (po) => <span className="tabular-nums text-slate-500">{po.order_date}</span> },
@@ -91,7 +90,7 @@ export default function OrdersIndex({ orders, stats, filters }) {
                                     {po.is_overdue && <TriangleAlert className="w-3.5 h-3.5" />}
                                     {po.expected_date}
                                 </span>
-                            ) : <span className="text-slate-300">—</span>,
+                            ) : <span className="text-slate-500">—</span>,
                         },
                         { key: 'total', label: 'Total', align: 'right', sortable: 'total', render: (po) => <MoneyDisplay amount={po.total} /> },
                         { key: 'status', label: 'Status', sortable: 'status', render: (po) => <StatusBadge status={po.status} /> },
@@ -100,8 +99,8 @@ export default function OrdersIndex({ orders, stats, filters }) {
                     pagination={orders}
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(po) => route('purchasing.orders.show', po.id)}
-                    emptyTitle="No purchase orders"
-                    emptyMessage="Create the first order — or let the reorder report draft them for you."
+                    emptyTitle="No orders"
+                    emptyMessage="Create the first order — or let the What to order draft them for you."
                 />
             </div>
         </ModuleLayout>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SparesPro ERP — Product Catalogue</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1e293b; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; overflow: hidden; display: flex; flex-direction: column; }
+
+  header { background: #0f172a; color: #fff; padding: 7mm 12mm 6mm; position: relative; }
+  header::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.6mm; background: #ea580c; }
+  .brand { display: flex; align-items: baseline; gap: 3mm; }
+  .logo { font-size: 26pt; font-weight: 800; letter-spacing: -0.5pt; }
+  .logo span { color: #fb923c; }
+  .tag { font-size: 9.5pt; color: #cbd5e1; text-transform: uppercase; letter-spacing: 1.5pt; }
+  h1 { font-size: 17pt; font-weight: 700; margin-top: 3mm; line-height: 1.25; }
+  h1 em { font-style: normal; color: #fb923c; }
+  .lede { font-size: 9.5pt; color: #cbd5e1; margin-top: 2mm; max-width: 175mm; line-height: 1.45; }
+
+  main { padding: 4.5mm 12mm 3mm; flex: 1; display: flex; flex-direction: column; gap: 3.2mm; }
+  .shots { display: grid; grid-template-columns: 0.824fr 1fr; align-items: start; gap: 5mm; }
+  figure { border: 0.3mm solid #e2e8f0; border-radius: 2.5mm; overflow: hidden; background: #f8fafc; }
+  figure img { display: block; width: 100%; }
+  figcaption { font-size: 8pt; padding: 2mm 3mm; color: #475569; border-top: 0.3mm solid #e2e8f0; }
+  figcaption b { color: #0f172a; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; }
+  .f { border-left: 1mm solid #ea580c; background: #f8fafc; padding: 2.6mm 3mm; border-radius: 0 1.5mm 1.5mm 0; }
+  .f h3 { font-size: 9.5pt; color: #0f172a; margin-bottom: 1mm; }
+  .f p { font-size: 8pt; line-height: 1.4; color: #475569; }
+
+  .zimra { display: grid; grid-template-columns: auto 1fr; gap: 4mm; align-items: center; background: #ecfdf5; border: 0.4mm solid #10b981; border-radius: 2.5mm; padding: 3.5mm 4.5mm; }
+  .switch { width: 15mm; height: 8mm; border-radius: 4mm; background: #10b981; position: relative; }
+  .switch::after { content: ""; position: absolute; right: 1mm; top: 1mm; width: 6mm; height: 6mm; border-radius: 50%; background: #fff; }
+  .zimra h3 { font-size: 10.5pt; color: #065f46; }
+  .zimra p { font-size: 8.3pt; color: #065f46; line-height: 1.45; margin-top: 0.8mm; }
+
+  .why { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; }
+  .why div { text-align: center; padding: 2.5mm 1mm; border: 0.3mm solid #e2e8f0; border-radius: 2mm; }
+  .why b { display: block; font-size: 10pt; color: #ea580c; }
+  .why span { font-size: 7.6pt; color: #475569; }
+
+  footer { margin-top: auto; background: #ea580c; color: #fff; padding: 5mm 12mm; display: flex; justify-content: space-between; align-items: center; }
+  footer .cta { font-size: 15pt; font-weight: 800; }
+  footer .sub { font-size: 9pt; opacity: 0.95; margin-top: 0.8mm; }
+  footer .pill { background: #fff; color: #ea580c; font-weight: 800; font-size: 11pt; padding: 3mm 6mm; border-radius: 6mm; white-space: nowrap; text-align: center; line-height: 1.2; }
+  footer .contact { font-size: 11pt; font-weight: 700; margin-top: 2mm; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand"><div class="logo">Spares<span>Pro</span></div><div class="tag">ERP for motor spares &amp; workshops</div></div>
+    <h1>Run your whole spares business from <em>one simple system</em>. Sell, stock, bill and get paid.</h1>
+    <p class="lede">Point of sale, quotations, invoices, stock control, customers, suppliers, statements and accounts all live in one place. It's built for the parts counter, easy to learn and priced for a small business.</p>
+  </header>
+
+  <main>
+    <div class="shots">
+      <figure><img src="dashboard.png" alt="SparesPro dashboard"><figcaption><b>One dashboard, every module:</b> inventory, sales, purchasing, workshop, finance, reports and more.</figcaption></figure>
+      <figure><img src="pos.png" alt="SparesPro point of sale"><figcaption><b>Serve customers in seconds:</b> scan or search a part, see stock and price, take cash, card or account.</figcaption></figure>
+    </div>
+
+    <div class="features">
+      <div class="f"><h3>Quotations in one click</h3><p>Professional quotes with your logo, address, VAT and banking details. When the customer agrees, convert the quote straight to an invoice.</p></div>
+      <div class="f"><h3>Invoices &amp; receipts</h3><p>Branded tax invoices and till receipts with gapless numbering. Each one carries a QR stamp so anyone can check it is genuine.</p></div>
+      <div class="f"><h3>Receipts matched to invoices</h3><p>Record each payment and allocate it against the invoices it settles. You always know what is paid and what is still outstanding.</p></div>
+      <div class="f"><h3>Stock control &amp; stock takes</h3><p>Live stock per branch, bin locations, barcode labels, reorder alerts and full or cycle stock takes with a variance review.</p></div>
+      <div class="f"><h3>Customer management</h3><p>Accounts, credit limits, price tiers, vehicles and history. Print or export customer statements and an ageing report.</p></div>
+      <div class="f"><h3>Creditors &amp; vendors</h3><p>Suppliers, purchase orders, goods received and supplier invoices, with supplier statements and balances you can trust.</p></div>
+      <div class="f"><h3>Email from the system</h3><p>Email quotes, invoices and statements to customers, and broadcast specials and notices to your customer list.</p></div>
+      <div class="f"><h3>Data management</h3><p>Upload parts, stock, customers and suppliers from Excel. Includes built-in backups, an audit trail and user roles.</p></div>
+      <div class="f"><h3>Books that balance</h3><p>Every sale and purchase posts to the ledger automatically: VAT, debtors, creditors, profit &amp; loss and balance sheet.</p></div>
+    </div>
+
+    <div class="zimra">
+      <div class="switch"></div>
+      <div>
+        <h3>ZIMRA fiscalisation: your choice, switched on at will</h3>
+        <p>We configure fiscalisation directly with ZIMRA, with no middleman. It is optional: you choose whether to fiscalise and can switch it on whenever you are ready. That keeps you compliant and out of trouble with ZIMRA.</p>
+      </div>
+    </div>
+
+    <div class="why">
+      <div><b>Easy to use</b><span>Keyboard-first till, learn it in a day</span></div>
+      <div><b>Affordable</b><span>Small-business pricing, first 2 months free</span></div>
+      <div><b>Works offline</b><span>Runs on your own network, no internet needed to trade</span></div>
+      <div><b>Multi-branch</b><span>Multi-currency and per-branch stock</span></div>
+    </div>
+  </main>
+
+  <footer>
+    <div><div class="cta">Try SparesPro free for 2 months</div><div class="sub">Use your own parts on your own counter. No cost and no obligation for the first two months.</div>
+      <div class="contact">&#9742; 078 486 6533 &nbsp;&middot;&nbsp; &#9993; tanakaevansgwese@gmail.com</div></div>
+    <div class="pill">2 MONTHS<br>FREE</div>
+  </footer>
+</div>
+</body>
+</html>

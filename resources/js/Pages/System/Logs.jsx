@@ -6,6 +6,7 @@ import DataTable from '@/Components/DataTable';
 import SearchInput from '@/Components/SearchInput';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
+import Select from '@/Components/Select';
 
 export default function SystemLogs({ journals, filters, types }) {
     function filter(params) {
@@ -18,7 +19,7 @@ export default function SystemLogs({ journals, filters, types }) {
         <ModuleLayout
             navConfig={navConfig}
             title="Activity Log"
-            breadcrumbs={[{ label: 'System Administration', href: route('modules.show', 'system-admin') }, { label: 'Activity Log' }]}
+            breadcrumbs={[{ label: 'My business', href: route('modules.show', 'system-admin') }, { label: 'Activity Log' }]}
         >
             <Head title="Activity Log" />
 
@@ -28,10 +29,10 @@ export default function SystemLogs({ journals, filters, types }) {
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                     <SearchInput id="log-search" value={filters.search ?? ''} onSearch={(s) => filter({ search: s })} placeholder="Journal number, description or reference…" className="w-80" />
-                    <select aria-label="Type" value={filters.type ?? ''} onChange={(e) => filter({ type: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <Select aria-label="Type" value={filters.type ?? ''} onChange={(e) => filter({ type: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">All events</option>
                         {types.map((t) => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    </Select>
                 </div>
                 <DataTable
                     columns={[
@@ -39,7 +40,7 @@ export default function SystemLogs({ journals, filters, types }) {
                         { key: 'user', label: 'User', render: (j) => <EntityLink type="user" id={j.user_id} label={j.user} /> },
                         { key: 'type', label: 'Event', render: (j) => <StatusBadge status={j.type === 'manual' ? 'submitted' : j.type === 'opening' ? 'special_order' : 'posted'} label={j.type} /> },
                         { key: 'description', label: 'Description', render: (j) => <span className="text-slate-600">{j.description}</span> },
-                        { key: 'source', label: 'Document', render: (j) => j.source ? <EntityLink type={j.source.type} id={j.source.id} label={j.source.label} mono /> : <span className="text-slate-300">—</span> },
+                        { key: 'source', label: 'Document', render: (j) => j.source ? <EntityLink type={j.source.type} id={j.source.id} label={j.source.label} mono /> : <span className="text-slate-500">—</span> },
                         { key: 'journal_number', label: 'Journal', render: (j) => <EntityLink type="journal" id={j.id} label={j.journal_number} mono muted /> },
                         { key: 'branch', label: 'Branch', render: (j) => <EntityLink type="branch" id={j.branch_id} label={j.branch ?? '—'} muted /> },
                     ]}
@@ -47,7 +48,7 @@ export default function SystemLogs({ journals, filters, types }) {
                     pagination={journals}
                     rowHref={(j) => route('finance.journals.show', j.id)}
                     emptyTitle="No activity yet"
-                    emptyMessage="Posted sales, purchases, receipts, payments and journals appear here."
+                    emptyMessage="Sales, purchases and payments show here once saved."
                     emptyIcon={ScrollText}
                 />
             </div>

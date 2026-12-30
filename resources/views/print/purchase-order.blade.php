@@ -52,8 +52,8 @@
             @foreach($order->lines as $line)
                 <tr>
                     <td>{{ $line->part?->part_number }}</td>
-                    <td>{{ $line->description }}</td>
-                    <td class="num">{{ number_format((float) $line->qty_ordered, 2) }}</td>
+                    <td>{{ $line->description }}@if($line->buy_unit && (float) $line->buy_factor != 1.0)<br><small>{{ $line->buy_unit }} of {{ rtrim(rtrim(number_format((float) $line->buy_factor, 2, '.', ''), '0'), '.') }}</small>@endif</td>
+                    <td class="num">{{ number_format((float) $line->qty_ordered, 2) }}@if($line->buy_unit) {{ $line->buy_unit }}@endif</td>
                     <td class="num">{{ number_format((float) $line->unit_cost, 2) }}</td>
                     <td class="num">{{ number_format((float) $line->line_total, 2) }}</td>
                 </tr>

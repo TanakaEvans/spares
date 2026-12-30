@@ -1,6 +1,20 @@
 <?php
 
 use Illuminate\Support\Str;
+use PDO\Mysql;
+
+// More database servers: DATABASE_SERVERS=big1,big2 and for each DB_BIG1_HOST, _PORT, _USERNAME, _PASSWORD
+// and, when it has a copy that is only read, _READ_HOST and _READ_PORT (docs/operations/large-setup.md).
+$servers = [];
+foreach (array_filter(array_map('trim', explode(',', (string) env('DATABASE_SERVERS', '')))) as $name) {
+    $key = 'DB_'.strtoupper($name).'_';
+    $servers[$name] = [
+        'driver' => 'mysql', 'host' => env($key.'HOST'), 'port' => env($key.'PORT', '3306'), 'database' => null, 'username' => env($key.'USERNAME'), 'password' => env($key.'PASSWORD', ''),
+        'read_host' => env($key.'READ_HOST'), 'read_port' => env($key.'READ_PORT'), 'is_server' => true, 'sticky' => true,
+        'unix_socket' => '', 'charset' => 'utf8mb4', 'collation' => 'utf8mb4_unicode_ci', 'prefix' => '', 'prefix_indexes' => true, 'strict' => true, 'engine' => 'InnoDB',
+        'options' => extension_loaded('pdo_mysql') ? array_filter([Mysql::ATTR_SSL_CA => env($key.'SSL_CA')]) : [],
+    ];
+}
 
 return [
 
@@ -30,6 +44,7 @@ return [
     */
 
     'connections' => [
+        ...$servers,
 
         'sqlite' => [
             'driver' => 'sqlite',
@@ -57,9 +72,35 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'strict' => true,
+            'sticky' => true, // after something is written, read it from there and not from a copy
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                \PDO\Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ]) : [],
+        ],
+
+        // The platform's own database: the register of businesses, plans and jobs.
+        // Used only when tenancy is on (config/tenancy.php). Never holds shop data.
+        'central' => [
+            'driver' => 'mysql',
+            'sticky' => true,
+            'read_host' => env('DB_READ_HOST'),
+            'read_port' => env('DB_READ_PORT'),
+            'url' => env('CENTRAL_DB_URL'),
+            'host' => env('CENTRAL_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('CENTRAL_DB_PORT', env('DB_PORT', '3306')),
+            'database' => env('CENTRAL_DB_DATABASE', 'sparespro_central'),
+            'username' => env('CENTRAL_DB_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('CENTRAL_DB_PASSWORD', env('DB_PASSWORD', '')),
+            'unix_socket' => env('DB_SOCKET', ''),
+            'charset' => env('DB_CHARSET', 'utf8mb4'),
+            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => 'InnoDB',
+            'options' => extension_loaded('pdo_mysql') ? array_filter([
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 
@@ -79,7 +120,7 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                \PDO\Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
         ],
 

@@ -56,7 +56,7 @@ export default function DocViewer({ auth, path, content }) {
                         <ArrowLeft className="w-4 h-4" />
                         Back
                     </button>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-400 font-mono">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 font-mono">
                         <BookOpen className="w-3.5 h-3.5" />
                         docs/{path}
                     </span>

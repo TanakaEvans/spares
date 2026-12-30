@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
  * The shared quick create/edit form modal (component-standards §3 `form`):
  * Radix Dialog, title = the action, ghost Cancel + one primary. While the
  * form is dirty an outside click is ignored and Esc/✕ asks before discarding.
+ * `submitLabel={null}`: the choices inside are the buttons.
  * Pair with `useRecordEditor()` from '@/lib/records'.
  */
 export default function RecordDialog({
@@ -28,20 +29,20 @@ export default function RecordDialog({
                 >
                     <DialogHeader>
                         <DialogTitle className="text-lg font-semibold text-slate-900">{title}</DialogTitle>
-                        {description && <DialogDescription className="text-sm text-slate-500">{description}</DialogDescription>}
+                        {description && <DialogDescription className="text-sm text-slate-600">{description}</DialogDescription>}
                     </DialogHeader>
                     <div className="space-y-4">{children}</div>
                     <DialogFooter className="gap-2">
-                        <button type="button" onClick={() => requestClose(false)} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">
+                        <button type="button" onClick={() => requestClose(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-100">
                             Cancel
                         </button>
-                        <button
+                        {submitLabel && <button
                             type="submit"
                             disabled={processing || submitDisabled}
-                            className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
+                            className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40"
                         >
                             {processing ? 'Saving…' : submitLabel}
-                        </button>
+                        </button>}
                     </DialogFooter>
                 </form>
             </DialogContent>

@@ -1,12 +1,13 @@
 import { Head } from '@inertiajs/react';
 import { Car, Eye, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/vehicle-reference';
+import navConfig from '@/nav/inventory';
 import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import ListToolbar from '@/Components/ListToolbar';
 import RowActions from '@/Components/RowActions';
 import StatusBadge from '@/Components/StatusBadge';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 import { useDeleteRecord, useRecordEditor } from '@/lib/records';
 import { BLANK_MODEL, ModelDialog, modelValues } from './ModelDialogs';
@@ -19,30 +20,29 @@ export default function ModelsIndex({ models, makes, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Vehicle Models"
+            title="Car models"
             breadcrumbs={[
-                { label: 'Vehicle Reference', href: route('modules.show', 'vehicle-reference') },
+                { label: 'Cars', href: route('modules.show', 'vehicle-reference') },
                 { label: 'Models & Variants' },
             ]}
         >
-            <Head title="Vehicle Models" />
+            <Head title="Car models" />
 
             <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-xl font-bold text-slate-900">Models & Variants</h1>
                         <p className="text-sm text-slate-500">Click a model to manage its variants and see every part that fits.</p>
                     </div>
-                    <button onClick={() => editor.open(null, { make_id: filters.make_id ?? '' })} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                    <button onClick={() => editor.open(null, { make_id: filters.make_id ?? '' })} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                         <Plus className="w-4 h-4" /> New Model
                     </button>
                 </div>
 
                 <ListToolbar filters={filters} onFilter={filter} searchPlaceholder="Model, make or engine code…" searchClass="w-72">
-                    <select aria-label="Filter by make" value={filters.make_id ?? ''} onChange={(e) => filter({ make_id: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <Select aria-label="Filter by make" value={filters.make_id ?? ''} onChange={(e) => filter({ make_id: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">All makes</option>
                         {makes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    </select>
+                    </Select>
                 </ListToolbar>
 
                 <DataTable
@@ -59,7 +59,7 @@ export default function ModelsIndex({ models, makes, filters }) {
                                     { label: 'Open', icon: Eye, href: route('vehicle-ref.models.show', m.id) },
                                     { label: 'Edit', icon: Pencil, onSelect: () => editor.open(m, modelValues(m)) },
                                     { label: 'Parts that fit', icon: Search, href: route('vehicle-ref.fitment', { make_id: m.make_id, model_id: m.id }) },
-                                    { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => confirmDelete({ url: route('vehicle-ref.models.destroy', m.id), label: `${m.make?.name ?? ''} ${m.name}`.trim(), message: 'Its variants go with it. If parts or customer vehicles still reference it, it is deactivated instead.' }) },
+                                    { label: 'Delete', icon: Trash2, destructive: true, onSelect: () => confirmDelete({ url: route('vehicle-ref.models.destroy', m.id), label: `${m.make?.name ?? ''} ${m.name}`.trim(), message: 'Its variants go with it. If parts or customer cars still reference it, it is deactivated instead.' }) },
                                 ]} />
                             ),
                         },

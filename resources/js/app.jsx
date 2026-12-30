@@ -19,17 +19,26 @@ const brand = () => {
   } catch { return 'SparesPro'; }
 };
 
+const pages = import.meta.glob('./Pages/**/*.jsx');
+
+// After an update the files of the old version are gone: open the page anew, once.
+window.addEventListener('vite:preloadError', (e) => {
+  const last = Number(sessionStorage.getItem('fresh-page') ?? 0);
+  if (Date.now() - last < 10000) return;
+  e.preventDefault();
+  sessionStorage.setItem('fresh-page', String(Date.now()));
+  window.location.reload();
+});
+
 createInertiaApp({
   title: (title) => `${title} - ${brand()}`,
-  resolve: name => {
-    const pages = import.meta.glob('./Pages/**/*.jsx', { eager: true })
-    return pages[`./Pages/${name}.jsx`]
-  },
+  // Every page is a file of its own: a slow line fetches only what is opened.
+  resolve: (name) => pages[`./Pages/${name}.jsx`](),
   setup({ el, App, props }) {
     createRoot(el).render(<App {...props} />)
   },
   progress: {
-    color: '#3b82f6',
+    color: '#c2410c',
     delay: 250,
     includeCSS: true,
     showSpinner: true,

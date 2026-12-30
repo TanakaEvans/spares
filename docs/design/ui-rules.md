@@ -54,7 +54,7 @@ POS, GRN, stock-take count, receipt allocation, journal entry — fully drivable
 - The four archetypes (List/Form/Detail/Operational) are the only page shapes; primary action top-right; same filter row anatomy; same table anatomy; same tab behaviour.
 - One `StatusBadge`, one `MoneyDisplay`, one date format (from settings), one empty-state pattern (icon + sentence + primary action), one toast position.
 - Identical actions have identical names everywhere: *Save* (stays), *Save & New*, *Post* (irreversible ledger write), *Void*, *Cancel*. Never mix "Submit/OK/Apply/Done".
-- Search boxes always search the same fields per entity (parts: number + OEM + cross-refs + description + barcode + brand + vehicle and engine it fits, and any number of a vehicle (VIN, plate, engine, frame); customers: name + number + phone; documents: number + reference).
+- Search boxes always search the same fields per entity (parts: number + OEM + cross-refs + description + barcode + brand + car and engine it fits, and any number of a car (VIN, plate, engine, frame; [8.4](../modules/08-vehicle-parts-reference/8.4-fitment-guide.md)); customers: name + number + phone; documents: number + reference).
 
 ## 7. Recognition Over Recall
 

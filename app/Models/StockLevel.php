@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockLevel extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'part_id', 'branch_id', 'bin_location_id', 'qty_on_hand', 'qty_reserved', 'qty_on_order',
         'qty_in_transit', 'average_cost', 'reorder_point', 'reorder_qty',

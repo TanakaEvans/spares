@@ -1,0 +1,6 @@
+[ req ]
+default_md = sha256
+distinguished_name = name
+string_mask = utf8only
+[ name ]
+commonName = Common Name

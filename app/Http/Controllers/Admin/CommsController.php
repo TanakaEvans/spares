@@ -11,23 +11,17 @@ use Inertia\Response;
 
 class CommsController extends Controller
 {
-    private array $keys = ['comms.email_from_name', 'comms.email_from_address', 'comms.sms_enabled', 'comms.sms_sender_id', 'notifications.sms_monthly_cap', 'notifications.low_stock_email'];
+    private array $keys = ['comms.email_from_name', 'comms.email_from_address', 'comms.sms_enabled', 'notifications.sms_monthly_cap'];
 
     public function index(SettingsService $s): Response
     {
-        $reg = config('settings_registry');
-
-        return Inertia::render('Admin/Comms/Index', ['settings' => collect($this->keys)->map(fn ($k) => ['key' => $k, 'label' => $reg[$k]['label'] ?? $k, 'type' => $reg[$k]['type'] ?? 'string', 'help' => $reg[$k]['help'] ?? null, 'value' => $s->get($k)])->all()]);
+        return Inertia::render('Admin/Comms/Index', ['settings' => $s->forScreen($this->keys)]);
     }
 
     public function update(Request $request, SettingsService $s): RedirectResponse
     {
-        foreach ($this->keys as $k) {
-            if ($request->has($k)) {
-                $s->set($k, $request->input($k), null, $request->user()->id);
-            }
-        }
+        $s->save($request->validate(['values' => ['required', 'array']])['values'], null, $request->user()->id, $this->keys);
 
-        return back()->with('success', 'Communication settings updated.');
+        return back()->with('success', 'Email and SMS settings saved.');
     }
 }

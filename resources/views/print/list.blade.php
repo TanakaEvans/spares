@@ -20,7 +20,7 @@
 <body>
     <div class="head">
         <div>
-            <div class="company">{{ $identity['company_name'] ?? config('app.name') }}</div>
+            <div class="company">{{ $identity['trading_name'] ?: $identity['name'] }}</div>
             <h1>{{ $title }}</h1>
         </div>
         <div class="muted">Generated {{ $generatedAt }} · {{ count($rows) }} rows</div>

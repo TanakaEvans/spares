@@ -89,11 +89,11 @@ class SettingsServiceTest extends TestCase
     public function test_type_casting_per_declared_type(): void
     {
         $this->settings->set('inventory.allow_negative_stock', true);
-        $this->settings->set('general.rows_per_page', 50);
+        $this->settings->set('sales.return_window_days', 50);
         $this->settings->set('documents.invoice_footer_text', 'Custom footer');
 
         $this->assertTrue($this->settings->get('inventory.allow_negative_stock'));
-        $this->assertSame(50, $this->settings->get('general.rows_per_page'));
+        $this->assertSame(50, $this->settings->get('sales.return_window_days'));
         $this->assertSame('Custom footer', $this->settings->get('documents.invoice_footer_text'));
     }
 

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\Branch;
-use App\Models\Company;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class DocumentIdentityService
 {
@@ -23,11 +23,10 @@ class DocumentIdentityService
      */
     public function for(Branch|int|null $branch = null): array
     {
-        $company = Company::firstOrFail();
-
         if (is_int($branch)) {
             $branch = Branch::find($branch);
         }
+        $company = app(Companies::class)->of($branch) ?? throw new ModelNotFoundException('No company yet.');
 
         return [
             'name' => $company->name,

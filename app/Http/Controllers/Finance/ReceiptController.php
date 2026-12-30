@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Finance;
 
+use App\Exceptions\DomainException;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerReceipt;
 use App\Services\ArReceiptService;
+use App\Services\BranchContext;
+use App\Services\Companies;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +27,7 @@ class ReceiptController extends Controller
     private function receiptsQuery(Request $request): Builder
     {
         return $this->listApply(
-            CustomerReceipt::with('customer:id,name')
+            CustomerReceipt::seen()->with('customer:id,name')
                 ->when($request->string('method')->toString(), fn ($q, $m) => $q->where('method', $m)),
             $request,
             [
@@ -42,7 +45,7 @@ class ReceiptController extends Controller
     /** The filtered receipt list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->receiptsQuery($request)->limit(5000)->get()->map(fn (CustomerReceipt $r) => [
+        $rows = new ListRows($this->receiptsQuery($request), fn (CustomerReceipt $r) => [
             $r->receipt_number, $r->receipt_date->toDateString(), $r->customer?->name,
             ucwords(str_replace('_', ' ', $r->method)),
             number_format((float) $r->amount, 2, '.', ''),
@@ -51,7 +54,7 @@ class ReceiptController extends Controller
             $r->reference ?? '—',
         ]);
 
-        return ListExport::respond($request, 'customer-receipts', 'Customer Receipts',
+        return ListExport::respond($request, 'customer-receipts', 'Money received',
             ['Receipt No', 'Date', 'Customer', 'Method', 'Amount', 'Allocated', 'Unallocated', 'Reference'], $rows);
     }
 
@@ -61,7 +64,7 @@ class ReceiptController extends Controller
 
         return Inertia::render('Finance/Receipts/Index', [
             'receipts' => $this->receiptsQuery($request)
-                ->paginate(15)
+                ->pages(15)
                 ->through(fn (CustomerReceipt $r) => [
                     'id' => $r->id,
                     'receipt_number' => $r->receipt_number,
@@ -69,6 +72,7 @@ class ReceiptController extends Controller
                     'customer_id' => $r->customer_id,
                     'receipt_date' => $r->receipt_date->toDateString(),
                     'method' => $r->method,
+                    'paid' => $r->paidIn(),
                     'amount' => (float) $r->amount,
                     'unallocated' => $r->unallocated(),
                 ]),
@@ -93,6 +97,7 @@ class ReceiptController extends Controller
                 'receipt_number' => $receipt->receipt_number,
                 'receipt_date' => $receipt->receipt_date->toDateString(),
                 'method' => $receipt->method,
+                'paid' => $receipt->paidIn(),
                 'amount' => (float) $receipt->amount,
                 'allocated' => (float) $receipt->allocated,
                 'unallocated' => $receipt->unallocated(),
@@ -119,10 +124,11 @@ class ReceiptController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         return Inertia::render('Finance/Receipts/Create', [
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
+            'preselected' => $request->integer('customer_id') ?: null,
         ]);
     }
 
@@ -135,7 +141,7 @@ class ReceiptController extends Controller
             return response()->json([
                 'customer' => $customer->only(['id', 'name', 'customer_number']),
                 'ar_balance' => $customer->arBalance(),
-                'open_invoices' => $ar->openInvoices($customer),
+                'open_invoices' => $ar->openInvoices($customer, app(Companies::class)->around($request->integer('branch_id') ?: app(BranchContext::class)->current()->id)),
             ]);
         }
 
@@ -159,6 +165,8 @@ class ReceiptController extends Controller
             'branch_id' => ['required', 'exists:branches,id'],
             'receipt_date' => ['required', 'date'],
             'method' => ['required', 'in:cash,card,eft,bank_transfer'],
+            'way' => ['nullable', 'integer'],
+            'amount_fc' => ['nullable', 'numeric', 'gt:0'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'reference' => ['nullable', 'string', 'max:100'],
             'allocations' => ['nullable', 'array'],
@@ -176,12 +184,15 @@ class ReceiptController extends Controller
                 $data['reference'] ?? null,
                 $data['receipt_date'],
                 $request->user()->id,
+                array_filter(['way' => $data['way'] ?? null, 'amount_fc' => $data['amount_fc'] ?? null]),
             );
+        } catch (DomainException $e) {
+            return back()->withErrors(['receipt' => $e->userMessage()]);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['receipt' => $e->getMessage()]);
         }
 
         return redirect()->route('finance.receipts.index')
-            ->with('success', "Receipt {$receipt->receipt_number} posted.");
+            ->with('success', "Money received: {$receipt->receipt_number} saved.");
     }
 }

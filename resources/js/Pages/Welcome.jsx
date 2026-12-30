@@ -6,7 +6,7 @@ export default function Welcome() {
             <div className="bg-white overflow-hidden shadow rounded-lg">
                 <div className="px-4 py-5 sm:p-6">
                     <div className="text-center">
-                        <h1 className="text-3xl font-bold text-gray-900 mb-4">
+                        <h1 className="text-3xl font-semibold text-gray-900 mb-4">
                             Welcome to Canteen Manager
                         </h1>
                         <p className="text-lg text-gray-600 mb-8">
@@ -54,7 +54,7 @@ export default function Welcome() {
                                     </svg>
                                 </div>
                                 <div className="ml-3">
-                                    <h3 className="text-lg font-medium text-purple-900">Reports & Analytics</h3>
+                                    <h3 className="text-lg font-medium text-purple-900">Reports</h3>
                                     <p className="text-sm text-purple-700">Generate sales reports and analytics</p>
                                 </div>
                             </div>
@@ -62,7 +62,7 @@ export default function Welcome() {
                     </div>
 
                     <div className="mt-8 text-center">
-                        <button className="bg-orange-600 hover:bg-orange-700 text-white font-bold py-2 px-4 rounded">
+                        <button className="bg-orange-700 hover:bg-orange-800 text-white font-medium py-2.5 px-4 rounded">
                             Get Started
                         </button>
                     </div>

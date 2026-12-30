@@ -32,7 +32,7 @@ class PartRelationController extends Controller
 
         $part->crossReferences()->create($data);
 
-        return back()->with('success', "Cross-reference {$data['reference_number']} added.");
+        return back()->with('success', "Matching number {$data['reference_number']} added.");
     }
 
     public function destroyCrossReference(Part $part, PartCrossReference $crossReference): RedirectResponse
@@ -40,7 +40,7 @@ class PartRelationController extends Controller
         abort_unless($crossReference->part_id === $part->id, 404);
         $crossReference->delete();
 
-        return back()->with('success', 'Cross-reference removed.');
+        return back()->with('success', 'Matching number removed.');
     }
 
     public function storeFitment(Request $request, Part $part): RedirectResponse
@@ -57,7 +57,7 @@ class PartRelationController extends Controller
 
         $part->fitments()->create($data + ['source' => 'manual', 'confirmed' => true]);
 
-        return back()->with('success', 'Fitment added.');
+        return back()->with('success', 'Car added.');
     }
 
     public function destroyFitment(Part $part, PartFitment $fitment): RedirectResponse
@@ -65,7 +65,7 @@ class PartRelationController extends Controller
         abort_unless($fitment->part_id === $part->id, 404);
         $fitment->delete();
 
-        return back()->with('success', 'Fitment removed.');
+        return back()->with('success', 'Car removed.');
     }
 
     public function storeSupersession(Request $request, Part $part): RedirectResponse
@@ -88,6 +88,6 @@ class PartRelationController extends Controller
 
         $part->update(['is_discontinued' => true, 'is_active' => false]);
 
-        return back()->with('success', "{$part->part_number} is now superseded by {$newPart->part_number}.");
+        return back()->with('success', "{$part->part_number} is now replaced by {$newPart->part_number}.");
     }
 }

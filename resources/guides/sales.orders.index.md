@@ -1,15 +1,12 @@
 # About this page
 
-Confirmed sales orders awaiting fulfilment. An order **reserves stock** without moving it; the money and stock move only when you invoice it.
+Parts kept aside for customers who will pay or collect later.
 
-The chips at the top count the orders still to fulfil and their value, and how many were invoiced today.
+## Steps
+1. Press **New Order**, or keep the parts aside from a quote.
+2. When the customer comes, open the order and press **Take payment**. This makes the invoice and takes the parts out of stock.
 
-## Lifecycle
-Confirmed → **Fulfil & Invoice** (take payment, posts the tax invoice, releases the reservation) → Invoiced. **Cancel** releases the reservation without invoicing.
-
-## Getting an order in
-- **New Order** — capture a phoned-in or counter order directly. It confirms and reserves on save; a line that's short on stock is flagged before you commit.
-- Convert a quotation from its detail page.
+**Cancel** puts the parts back on sale.
 
 ## Related
-- [Quotations](route:sales.quotes.index) · [Tax Invoices](route:sales.invoices.index) · [Stock Levels](route:inventory.stock.index)
+- [Quotes](route:sales.quotes.index) · [Invoices](route:sales.invoices.index) · [Stock on hand](route:inventory.stock.index)

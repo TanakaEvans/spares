@@ -4,10 +4,10 @@ import navConfig from '@/nav/inventory';
 import PartForm from './PartForm';
 
 export default function PartCreate({ categories, brands, units }) {
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, processing, errors, isDirty } = useForm({
         part_number: '', oem_number: '', description: '', short_description: '',
         category_id: '', brand_id: '', unit_id: '', barcode_ean: '',
-        weight_kg: '', is_oem: false, is_active: true, notes: '',
+        weight_kg: '', is_oem: false, is_active: true, notes: '', sold_by_measure: false, vat_type: '', hs_code: '', deposit_amount: '', buy_unit_id: '', buy_factor: '',
     });
 
     return (
@@ -29,7 +29,7 @@ export default function PartCreate({ categories, brands, units }) {
                     categories={categories}
                     brands={brands}
                     units={units}
-                    processing={processing}
+                    processing={processing} isDirty={isDirty}
                     submitLabel="Create Part"
                     onSubmit={(e) => {
                         e.preventDefault();

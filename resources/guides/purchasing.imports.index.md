@@ -8,4 +8,4 @@ Ordered → In transit → Customs → Cleared → Received. The arrow on each r
 The chips count shipments still on the water and the landed value outstanding.
 
 ## Related
-- [Purchase Orders](route:purchasing.orders.index)
+- [Orders to suppliers](route:purchasing.orders.index)

@@ -2,284 +2,87 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Controllers\Concerns\ListQuery;
 use App\Models\Role;
-use App\Models\SystemModule;
-use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\PermissionList;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
 
+/** What each role can do, as a yes/no list in plain words (config/permissions.php). */
 class RoleController extends Controller
 {
-    use ListQuery;
-    /**
-     * Display a listing of roles.
-     */
-    public function index(Request $request)
-    {
-        $roles = $this->listApply(
-            Role::withCount(['users', 'users as active_users_count' => function ($query) {
-                $query->where('status', 'active');
-            }, 'systemRoutes']),
-            $request,
-            [
-                'searchable' => ['name', 'description'],
-                'sortable' => ['name' => 'name'],
-                'defaultSort' => ['name' => 'asc'],
-            ]
-        )->paginate(15)->withQueryString();
+    public function __construct(private readonly PermissionList $permissions) {}
 
-        return inertia('Roles/Index', [
-            'roles' => $roles,
-            'filters' => $this->listFilters($request),
+    public function index(): Response
+    {
+        return Inertia::render('Roles/Index', [
+            'roles' => Role::withCount(['users' => fn ($q) => $q->where('status', 'active')->where('is_support', false)])->orderBy('name')->get()
+                ->map(fn (Role $r) => ['id' => $r->id, 'name' => $r->label(), 'key' => $r->name, 'description' => $r->description, 'people' => $r->users_count]),
         ]);
     }
 
-    /**
-     * Show the form for creating a new role.
-     */
-    public function create()
+    public function show(Request $request, Role $role): Response
     {
-        // Get all routes grouped by module
-        $modules = SystemModule::with('routes')->where('status', 'Enabled')->orderBy('order')->get();
+        return Inertia::render('Roles/Show', [
+            'role' => ['id' => $role->id, 'name' => $role->label(), 'description' => $role->description, 'owner' => $role->isSuperuser(), 'people' => $role->users()->where('is_support', false)->count()],
+            'groups' => $this->permissions->for($role, $request->user()),
+            // Your own role is changed by somebody else, so nobody locks themselves out or helps themselves.
+            'mine' => $request->user()->hasRole($role->name),
+            'may_change' => $this->mayChange($request, $role),
+        ]);
+    }
 
-        $routesByModule = $modules->mapWithKeys(function ($module) {
-            return [$module->name => $module->routes];
+    /** A new role starts as a copy, so nobody faces an empty list. */
+    public function store(Request $request, AuditLogService $audit): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:100', 'unique:auth_roles,name', 'not_in:Owner'], 'copy_from' => ['required', 'exists:auth_roles,id'], 'description' => ['nullable', 'string', 'max:255']]);
+        $from = Role::findOrFail($data['copy_from']);
+        abort_unless($this->permissions->mayGive($request->user(), $from) && ! $from->isSuperuser(), 403, 'You cannot copy a role that may do more than you.');
+        $role = DB::transaction(function () use ($data, $from) {
+            $role = Role::create(['name' => $data['name'], 'description' => ($data['description'] ?? null) ?: "Copy of {$from->label()}"]);
+            $role->systemRoutes()->sync($from->systemRoutes()->pluck('system_routes.id'));
+
+            return $role;
         });
+        $audit->record('role.created', $role, note: "Copy of {$from->label()}");
 
-        return inertia('Roles/Create', [
-            'routesByModule' => $routesByModule,
-        ]);
+        return redirect()->route('auth.roles.show', $role)->with('success', "{$role->name} was made. Now choose what this role can do.");
     }
 
-    /**
-     * Store a newly created role.
-     */
-    public function store(Request $request)
+    public function update(Request $request, Role $role, AuditLogService $audit): RedirectResponse
     {
-        $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:auth_roles'],
-            'description' => ['nullable', 'string', 'max:255'],
-            'route_ids' => ['array'],
-            'route_ids.*' => ['exists:system_routes,id'],
-        ]);
-
-        $role = Role::create([
-            'name' => $request->name,
-            'description' => $request->description,
-        ]);
-
-        // Assign route permissions if provided
-        if ($request->route_ids) {
-            $role->systemRoutes()->sync($request->route_ids);
+        abort_unless($this->mayChange($request, $role), 403, 'You cannot change this role.');
+        $data = $request->validate(['description' => ['nullable', 'string', 'max:255'], 'answers' => ['array'], 'answers.*' => ['boolean']]);
+        $before = $role->systemRoutes()->pluck('name')->sort()->values()->all();
+        DB::transaction(function () use ($role, $data, $request) {
+            $role->update(['description' => $data['description'] ?? $role->description]);
+            $this->permissions->save($role, array_map(fn ($a) => (bool) $a, $data['answers'] ?? []), $request->user());
+        });
+        $after = $role->systemRoutes()->pluck('name')->sort()->values()->all();
+        if ($before !== $after) {
+            $audit->record('role.permissions_changed', $role, ['routes' => $before], ['routes' => $after],
+                'Granted '.count(array_diff($after, $before)).', revoked '.count(array_diff($before, $after)));
         }
 
-        return redirect()->route('auth.roles.index')
-            ->with('success', 'Role created successfully with '.count($request->route_ids ?? []).' permissions assigned.');
+        return back()->with('success', "{$role->label()} was saved. It works at their next click.");
     }
 
-    /**
-     * Display the specified role.
-     */
-    public function show(Role $role)
+    public function destroy(Request $request, Role $role): RedirectResponse
     {
-        $role->load(['users' => function ($query) {
-            $query->with('roles')->limit(10);
-        }, 'systemRoutes.module']);
-
-        // Organize routes by module
-        $routesByModule = $role->systemRoutes->groupBy(function ($route) {
-            return $route->module?->name ?? 'General';
-        });
-
-        return inertia('Roles/Show', [
-            'role' => $role,
-            'routesByModule' => $routesByModule,
-        ]);
-    }
-
-    /**
-     * Show the form for editing the specified role.
-     */
-    public function edit(Role $role)
-    {
-        $role->load('systemRoutes');
-        $modules = SystemModule::with('routes')->where('status', 'Enabled')->orderBy('order')->get();
-        $assignedRouteIds = $role->systemRoutes->pluck('id')->toArray();
-
-        $routesByModule = $modules->mapWithKeys(function ($module) {
-            return [$module->name => $module->routes];
-        });
-
-        return inertia('Roles/Edit', [
-            'role' => $role,
-            'routesByModule' => $routesByModule,
-            'assignedRouteIds' => $assignedRouteIds,
-        ]);
-    }
-
-    /**
-     * Update the specified role.
-     */
-    public function update(Request $request, Role $role)
-    {
-        $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:auth_roles,name,'.$role->id],
-            'description' => ['nullable', 'string', 'max:255'],
-            'route_ids' => ['array'],
-            'route_ids.*' => ['exists:system_routes,id'],
-        ]);
-
-        $role->update([
-            'name' => $request->name,
-            'description' => $request->description,
-        ]);
-
-        // Update route permissions (audited: rule 10 — a grant is an override of access)
-        if ($request->has('route_ids')) {
-            $before = $role->systemRoutes()->pluck('name')->sort()->values()->all();
-            $role->systemRoutes()->sync($request->route_ids ?? []);
-            $after = $role->systemRoutes()->pluck('name')->sort()->values()->all();
-            app(AuditLogService::class)->record(
-                'role.permissions_changed', $role,
-                ['routes' => $before], ['routes' => $after],
-                'Granted '.count(array_diff($after, $before)).', revoked '.count(array_diff($before, $after)),
-            );
-        }
-
-        return redirect()->route('auth.roles.index')
-            ->with('success', 'Role updated successfully with '.count($request->route_ids ?? []).' permissions.');
-    }
-
-    /**
-     * Remove the specified role.
-     */
-    public function destroy(Role $role)
-    {
-        // Prevent deletion of Superuser role
-        if ($role->name === 'Superuser') {
-            return redirect()->route('auth.roles.index')
-                ->with('error', 'Cannot delete the Superuser role.');
-        }
-
-        // Prevent deletion of roles that have users
+        abort_unless($this->mayChange($request, $role), 403);
         if ($role->hasUsers()) {
-            return redirect()->route('auth.roles.index')
-                ->with('error', 'Cannot delete role that has assigned users. Please reassign users first.');
+            return back()->with('error', 'Somebody has this role. Give them another role first.');
         }
-
         $role->delete();
 
-        return redirect()->route('auth.roles.index')
-            ->with('success', 'Role deleted successfully.');
+        return redirect()->route('auth.roles.index')->with('success', "{$role->label()} was removed.");
     }
 
-    /**
-     * Show the bulk assign roles form.
-     */
-    public function bulkAssign()
+    private function mayChange(Request $request, Role $role): bool
     {
-        $roles = Role::orderBy('name')->get();
-        $users = User::with('roles')
-            ->where('status', 'active')
-            ->orderBy('name')
-            ->get();
-
-        return inertia('Roles/BulkAssign', [
-            'roles' => $roles,
-            'users' => $users,
-        ]);
-    }
-
-    /**
-     * Store bulk role assignments.
-     */
-    public function storeBulkAssign(Request $request)
-    {
-        $request->validate([
-            'role_ids' => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['exists:auth_roles,id'],
-            'user_ids' => ['required', 'array', 'min:1'],
-            'user_ids.*' => ['exists:auth_users,id'],
-        ]);
-
-        $roleIds = $request->role_ids;
-        $userIds = $request->user_ids;
-        $assignedCount = 0;
-
-        foreach ($userIds as $userId) {
-            $user = User::find($userId);
-            if ($user) {
-                // Sync without detaching existing roles? Or attach?
-                // The request implies "Assign", usually meaning "Add to existing".
-                // syncWithoutDetaching is safer to avoid duplicates.
-                $user->roles()->syncWithoutDetaching($roleIds);
-                $assignedCount++;
-            }
-        }
-
-        return redirect()->route('auth.roles.index')
-            ->with('success', "Roles assigned successfully to {$assignedCount} users.");
-    }
-
-    /**
-     * Show the bulk remove roles form.
-     */
-    public function bulkRemove()
-    {
-        $roles = Role::orderBy('name')->get();
-        // Only get users who actually have roles
-        $users = User::with('roles')
-            ->has('roles')
-            ->orderBy('name')
-            ->get();
-
-        return inertia('Roles/BulkRemove', [
-            'roles' => $roles,
-            'users' => $users,
-        ]);
-    }
-
-    /**
-     * Store bulk role removals.
-     */
-    public function storeBulkRemove(Request $request)
-    {
-        $request->validate([
-            'role_ids' => ['required', 'array', 'min:1'],
-            'role_ids.*' => ['exists:auth_roles,id'],
-            'user_ids' => ['required', 'array', 'min:1'],
-            'user_ids.*' => ['exists:auth_users,id'],
-        ]);
-
-        $roleIds = $request->role_ids;
-        $userIds = $request->user_ids;
-        $processedCount = 0;
-
-        foreach ($userIds as $userId) {
-            $user = User::find($userId);
-            if ($user) {
-                // Detach the selected roles
-                $user->roles()->detach($roleIds);
-                $processedCount++;
-            }
-        }
-
-        return redirect()->route('auth.roles.index')
-            ->with('success', "Roles removed successfully from {$processedCount} users.");
-    }
-
-    /**
-     * Display users with roles report.
-     */
-    public function usersReport()
-    {
-        $users = User::with('roles')->paginate(20);
-        $roles = Role::all();
-
-        return inertia('Roles/UsersReport', [
-            'users' => $users,
-            'roles' => $roles,
-        ]);
+        return ! $role->isSuperuser() && ! $request->user()->hasRole($role->name) && $request->user()->mayUse('auth.roles.update') && $this->permissions->mayGive($request->user(), $role);
     }
 }

@@ -2,12 +2,14 @@
 
 namespace App\Services\Health;
 
+use App\Http\Middleware\EnforceRoutePermission;
 use App\Models\Company;
 use App\Models\Currency;
 use App\Models\SystemRoute;
 use App\Models\User;
 use App\Services\BackupService;
 use App\Services\SettingsService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -24,8 +26,7 @@ class OperationsChecks
     public function __construct(
         private readonly SettingsService $settings,
         private readonly BackupService $backups,
-    ) {
-    }
+    ) {}
 
     /** @return HealthResult[] */
     public function operations(): array
@@ -44,6 +45,7 @@ class OperationsChecks
     {
         return array_map(fn ($c) => $this->safe($c), [
             fn () => $this->debugMode(),
+            fn () => $this->programInMemory(),
             fn () => $this->appKeyAndUrl(),
             fn () => $this->queueAndMail(),
             fn () => $this->defaultAdminPassword(),
@@ -52,7 +54,23 @@ class OperationsChecks
             fn () => $this->routesRegistered(),
             fn () => $this->mysqldumpAvailable(),
             fn () => $this->storageWritable(),
+            fn () => $this->shared(),
         ]);
+    }
+
+    /**
+     * What a shop sees on its System check. On a shared server the machine, the
+     * scheduler and the error log are ours to watch, not the shop's.
+     *
+     * @return HealthResult[]
+     */
+    public function forThisBusiness(): array
+    {
+        return tenant()
+            ? array_map(fn ($c) => $this->safe($c), [
+                fn () => $this->backupAge(), fn () => $this->companyIdentity(), fn () => $this->baseCurrency(), fn () => $this->routesRegistered(),
+            ])
+            : array_merge($this->operations(), $this->deployment());
     }
 
     private function safe(callable $check): HealthResult
@@ -62,6 +80,22 @@ class OperationsChecks
         } catch (\Throwable $e) {
             return new HealthResult('ops_error', 'Operations', 'Check failed to run', 'fail', $e->getMessage());
         }
+    }
+
+    /** Two app servers must see the same sessions, locks and files (docs/operations/large-setup.md). */
+    private function shared(): HealthResult
+    {
+        $answer = fn (string $status, string $say) => new HealthResult('several_servers', 'Deployment', 'Servers share what they must', $status, $say);
+        if (! config('ops.several_servers')) {
+            return $answer('ok', 'One app server.');
+        }
+        $own = array_keys(array_filter([
+            'the cache (CACHE_STORE)' => in_array(config('cache.default'), ['file', 'array', 'apc'], true),
+            'the sessions (SESSION_DRIVER)' => in_array(config('session.driver'), ['file', 'array'], true),
+            'the queue (QUEUE_CONNECTION)' => config('queue.default') === 'sync',
+        ]));
+
+        return $own ? $answer('fail', 'Each server has its own: '.implode(', ', $own).'.') : $answer('ok', 'Sessions, locks and the queue are shared. The folder storage must be too.');
     }
 
     // ── Operations ───────────────────────────────────────────────────────
@@ -74,7 +108,7 @@ class OperationsChecks
             return new HealthResult('scheduler', 'Operations', 'Scheduler is running', 'warn',
                 'No heartbeat yet — the OS job that runs `php artisan schedule:run` every minute is not set up (see operations/deployment.md).');
         }
-        $age = now()->diffInMinutes(\Carbon\Carbon::parse($beat));
+        $age = now()->diffInMinutes(Carbon::parse($beat));
         if ($age > $stale) {
             return new HealthResult('scheduler', 'Operations', 'Scheduler is running', 'fail', "Last heartbeat {$age} min ago (stale after {$stale}). Backups and nightly checks are not running.");
         }
@@ -176,6 +210,23 @@ class OperationsChecks
         return new HealthResult('debug_mode', 'Deployment', 'Debug mode off in production', 'ok', 'Debug and Debugbar off.');
     }
 
+    /** Without this PHP reads and looks at more than a thousand program files again at every click. */
+    private function programInMemory(): HealthResult
+    {
+        $name = 'Program is kept in memory';
+        if (PHP_SAPI === 'cli') {
+            return new HealthResult('opcache', 'Deployment', $name, 'ok', 'Can only be seen from the web page.');
+        }
+        if (! filter_var(ini_get('opcache.enable'), FILTER_VALIDATE_BOOL)) {
+            return new HealthResult('opcache', 'Deployment', $name, 'fail', 'Every click is many times slower than it need be. In php.ini: opcache.enable=1. See docs/operations/speed-and-size.md.');
+        }
+        if (filter_var(ini_get('opcache.validate_timestamps'), FILTER_VALIDATE_BOOL)) {
+            return new HealthResult('opcache', 'Deployment', $name, 'warn', 'The files of the program are looked at again and again: on Windows a click then takes about a second. Start it with scripts\\serve-fast.cmd, or put opcache.validate_timestamps=0 in php.ini.');
+        }
+
+        return new HealthResult('opcache', 'Deployment', $name, 'ok', 'Clicks are answered from memory.');
+    }
+
     private function appKeyAndUrl(): HealthResult
     {
         if (! config('app.key')) {
@@ -246,7 +297,7 @@ class OperationsChecks
         $missing = [];
         foreach (Route::getRoutes() as $route) {
             $name = $route->getName();
-            if (! $name || \App\Http\Middleware\EnforceRoutePermission::isExempt($name) || in_array($name, ['login.submit', 'welcome', 'settings.index'], true)) {
+            if (! $name || EnforceRoutePermission::isExempt($name) || in_array($name, ['login.submit', 'welcome', 'settings.index', 'verify.document'], true)) {
                 continue;
             }
             if (! isset($registered[$name]) && ! str_starts_with($name, 'sanctum.')) {

@@ -1,5 +1,6 @@
 import FormField from '@/Components/FormField';
 import RecordDialog from '@/Components/RecordDialog';
+import Select from '@/Components/Select';
 
 export const FUELS = ['petrol', 'diesel', 'hybrid', 'electric', 'lpg'];
 export const ASPIRATIONS = { naturally_aspirated: 'Naturally aspirated', turbo: 'Turbo', supercharged: 'Supercharged' };
@@ -29,14 +30,14 @@ export default function EngineDialog({ editor, makes }) {
             onSubmit={() => editor.submit(route('vehicle-ref.engines.store'), (e) => route('vehicle-ref.engines.update', e.id))}
         >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Code" htmlFor="eng-code" required error={form.errors.code} help={renaming ? 'Renaming updates every vehicle variant and part fitment using it.' : 'e.g. 1GD-FTV'}>
+                <FormField label="Code" htmlFor="eng-code" required error={form.errors.code} help={renaming ? 'Renaming updates every vehicle variant and parts using it.' : 'e.g. 1GD-FTV'}>
                     <input id="eng-code" autoFocus value={form.data.code} onChange={(e) => form.setData('code', e.target.value.toUpperCase())} className={`${input} font-mono`} />
                 </FormField>
                 <FormField label="Make" htmlFor="eng-make" error={form.errors.make_id}>
-                    <select id="eng-make" value={form.data.make_id} onChange={(e) => form.setData('make_id', e.target.value)} className={input}>
+                    <Select id="eng-make" value={form.data.make_id} onChange={(e) => form.setData('make_id', e.target.value)} className={input}>
                         <option value="">— any / shared —</option>
                         {makes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    </select>
+                    </Select>
                 </FormField>
             </div>
             <FormField label="Description" htmlFor="eng-desc" error={form.errors.description}>
@@ -47,16 +48,16 @@ export default function EngineDialog({ editor, makes }) {
                     <input id="eng-cc" type="number" min="1" value={form.data.capacity_cc} onChange={(e) => form.setData('capacity_cc', e.target.value)} className={input} />
                 </FormField>
                 <FormField label="Fuel" htmlFor="eng-fuel" error={form.errors.fuel_type}>
-                    <select id="eng-fuel" value={form.data.fuel_type} onChange={(e) => form.setData('fuel_type', e.target.value)} className={`${input} capitalize`}>
+                    <Select id="eng-fuel" value={form.data.fuel_type} onChange={(e) => form.setData('fuel_type', e.target.value)} className={`${input} capitalize`}>
                         <option value="">—</option>
                         {FUELS.map((f) => <option key={f} value={f}>{f}</option>)}
-                    </select>
+                    </Select>
                 </FormField>
                 <FormField label="Aspiration" htmlFor="eng-asp" error={form.errors.aspiration}>
-                    <select id="eng-asp" value={form.data.aspiration} onChange={(e) => form.setData('aspiration', e.target.value)} className={input}>
+                    <Select id="eng-asp" value={form.data.aspiration} onChange={(e) => form.setData('aspiration', e.target.value)} className={input}>
                         <option value="">—</option>
                         {Object.entries(ASPIRATIONS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    </select>
+                    </Select>
                 </FormField>
                 <FormField label="Cylinders" htmlFor="eng-cyl" error={form.errors.cylinders}>
                     <input id="eng-cyl" type="number" min="1" max="16" value={form.data.cylinders} onChange={(e) => form.setData('cylinders', e.target.value)} className={input} />

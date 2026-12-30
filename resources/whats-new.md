@@ -1,0 +1,61 @@
+# What's new
+
+## December 2026
+- **Search by any number.** At the till and on every page where you look for a part: type the VIN, the number plate, the engine number or the engine code, or scan the licence disc, and add what you need, such as *DKR551L brake pad*. The brand and the car find parts too. The search at the top also finds the cars of your customers. When a VIN tells only the maker, you choose the model.
+- **Ask for parts to be bought.** Anybody you allow writes a *purchase requisition*: which parts, how many and what for. A manager says yes or no, the buyer orders from *What to order*, and who asked sees when it is ordered and when it is here. Under Buy, *Purchase Requisitions*; cashiers, the storeroom and the workshop have a button on Home. Under My business, *Business Rules*, you can say from which amount a yes is needed, and that every order must come from something somebody asked for.
+- **Buying, put right.** Large orders from *What to order* now wait for approval like any other, and every order made there has an expected day. Rejected goods stay out of your stock and you do not pay for them. When a supplier gives you credit, type the VAT in it and your VAT return is right. Under *Correct a quantity*, choose *opening stock* for goods from before you started: they no longer look like profit.
+- **Menus in groups.** The menu on the left of every part now stands in groups you can fold, with the daily work first and the set-up last. The bar at the top is the same. Things stand in the order you do them, for example *Before the Sale* and *After the Sale*, and an orange number shows how many wait for you. Some names are plainer: *Receipts* is now *Money Received*. Search still finds the old names.
+- **The workshop from arrival to handover.** Inspections with your own lists, findings that become work on the quotation, a week plan for the technicians, bays, quality control, and a list of cars that are ready. The job card has everything about one car, in tabs. Under Workshop.
+- **Specials work by themselves.** Write down 10% off filters for next week, and the till uses it on those days and shows what the price was. Never under what the part cost you. Specials you wrote down earlier are switched off; press *Enable* for the ones you want. Under Sell, *Specials*.
+- **Search while you type, everywhere.** Every drop-down list opens with a search box, and every list with more than ten lines can be searched. Long lists come in pages of 25. Delivery notes and customer notes now find every customer, not only the first 200.
+- **Safer signing in.** Decide who must use a code from the phone, in how many places somebody may be signed in, and that money and settings open only at the office. Everybody sees where they are signed in, under *My sign-in*. The System check tells you when somebody changed the record of *Who changed what*. And you decide how long personal details are kept. Under My business, *Sign-in and safety*.
+- **Other programs can work together with SparesPro**: a webshop, an accounting program or a report program. Give each its own key, let it hear when something happens, or send a file every night. Switch it on under *What we do*; it is under My business, *Connections*.
+- **For bigger businesses, deeper books**: the result of each department, a budget beside what really happened, a list of things you own that are written off by themselves, entries that repeat, closing the year, and one pack for the auditor. Switch on what you need under *What we do*.
+- **Approvals in one place.** Under My business, *Approvals*: what waits for you, what you asked, and every answer. It also stands on Home. Going away? Choose who says yes for you. Large amounts can need two or more people, one after the other: switch it on under *What we do*.
+- An expense can be **sent for approval** when nobody is there to sign in. A high **credit limit** can wait for a yes too.
+- **One store supplies the branches.** See what each branch needs, print one pick list and send one delivery. Order for all branches at once. Switch it on under *What we do*; it is under Stock, *Top up branches*, and Buy, *Order for all branches*.
+- **New prices from a later day.** Plan a new price, or put a whole price list up by a percentage, and it starts by itself on the day you choose. Under Sell, *Price lists*.
+- **What to order** now knows what is already on order, so you do not buy it twice.
+- **More than one company.** Each with its own VAT number, books and invoice numbers, with one login and one parts list. Goods that go from one to the other become an invoice by themselves, and one report shows them all together. Switch it on under *What we do*; it is under My business, *Companies*.
+- **Much faster.** Pages open quicker, searching a very big parts list takes a blink, and long lists, statements and uploads go on behind the screen while you work.
+- **Customers order online.** Garages and fleets with an account log in with their phone or PC, see their own prices, whether you have it, and what they owe. Their order comes to you to say yes. Switch it on under *What we do*; it is under Sell, *Online orders*.
+- **Count and receive with a phone.** The camera scans the part, you type how many. Several people can count at the same time, and you can go on selling. Switch it on under *What we do*; it is under Stock, *With a phone*.
+- **Alerts.** You hear at once when something unusual happens: sold below cost, a large refund, money missing in a drawer, a price changed. Choose what you want to hear under *My business › Alerts*.
+- **Send on WhatsApp or by email.** Press *Send* on an invoice, quote, statement, estimate or order. The message is ready; you press send in WhatsApp. You can see when they opened it.
+- **Supplier prices.** Load a new price file, see what went up or down, and put your own prices right in one go. Switch it on under *What we do*. The page of a part now shows how its prices changed.
+- **Cashier shifts.** Each cashier counts the drawer at the start and at the end, and you see who was short. Switch it on under *What we do*.
+- **For the accountant.** The whole month in one file, and journals for Sage, Pastel and Xero. There is a new role, *Outside accountant*: they see the books and cannot change anything. Switch it on under *What we do*.
+- **The bank statement.** Load the file of your bank: the system finds most payments in your books by itself, and shows what is missing. Switch it on under *What we do*; it is under Money, *Bank*.
+- **Stock health.** What sells, what stands still, and where you have too much or too little. Clear out dead stock with one press. Switch it on under *What we do*; it is under Stock.
+- **Price rules.** Your own mark-up for each part type, brand or cost, prices that end in .95 or .99, and a lowest price. Switch it on under *What we do*; it is under Sell, More, *Price rules*.
+- **Outside work.** Wheel alignment, machining or towing by somebody else: put it on the job with your price. Their bill goes to *Whom we owe*, or is paid at once.
+- **A fleet or an insurance pays?** Say so on the job, with their order number. The invoice goes to them.
+- **Extra pay for mechanics**, worked out from the hours they sell. Switch it on under *What we do*, and set your rule.
+- **Follow-ups.** Whose car is due for a service, work you advised, how it was, and licence discs that run out. A WhatsApp message is ready on each line, and **Book them in** opens the diary. The report shows what it brought.
+- **Check cars in and out.** What is in the car, scratches on a drawing, and the customer's signature. Your own list to go through before a car leaves. Print the job card, check-in sheet and release note. Switch it on under *What we do*.
+- **Scan the licence disc** (South Africa): the number plate, VIN, make and expiry date fill in.
+- **My jobs, for mechanics.** One tablet in the workshop, or their own phone: start, stop, ask for a part, send a photo of what they found. You see how long each job really takes. Switch it on under *What we do*.
+- **Bookings for the workshop.** Book a day for a car and see how full each day is. The parts of a service kit are kept aside for it, and tomorrow's customers get a reminder on WhatsApp.
+- **A clearer board.** Each car shows whether it will be ready in time. Put the board on a screen on the wall.
+- **Estimates.** Send the price by WhatsApp or on paper, write down what the customer said, and only that work is done and charged. Work the customer does not want is remembered for the next visit. Workshops that already have jobs switch it on under *What we do*.
+- **Deposit on a job.** Take money before the work is done. It comes off the invoice.
+- **Parts for jobs.** One list of everything the mechanics wait for: hand over, order, ask another branch, or write down what you bought nearby. Under Workshop, *Parts for jobs*.
+- **The whole life of a car.** Every visit, part and claim on one page, with the next service and the licence disc. Open a car under Workshop, *Cars*.
+- **Better slips.** Nothing is cut off at the edges of the paper any more, part names are printed in full, and a slip is as long as what is on it.
+- **Lay-bys that count.** Put the goods on the lay-by: they are kept aside at the agreed price. Every payment is in the till count and the books, in any way to pay, and the invoice is made when the customer collects. Older lay-bys: open each one and press **Put the goods on it**.
+- **More ways to pay.** Take another currency or a phone wallet such as EcoCash, count each by itself, and choose the money the change goes back in. Switch them on under My business, More, *Ways to pay and rates*.
+- **Fiscal receipts for Zimbabwe.** Your sales can go to ZIMRA by themselves, without an extra machine. It starts as a test. See My business, More, *Fiscal receipts*.
+- **Points for customers.** Points now come with each counter sale by themselves, and go back when goods come back. Switch them on under *What we do*.
+- **Late returns.** Goods sold more than 30 days ago need a supervisor to come back. Change the number of days in *All settings*, Sales.
+- **Sign in with your phone too.** Ask for a code from your phone after the password. Press the person sign at the top right.
+- **Service kits.** Sell a whole service in one go: all parts at once, at the kit's price. Set them up under Stock, More, *Service kits*.
+- **Deposits for old batteries and starters.** The counter asks for the deposit and gives it back when the old one comes in.
+- **Order it for the customer.** Take a deposit for a part you do not have. The system tells you when it is here and whom to call.
+- **Buy a drum, sell a litre.** Set how you buy a part under *More details* on the part.
+- **What customers asked for.** See which parts you should have had.
+- **Selling without internet.** The PC at the counter goes on selling when the line is down. Set it up under Sell, More, *Selling without internet*.
+- **A practice shop.** Try anything without touching your real books. Open it from *Ask for help*.
+- **Money today.** What you have, who owes you and whom you owe, on one page under Money.
+- **Expenses.** Write down rent, fuel and wages in a few seconds, from the till, petty cash or bank.
+- **My business.** Every branch, your people and your rules in one place.
+- **What we do.** Switch off what your shop does not use, and it disappears from the menus.

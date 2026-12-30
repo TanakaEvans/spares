@@ -26,7 +26,7 @@ class SupplierContactController extends Controller
                     ],
                     'defaultSort' => ['is_primary' => 'desc', 'name' => 'asc'],
                 ]
-            )->paginate(30)
+            )->pages(30)
                 ->withQueryString()
                 ->through(fn (SupplierContact $c) => [
                     'id' => $c->id,

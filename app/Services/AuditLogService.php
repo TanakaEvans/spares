@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
 class AuditLogService
 {
     /** Attributes never written to the audit stream. */
-    public const REDACTED = ['password', 'remember_token', 'two_factor_secret'];
+    public const REDACTED = ['password', 'remember_token', 'two_factor_secret', 'recovery_codes'];
 
     public function record(
         string $action,
@@ -31,7 +31,7 @@ class AuditLogService
     ): ?AuditLog {
         try {
             return AuditLog::create([
-                'user_id' => $userId ?? Auth::id(),
+                'user_id' => $userId ?? $this->me(),
                 'branch_id' => $branchId,
                 'action' => $action,
                 'auditable_type' => $subject ? $subject::class : null,
@@ -91,5 +91,13 @@ class AuditLogService
         }
 
         return $values;
+    }
+
+    /** Work done in another shop (making a practice shop) must not carry the number of somebody who works there. */
+    private function me(): ?int
+    {
+        $home = request()->attributes->get('business');
+
+        return $home === null || $home === tenant()?->getTenantKey() ? Auth::id() : null;
     }
 }

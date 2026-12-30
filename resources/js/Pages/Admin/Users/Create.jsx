@@ -1,181 +1,29 @@
-import React, { useState } from 'react';
-import { Head, useForm } from '@inertiajs/react';
-import AdminLayout from '@/Layouts/AdminLayout';
+import { useForm } from '@inertiajs/react';
+import ModuleLayout from '@/Layouts/ModuleLayout';
+import UnsavedChanges from '@/Components/UnsavedChanges';
+import PersonFields from '@/Components/PersonFields';
+import { Card, crumbs, navConfig, primary } from '@/Components/MyBusiness';
 
-export default function Create({ roles }) {
-    const { data, setData, post, processing, errors, reset } = useForm({
-        name: '',
-        email: '',
-        password: '',
-        password_confirmation: '',
-        role_ids: [],
-        is_active: true,
-    });
+const WAYS = [
+    { key: 'link', label: 'Give me a link to send', text: 'Send it by WhatsApp or SMS. They choose their own password.' },
+    { key: 'email', label: 'Send an email', text: 'They get the link by email.' },
+    { key: 'password', label: 'Print a first password', text: 'For somebody without a smartphone. They choose their own when they sign in.' },
+];
 
-    const submit = (e) => {
-        e.preventDefault();
-        post(route('auth.users.store'), {
-            onSuccess: () => reset(),
-        });
-    };
-
-    const handleRoleChange = (roleId) => {
-        const newRoleIds = data.role_ids.includes(roleId)
-            ? data.role_ids.filter(id => id !== roleId)
-            : [...data.role_ids, roleId];
-        setData('role_ids', newRoleIds);
-    };
-
+export default function PersonCreate({ person, roles, branches }) {
+    const home = person.home && branches.some((b) => b.id === person.home) ? person.home : branches[0]?.id;
+    const form = useForm({ name: person.name, email: person.email ?? '', username: '', role_id: '', branches: home ? [home] : [], home, how: 'link', employee_id: person.employee_id });
     return (
-        <AdminLayout>
-            <Head title="Create User" />
-
-            <div className="py-12">
-                <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
-                    <div className="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                        <div className="p-6 text-gray-900">
-                            <div className="flex justify-between items-center mb-6">
-                                <h1 className="text-2xl font-semibold">Create New User</h1>
-                                <a
-                                    href={route('auth.users.index')}
-                                    className="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded"
-                                >
-                                    Back to Users
-                                </a>
-                            </div>
-
-                            <form onSubmit={submit} className="space-y-6">
-                                {/* Name Field */}
-                                <div>
-                                    <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-                                        Name
-                                    </label>
-                                    <input
-                                        type="text"
-                                        id="name"
-                                        value={data.name}
-                                        onChange={(e) => setData('name', e.target.value)}
-                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                        required
-                                    />
-                                    {errors.name && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.name}</div>
-                                    )}
-                                </div>
-
-                                {/* Email Field */}
-                                <div>
-                                    <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-                                        Email
-                                    </label>
-                                    <input
-                                        type="email"
-                                        id="email"
-                                        value={data.email}
-                                        onChange={(e) => setData('email', e.target.value)}
-                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                        required
-                                    />
-                                    {errors.email && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.email}</div>
-                                    )}
-                                </div>
-
-                                {/* Password Field */}
-                                <div>
-                                    <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-                                        Password
-                                    </label>
-                                    <input
-                                        type="password"
-                                        id="password"
-                                        value={data.password}
-                                        onChange={(e) => setData('password', e.target.value)}
-                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                        required
-                                    />
-                                    {errors.password && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.password}</div>
-                                    )}
-                                </div>
-
-                                {/* Confirm Password Field */}
-                                <div>
-                                    <label htmlFor="password_confirmation" className="block text-sm font-medium text-gray-700">
-                                        Confirm Password
-                                    </label>
-                                    <input
-                                        type="password"
-                                        id="password_confirmation"
-                                        value={data.password_confirmation}
-                                        onChange={(e) => setData('password_confirmation', e.target.value)}
-                                        className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                                        required
-                                    />
-                                    {errors.password_confirmation && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.password_confirmation}</div>
-                                    )}
-                                </div>
-
-                                {/* Roles Selection */}
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-3">
-                                        Assign Roles
-                                    </label>
-                                    <div className="space-y-2">
-                                        {roles && roles.map((role) => (
-                                            <label key={role.id} className="flex items-center">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={data.role_ids.includes(role.id)}
-                                                    onChange={() => handleRoleChange(role.id)}
-                                                    className="rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-300 focus:ring focus:ring-offset-0 focus:ring-indigo-200 focus:ring-opacity-50"
-                                                />
-                                                <span className="ml-2 text-sm text-gray-700">
-                                                    {role.name}
-                                                    {role.description && (
-                                                        <span className="text-gray-500"> - {role.description}</span>
-                                                    )}
-                                                </span>
-                                            </label>
-                                        ))}
-                                    </div>
-                                    {errors.role_ids && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.role_ids}</div>
-                                    )}
-                                </div>
-
-                                {/* Status Field */}
-                                <div>
-                                    <label className="flex items-center">
-                                        <input
-                                            type="checkbox"
-                                            checked={data.is_active}
-                                            onChange={(e) => setData('is_active', e.target.checked)}
-                                            className="rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-300 focus:ring focus:ring-offset-0 focus:ring-indigo-200 focus:ring-opacity-50"
-                                        />
-                                        <span className="ml-2 text-sm text-gray-700">Active User</span>
-                                    </label>
-                                    {errors.is_active && (
-                                        <div className="mt-2 text-sm text-red-600">{errors.is_active}</div>
-                                    )}
-                                </div>
-
-                                {/* Submit Button */}
-                                <div className="flex items-center justify-end">
-                                    <button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline disabled:opacity-50"
-                                    >
-                                        {processing ? 'Creating...' : 'Create User'}
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </AdminLayout>
+        <ModuleLayout heading navConfig={navConfig} title="Add a person" breadcrumbs={crumbs({ label: 'People', href: route('auth.users.index') }, { label: 'Add a person' })}>
+            <UnsavedChanges when={form.isDirty && !form.processing} />
+            <form onSubmit={(e) => { e.preventDefault(); form.post(route('auth.users.store')); }} className="max-w-3xl space-y-5">
+                <Card><PersonFields form={form} roles={roles} branches={branches} emailNeeded={form.data.how === 'email'} /></Card>
+                <Card title="How do they get in the first time?"><div className="space-y-2">{WAYS.map((w) => (
+                    <label key={w.key} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${form.data.how === w.key ? 'border-orange-700 bg-orange-50' : 'border-slate-300'}`}>
+                        <input type="radio" name="how" checked={form.data.how === w.key} onChange={() => form.setData('how', w.key)} className="mt-1 h-5 w-5 accent-orange-700" /><span><strong className="block text-base">{w.label}</strong><span className="text-base text-slate-600">{w.text}</span></span></label>
+                ))}</div></Card>
+                <button type="submit" disabled={form.processing || !form.data.name || !form.data.role_id} className={primary}>Add this person</button>
+            </form>
+        </ModuleLayout>
     );
 }

@@ -19,6 +19,7 @@
     </style>
 </head>
 <body>
+    @php($taxed = (float) $quote->lines->max('vat_rate') > 0)
     @include('print.partials.document-header', [
         'identity' => $identity,
         'documentTitle' => 'QUOTATION',
@@ -40,12 +41,13 @@
                 <th>Part No</th>
                 <th>Description</th>
                 <th class="num">Qty</th>
-                <th class="num">Unit (excl)</th>
-                <th class="num">Total (incl)</th>
+                <th class="num">Unit{{ $taxed ? ' (excl)' : '' }}</th>
+                <th class="num">Total{{ $taxed ? ' (incl)' : '' }}</th>
             </tr>
         </thead>
         <tbody>
             @foreach($quote->lines as $line)
+                @include('print.partials.kit-heading', ['line' => $line, 'before' => $loop->first ? null : $quote->lines[$loop->index - 1], 'cols' => 5])
                 <tr>
                     <td>{{ $line->part?->part_number }}</td>
                     <td>{{ $line->description }}</td>
@@ -58,8 +60,9 @@
     </table>
 
     <table class="totals">
-        <tr><td>Subtotal (excl VAT)</td><td class="num">{{ number_format((float) $quote->subtotal_excl, 2) }}</td></tr>
-        <tr><td>VAT</td><td class="num">{{ number_format((float) $quote->vat_amount, 2) }}</td></tr>
+        <tr><td>Subtotal{{ $taxed ? ' (excl VAT)' : '' }}</td><td class="num">{{ number_format((float) $quote->subtotal_excl, 2) }}</td></tr>
+        @if($taxed)<tr><td>VAT</td><td class="num">{{ number_format((float) $quote->vat_amount, 2) }}</td></tr>@endif
+        @if((float) $quote->deposits_total > 0)<tr><td>Deposit held for old unit</td><td class="num">{{ number_format((float) $quote->deposits_total, 2) }}</td></tr>@endif
         <tr class="grand"><td>TOTAL</td><td class="num">{{ number_format((float) $quote->total_incl, 2) }}</td></tr>
     </table>
 
@@ -69,7 +72,7 @@
 
     @include('print.partials.document-footer', [
         'identity' => $identity,
-        'footerText' => 'Prices are subject to stock availability and valid until the expiry date shown.',
+        'footerText' => $footerText,
     ])
 </body>
 </html>

@@ -1,6 +1,6 @@
 # About this page
 
-Purchasing — the procure-to-pay chain: purchase orders → goods receiving (stock in at AVCO) → 3-way-matched supplier invoices → returns. Nothing enters stock without a GRN.
+Purchasing — the procure-to-pay chain: orders → goods receiving (stock in at average cost) → 3-way-matched supplier invoices → returns. Nothing enters stock without a goods received.
 
 ## Related
-- [Purchase Orders](route:purchasing.orders.index) · [Goods Receiving](route:purchasing.grns.index) · [Supplier Invoices](route:purchasing.invoices.index)
+- [Orders to suppliers](route:purchasing.orders.index) · [Receive goods](route:purchasing.grns.index) · [Supplier Invoices](route:purchasing.invoices.index)

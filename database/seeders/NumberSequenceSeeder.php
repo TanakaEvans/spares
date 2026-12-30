@@ -10,6 +10,8 @@ class NumberSequenceSeeder extends Seeder
     public function run(): void
     {
         $sequences = [
+            ['type' => 'kit',                'prefix' => 'KIT', 'include_date' => false, 'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
+            ['type' => 'job_part',           'prefix' => 'JP', 'include_date' => false, 'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'invoice',            'prefix' => 'INV', 'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'quotation',          'prefix' => 'QT',  'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'sales_order',        'prefix' => 'SO',  'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
@@ -27,6 +29,8 @@ class NumberSequenceSeeder extends Seeder
             ['type' => 'payment',            'prefix' => 'PMT', 'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'journal',            'prefix' => 'JNL', 'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'warranty_claim',     'prefix' => 'WC',  'include_date' => true,  'date_format' => 'Y',   'padding' => 4, 'reset_frequency' => 'yearly'],
+            ['type' => 'expense',            'prefix' => 'EXP', 'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
+            ['type' => 'asset',              'prefix' => 'AST', 'include_date' => false, 'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'layby',              'prefix' => 'LB',  'include_date' => true,  'date_format' => 'Ymd', 'padding' => 4, 'reset_frequency' => 'never'],
             ['type' => 'customer',           'prefix' => 'CUST', 'include_date' => false, 'date_format' => 'Ymd', 'padding' => 5, 'reset_frequency' => 'never'],
             ['type' => 'supplier',           'prefix' => 'SUPP', 'include_date' => false, 'date_format' => 'Ymd', 'padding' => 5, 'reset_frequency' => 'never'],

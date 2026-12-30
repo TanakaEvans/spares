@@ -12,9 +12,30 @@ class CurrencyService
 {
     private ?Currency $base = null;
 
+    /** Which business the currency in memory belongs to. */
+    private ?string $baseOf = null;
+
+    /** An amount inside a sentence, the way the shop writes it: R5 270.00. */
+    public function say(float $amount, ?string $symbol = null): string
+    {
+        return ($symbol ?? $this->base()->symbol).number_format($amount, 2, '.', ' ');
+    }
+
     public function base(): Currency
     {
+        if ($this->baseOf !== tenant()?->getTenantKey()) {
+            $this->base = null;
+            $this->baseOf = tenant()?->getTenantKey();
+        }
+
         return $this->base ??= Currency::where('is_base', true)->firstOrFail();
+    }
+
+    /** Drop the in-memory base so the next call re-reads the DB. Called after a base switch. */
+    public function forgetCachedBase(): void
+    {
+        $this->base = null;
+        $this->baseOf = null;
     }
 
     /**
@@ -35,7 +56,7 @@ class CurrencyService
         $date = $date ? Carbon::parse($date) : Carbon::today();
 
         $rate = ExchangeRate::where('currency_id', $currency->id)
-            ->whereDate('rate_date', '<=', $date)
+            ->untilDay('rate_date', $date)
             ->orderByDesc('rate_date')
             ->first();
 
@@ -51,7 +72,7 @@ class CurrencyService
         $currency = $this->resolve($currency);
 
         return $currency->is_base || ExchangeRate::where('currency_id', $currency->id)
-            ->whereDate('rate_date', Carbon::today())
+            ->onDay('rate_date', Carbon::today())
             ->exists();
     }
 
@@ -88,7 +109,7 @@ class CurrencyService
         $rateDate = $date ? Carbon::parse($date) : Carbon::today();
 
         $rate = ExchangeRate::where('currency_id', $currency->id)
-            ->whereDate('rate_date', $rateDate)
+            ->onDay('rate_date', $rateDate)
             ->first() ?? new ExchangeRate([
                 'currency_id' => $currency->id,
                 'rate_date' => $rateDate,

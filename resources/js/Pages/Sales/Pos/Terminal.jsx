@@ -1,8 +1,10 @@
+import { place } from '@/lib/local';
+import { useCan, VatOnly } from '@/lib/can';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ScanBarcode, AlertTriangle, X, Banknote, CreditCard, BookUser, PauseCircle, PlayCircle, Eraser,
-    Maximize2, Minimize2, Store, UserRound, Clock, Receipt, Keyboard,
+    Maximize2, Minimize2, Store, UserRound, Clock, Receipt, Keyboard, Landmark, Wallet,
 } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/sales';
@@ -14,11 +16,17 @@ import CustomerPicker from '@/Components/Pos/CustomerPicker';
 import TenderDialog, { accountBlockReason } from '@/Components/Pos/TenderDialog';
 import SaleCompleteDialog from '@/Components/Pos/SaleCompleteDialog';
 import RecallDialog from '@/Components/Pos/RecallDialog';
-import { cartTotals, fmt, getJson, inclPrice, parseQuery, round2, stockState, tillStore } from '@/Components/Pos/posMath';
+import LostSaleDialog from '@/Components/Pos/LostSaleDialog';
+import KitDialog from '@/Components/Kits/KitDialog';
+import { Card } from '@/Components/MyBusiness';
+import StartShift from '@/Components/ShiftCount';
+import { kitProblem, newRef, refreshKits } from '@/Components/Kits/kits';
+import { newKey } from '@/offline/store';
+import { cartTotals, fmt, getJson, inclPrice, rateOf, parseQuery, round2, stockState, tillStore } from '@/Components/Pos/posMath';
 
 const SHORTCUTS = [
     ['F2', 'Customer'], ['F3', 'Clear sale'], ['F4', 'Split pay'], ['F5', 'Cash'], ['F6', 'Card'], ['F7', 'Account'],
-    ['F8', 'Suspend'], ['F9', 'Recall'], ['F10', 'Full screen'], ['↑↓', 'Pick line'], ['+ −', 'Qty'], ['Del', 'Remove line'],
+    ['F8', 'Hold sale'], ['F9', 'Held sales'], ['F10', 'Full screen'], ['↑↓', 'Pick line'], ['+ −', 'Qty'], ['Del', 'Remove line'],
 ];
 
 /**
@@ -26,21 +34,42 @@ const SHORTCUTS = [
  * tender → receipt → next customer without leaving the screen. Prices,
  * availability, credit and discount authority are all re-verified server-side.
  */
-export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers = [], categories = [], today, completedSale }) {
+const saleAction = 'inline-flex h-8 items-center gap-1 rounded-lg px-2 font-medium text-slate-700 enabled:hover:bg-slate-200 [&_kbd]:font-mono [&_kbd]:text-slate-600';
+
+export default function PosTerminal(props) {
+    // Shifts are on and this person has none: count the drawer first.
+    if (props.shift && !props.shift.open) {
+        return (
+            <ModuleLayout navConfig={navConfig} title="Counter sale" breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Counter sale' }]}>
+                <Head title="Counter sale" />
+                <Card title="Start your shift" className="max-w-2xl"><StartShift tills={props.shift.tills} lastLeft={props.shift.lastLeft} /></Card>
+            </ModuleLayout>
+        );
+    }
+    return <Till {...props} />;
+}
+
+function Till({ branch, walkIn, maxDiscount, vatRate, allowNegative, topSellers = [], categories = [], today, completedSale, openKit, fiscalState, shift = null, defaultPaymentMethod = 'cash' }) {
     const { errors, auth } = usePage().props;
+    const { can } = useCan();
     const walkInCustomer = useMemo(() => ({ ...walkIn, is_walk_in: true }), [walkIn]);
 
     // ── Cart (restored after a crash/refresh unless a sale just posted) ──
     const restored = useMemo(() => (completedSale ? null : tillStore.cart(branch.id)), []);
     const [customer, setCustomer] = useState(restored?.customer ?? walkInCustomer);
     const [lines, setLines] = useState(restored?.lines ?? []);
+    const [kits, setKits] = useState(restored?.kits ?? []);
+    const [kitOpen, setKitOpen] = useState(openKit ? { kit_id: openKit.id, name: openKit.name } : null);
+    const [lost, setLost] = useState(null);
+    const [saleKey, setSaleKey] = useState(() => restored?.key ?? newKey()); // one sale, one invoice, also when the line drops
     const [selected, setSelected] = useState(null);
-    const [notice, setNotice] = useState(restored?.lines?.length ? { tone: 'info', text: `Recovered an unfinished sale (${restored.lines.length} line${restored.lines.length === 1 ? '' : 's'}).` } : null);
+    const [notice, setNotice] = useState(restored ? { tone: 'info', text: 'Your unfinished sale is still here.' } : null);
 
     // ── Search / browse ──
     const [query, setQuery] = useState('');
     const [category, setCategory] = useState(null);
     const [results, setResults] = useState([]);
+    const [foundKits, setFoundKits] = useState([]);
     const [read, setRead] = useState(null); // a VIN, number plate or engine number, and the car it stands for
     const [loading, setLoading] = useState(false);
     const [highlight, setHighlight] = useState(0);
@@ -59,14 +88,15 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     const timer = useRef(null);
     const arrowed = useRef(null); // the words for which the cashier moved through the list
     const { qty: queryQty, term } = parseQuery(query);
-    const totals = cartTotals(lines, vatRate);
-    const dialogOpen = !!tenderMode || recallOpen || clearOpen || !!sale;
+    const totals = cartTotals(lines, vatRate, kits);
+    const count = lines.length + kits.length;
+    const dialogOpen = !!kitOpen || !!lost || !!tenderMode || recallOpen || clearOpen || !!sale;
 
     const refocus = () => setTimeout(() => scanRef.current?.focus(), 0);
     const flash = (text, tone = 'info') => setNotice({ text, tone });
 
     useEffect(() => { refocus(); const t = setInterval(() => setClock(new Date()), 30000); return () => clearInterval(t); }, []);
-    useEffect(() => { tillStore.setCart(branch.id, lines.length ? { customer, lines } : null); }, [lines, customer]);
+    useEffect(() => { tillStore.setCart(branch.id, count ? { key: saleKey, customer, lines, kits } : null); }, [lines, kits, customer, saleKey]);
     useEffect(() => { tillStore.setFocus(focusMode); }, [focusMode]);
     useEffect(() => { if (completedSale) { setSale(completedSale); tillStore.setCart(branch.id, null); } }, [completedSale?.id]);
     useEffect(() => { if (!dialogOpen) refocus(); }, [dialogOpen]);
@@ -74,19 +104,26 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     // ── Live search / category browse ──
     useEffect(() => {
         clearTimeout(timer.current);
-        if (term.length < 2 && !category) { setResults([]); setRead(null); setLoading(false); return; }
+        if (term.length < 2 && !category) { setResults([]); setFoundKits([]); setRead(null); setLoading(false); return; }
         setLoading(true);
         let old = false; // an answer to words that are not there any more
         timer.current = setTimeout(async () => {
             try {
                 const json = await getJson('sales.pos.part-lookup', { q: term, customer_id: customer.id, ...(category ? { category_id: category.id } : {}) });
                 if (old) return;
-                setResults(json.parts ?? []); setRead(json.read ?? null);
+                setResults(json.parts ?? []); setFoundKits(json.kits ?? []); setRead(json.read ?? null);
                 setHighlight(0);
             } catch { /* offline — keep prior results */ } finally { if (!old) setLoading(false); }
         }, 180);
         return () => { old = true; clearTimeout(timer.current); };
     }, [term, category?.id, customer.id]);
+
+    // Nothing found and the words stay there: that is a customer we could not help. Written down without asking.
+    useEffect(() => {
+        if (loading || read || category || term.length < 3 || results.length > 0 || foundKits.length > 0 || !can('inventory.asked-for.store')) return undefined;
+        const wait = setTimeout(() => { window.axios.post(route('inventory.asked-for.store'), { reason: 'not_found', search_text: term }).catch(() => {}); }, 2500);
+        return () => clearTimeout(wait);
+    }, [term, loading, read, results.length, foundKits.length]);
 
     // ── Cart operations ──
     const availableText = (n) => fmt(Math.max(Number(n) || 0, 0)).replace('.00', '');
@@ -105,8 +142,8 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
         } else {
             setLines([...lines, {
                 part_id: part.id, part_number: part.part_number, description: part.description, bin: part.bin,
-                qty: nextQty, unit_price: part.price, discount_pct: 0, priced: part.priced, cost: part.cost ?? 0,
-                price_source: part.price_source, on_hand: part.on_hand, available: part.available,
+                qty: nextQty, unit_price: part.price, vat_type: part.vat_type, discount_pct: 0, priced: part.priced, cost: part.cost ?? 0,
+                price_source: part.price_source, special: part.special, was: part.was, on_hand: part.on_hand, available: part.available, deposit: part.deposit ?? 0, by_measure: part.by_measure,
             }]);
             setSelected(lines.length);
         }
@@ -124,11 +161,11 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
             if (!hit && json.read) return false; // a car, not a part: its parts come up in the list
             if (hit) {
                 if (hit.superseded_by && stockState(hit, allowNegative).blocked) {
-                    flash(`${hit.part_number} is out of stock and superseded by ${hit.superseded_by} — search that number.`, 'error');
+                    flash(`${hit.part_number} is out of stock and replaced by ${hit.superseded_by} — search that number.`, 'error');
                     return false;
                 }
                 const ok = addPart(hit, qty);
-                if (ok && hit.superseded_by) flash(`${hit.part_number} is superseded by ${hit.superseded_by} — both can be sold.`, 'info');
+                if (ok && hit.superseded_by) flash(`${hit.part_number} is replaced by ${hit.superseded_by} — both can be sold.`, 'info');
                 return ok;
             }
         } catch { /* fall through */ }
@@ -145,12 +182,18 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     }
     const setDiscount = (i, pct) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, discount_pct: pct } : l)));
     /** Cashier enters a selling price (incl. VAT) for an unpriced part → store it VAT-exclusive. */
-    const setLinePrice = (i, incl) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, unit_price: round2((Number(incl) || 0) / (1 + vatRate / 100)) } : l)));
+    const setLinePrice = (i, incl) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, unit_price: round2((Number(incl) || 0) / (1 + rateOf(l, vatRate) / 100)) } : l)));
     const removeLine = (i) => { setLines((prev) => prev.filter((_, idx) => idx !== i)); setSelected((s) => (s === null ? null : Math.max(0, Math.min(s, lines.length - 2)))); };
-    const resetSale = () => { setLines([]); setCustomer(walkInCustomer); setSelected(null); setQuery(''); setCategory(null); };
+    const setOldUnit = (i, here) => setLines((prev) => prev.map((l, idx) => (idx === i ? { ...l, old_unit_in: here } : l)));
+    function keepKit(done) {
+        setKits((prev) => (kitOpen.ref ? prev.map((k) => (k.ref === kitOpen.ref ? { ...k, ...done } : k)) : [...prev, { ref: newRef(), old_unit_in: false, ...done }]));
+        setKitOpen(null); setQuery(''); setCategory(null); setNotice(null);
+    }
+    const resetSale = () => { setSaleKey(newKey()); setLines([]); setKits([]); setCustomer(walkInCustomer); setSelected(null); setQuery(''); setCategory(null); };
 
     /** Customer or recall changed the price list → re-price every line (server would reject a stale total). */
-    async function reprice(forCustomer, sourceLines, message) {
+    async function reprice(forCustomer, sourceLines, message, sourceKits = kits) {
+        if (sourceKits.length) setKits(await refreshKits(sourceKits, forCustomer.id));
         if (sourceLines.length === 0) return;
         let changed = 0;
         const next = await Promise.all(sourceLines.map(async (l) => {
@@ -163,7 +206,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
                     }
                     const priceChanged = Math.abs(hit.price - l.unit_price) > 0.001;
                     if (priceChanged) changed++;
-                    return { ...l, unit_price: hit.price, priced: hit.priced, price_source: hit.price_source, cost: hit.cost ?? l.cost, on_hand: hit.on_hand, available: hit.available, bin: hit.bin, priceChanged };
+                    return { ...l, vat_type: hit.vat_type, unit_price: hit.price, priced: hit.priced, price_source: hit.price_source, special: hit.special, was: hit.was, cost: hit.cost ?? l.cost, on_hand: hit.on_hand, available: hit.available, bin: hit.bin, priceChanged };
                 }
             } catch { /* keep line */ }
             return l;
@@ -180,24 +223,25 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
 
     // ── Suspend / recall ──
     function suspendSale() {
-        if (lines.length === 0) return;
-        const entry = { id: Date.now(), at: new Date().toISOString(), customer, lines, total: totals.total };
+        if (count === 0) return;
+        const entry = { id: Date.now(), at: new Date().toISOString(), customer, lines, kits, total: totals.total };
         const next = [entry, ...tillStore.suspended(branch.id)].slice(0, 20);
         tillStore.setSuspended(branch.id, next);
         setSuspended(next);
         resetSale();
-        flash(`Sale suspended (${entry.lines.length} line${entry.lines.length === 1 ? '' : 's'}, ${fmt(entry.total)}). F9 to recall.`);
+        flash(`Sale on hold (${fmt(entry.total)}). Press F9 to get it back.`);
         refocus();
     }
     async function recallSale(entry) {
-        if (lines.length > 0) { flash('Finish, suspend or clear the current sale before recalling another.', 'error'); return; }
+        if (count > 0) { flash('Finish, hold or clear this sale first.', 'error'); return; }
         const next = tillStore.suspended(branch.id).filter((s) => s.id !== entry.id);
         tillStore.setSuspended(branch.id, next);
         setSuspended(next);
         setRecallOpen(false);
         setCustomer(entry.customer);
         setLines(entry.lines);
-        await reprice(entry.customer, entry.lines, 'Sale recalled');
+        setKits(entry.kits ?? []);
+        await reprice(entry.customer, entry.lines, 'Sale opened again', entry.kits ?? []);
     }
     function discardSuspended(entry) {
         const next = tillStore.suspended(branch.id).filter((s) => s.id !== entry.id);
@@ -209,9 +253,12 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     const shortLine = !allowNegative && lines.find((l) => l.qty > Number(l.available ?? l.on_hand ?? 0));
     const needsPrice = lines.find((l) => !l.priced && !(l.unit_price > 0));
     const belowCost = lines.find((l) => !l.priced && l.unit_price > 0 && Number(l.cost || 0) > 0 && l.unit_price < Number(l.cost) - 0.004);
-    const chargeBlock = lines.length === 0 ? 'Add a part first.'
+    const shortKit = !allowNegative && kits.find((k) => k.work.can_make !== null && k.work.can_make < k.work.qty);
+    const chargeBlock = count === 0 ? 'Add a part first.'
+        : kitProblem(kits) ? kitProblem(kits)
+        : shortKit ? `Not enough ${shortKit.work.short_part} for ${shortKit.work.name}.`
         : needsPrice ? `Enter a selling price for ${needsPrice.part_number}.`
-        : belowCost ? `${belowCost.part_number}: price is below cost — raise it to at least ${fmt(inclPrice(belowCost.cost, vatRate))} incl.`
+        : belowCost ? `${belowCost.part_number}: price is below cost — raise it to at least ${fmt(inclPrice(belowCost.cost, rateOf(belowCost, vatRate)))} incl.`
         : lines.some((l) => !(l.qty > 0)) ? 'Every line needs a quantity above 0.'
         : shortLine ? `Not enough stock for ${shortLine.part_number}.`
         : null;
@@ -238,6 +285,7 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
             // A scanner ends with Enter. The number of a car must never put the first part of the list in the sale.
             if (!loading && read && !read.rest && arrowed.current !== term) { flash('Choose the part, or type it behind the number, for example "brake pad".'); return; }
             if (term.length < 2) { if (hasResults && results[highlight]) addPart(results[highlight], queryQty); return; }
+            if (!loading && results.length === 0 && foundKits.length > 0) { setKitOpen({ kit_id: foundKits[0].id, name: foundKits[0].name, qty: queryQty }); return; }
             const exact = results.find((p) => p.part_number.toLowerCase() === term.toLowerCase());
             if (exact) addPart(exact, queryQty);
             else if (hasResults && results[highlight] && !loading) addPart(results[highlight], queryQty);
@@ -254,10 +302,10 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     // ── Keyboard: global function keys (2.1: operable without a mouse) ──
     useEffect(() => {
         function onKey(e) {
-            if (dialogOpen) return; // Radix dialogs own the keyboard while open
+            if (dialogOpen || document.querySelector('[role=dialog]')) return; // Radix dialogs own the keyboard while open
             const map = {
                 F2: () => setCustomerOpenRequest((n) => n + 1),
-                F3: () => lines.length && setClearOpen(true),
+                F3: () => count > 0 && setClearOpen(true),
                 F4: () => openTender('split'),
                 F5: () => openTender('cash'),
                 F6: () => openTender('card'),
@@ -277,15 +325,17 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     const toneClass = { info: 'border-slate-200 bg-white text-slate-700', warn: 'border-amber-200 bg-amber-50 text-amber-800', error: 'border-red-200 bg-red-50 text-red-700' };
 
     const till = (
-        <div className={`${focusMode ? 'fixed inset-0 z-40 bg-slate-100 p-3' : 'h-[calc(100vh-7.5rem)]'} flex flex-col gap-3`}>
+        <div className={`${focusMode ? 'fixed inset-0 z-40 overflow-y-auto bg-slate-100 p-3' : 'lg:-my-3 lg:h-[calc(100vh-8.25rem)]'} flex flex-col gap-3 lg:gap-2.5`}>
             {/* Header strip: branch · cashier · today · clock · tools */}
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl bg-slate-900 px-4 py-2.5 text-sm text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl bg-slate-900 px-4 py-1.5 text-sm text-slate-300">
                 <span className="flex items-center gap-1.5 font-semibold text-white"><Store className="h-4 w-4 text-orange-400" />{branch.name}</span>
                 <span className="flex items-center gap-1.5"><UserRound className="h-4 w-4" />{auth?.user?.name}</span>
-                <span className="flex items-center gap-1.5" title="Your posted sales today">
+                <span className="flex items-center gap-1.5" title="Your sales today">
                     <Receipt className="h-4 w-4" />{today.count} sale{today.count === 1 ? '' : 's'} today · <MoneyDisplay amount={today.total} className="font-semibold text-white" />
                 </span>
-                <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" />{clock.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}</span>
+                <span className="flex items-center gap-1.5"><Clock className="h-4 w-4" />{clock.toLocaleTimeString(place(), { hour: '2-digit', minute: '2-digit' })}</span>
+                {fiscalState && <span role="status" title={fiscalState.title} className={`flex items-center gap-1.5 ${{ ok: '', warn: 'text-amber-300', fail: 'font-semibold text-red-300' }[fiscalState.status]}`}><Landmark className="h-4 w-4" />{fiscalState.words}</span>}
+                {shift?.open && <Link href={route('finance.shifts.index')} className="flex items-center gap-1.5 underline underline-offset-2 hover:text-white"><Wallet className="h-4 w-4" />Shift since {new Date(shift.open).toLocaleTimeString(place(), { hour: '2-digit', minute: '2-digit' })}</Link>}
                 <span className="ml-auto flex items-center gap-2">
                     {suspended.length > 0 && (
                         <button onClick={() => setRecallOpen(true)} className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/30">
@@ -306,27 +356,30 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
                 </div>
             )}
 
-            <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:grid-rows-1">
                 {/* ── Find ── */}
-                <section className="flex min-h-0 flex-col gap-3 lg:col-span-7">
+                <section className="flex min-h-0 min-w-0 flex-col gap-3">
                     <div className="relative">
                         <ScanBarcode className="pointer-events-none absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-orange-500" />
                         <input
                             ref={scanRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onScanKey}
-                            placeholder="Scan, or type part number, vehicle + part, VIN, number plate or engine number…"
+                            placeholder="Scan a barcode, or type part number, car and part, VIN, number plate or engine number…"
                             aria-label="Scan or search part" autoComplete="off" spellCheck={false}
-                            className="w-full rounded-xl border-2 border-slate-200 bg-white py-3.5 pl-14 pr-28 text-lg shadow-sm focus:border-orange-500 focus:ring-orange-500"
+                            className="w-full rounded-xl border-2 border-slate-200 bg-white py-3.5 pl-14 pr-16 text-lg shadow-sm focus:border-orange-500 focus:ring-orange-500"
                         />
                         {queryQty !== 1 && term && (
                             <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md bg-orange-100 px-2 py-1 text-xs font-bold text-orange-700">× {queryQty}</span>
                         )}
                     </div>
-                    <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <div className="h-80 overflow-hidden rounded-xl border border-slate-200 bg-white lg:h-auto lg:min-h-0 lg:flex-1">
                         <PartResults
                             term={term} read={read} onSearch={(words) => { setQuery(words); refocus(); }} results={results} loading={loading} highlight={highlight} setHighlight={setHighlight}
                             category={category} onClearCategory={() => { setCategory(null); refocus(); }}
                             onAdd={(p) => (customer.is_walk_in ? addPart(p, queryQty) : addByNumber(p.part_number, queryQty))}
                             onUseReplacement={(n) => addByNumber(n, queryQty)}
+                            kits={foundKits} onKit={(k) => setKitOpen({ kit_id: k.id, name: k.name, qty: queryQty })}
+                            onOrder={can('sales.special-orders.store') ? (p) => router.visit(route('sales.orders.create', { part: p.part_number, customer_id: customer.is_walk_in ? undefined : customer.id })) : undefined}
+                            onLost={can('inventory.asked-for.store') ? (p) => setLost(p ? { part: p } : { words: term }) : undefined}
                             topSellers={topSellers} categories={categories}
                             onBrowse={(c) => { setCategory(c); refocus(); }}
                             allowNegative={allowNegative} vatRate={vatRate}
@@ -335,67 +388,65 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
                 </section>
 
                 {/* ── Sale ── */}
-                <section className="flex min-h-0 flex-col gap-3 lg:col-span-5">
-                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <section className="flex min-h-0 min-w-0 flex-col gap-2">
+                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-1.5">
                         <CustomerPicker customer={customer} walkIn={walkInCustomer} onChange={changeCustomer} openRequest={customerOpenRequest} />
                     </div>
 
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
-                        <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-xs text-slate-500">
-                            <span className="font-semibold uppercase tracking-wide">Sale · {lines.length} line{lines.length === 1 ? '' : 's'} · {fmt(totals.items).replace('.00', '')} item{totals.items === 1 ? '' : 's'}</span>
-                            <span>Prices incl. VAT</span>
+                        <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 py-1 pl-3 pr-1.5 text-xs">
+                            <span className="mr-auto text-sm font-semibold text-slate-900">{count} line{count === 1 ? '' : 's'} · {fmt(totals.items).replace(/[.,]00$/, '')} item{totals.items === 1 ? '' : 's'}</span>
+                            <button type="button" onClick={suspendSale} disabled={count === 0} title={count ? 'Keep this sale for later (F8)' : 'Nothing to hold'} className={saleAction}>
+                                <PauseCircle className="h-4 w-4" />Hold <kbd>F8</kbd>
+                            </button>
+                            <button type="button" onClick={() => setRecallOpen(true)} disabled={suspended.length === 0} title={suspended.length ? 'Open a held sale (F9)' : 'No held sales on this till'} className={saleAction}>
+                                <PlayCircle className="h-4 w-4" />Held{suspended.length ? ` (${suspended.length})` : ''} <kbd>F9</kbd>
+                            </button>
+                            <button type="button" onClick={() => setClearOpen(true)} disabled={count === 0} title={count ? 'Start over (F3)' : 'Nothing to clear'} className={`${saleAction} enabled:hover:text-red-600`}>
+                                <Eraser className="h-4 w-4" />Clear <kbd>F3</kbd>
+                            </button>
                         </div>
                         <div className="min-h-0 flex-1">
-                            <CartPanel lines={lines} calc={totals.calc} selected={selected} onSelect={(i) => { setSelected(i); }}
+                            <CartPanel kits={kits} onEditKit={setKitOpen} onRemoveKit={(ref) => setKits((prev) => prev.filter((k) => k.ref !== ref))}
+                                onKitOldUnit={(ref, v) => setKits((prev) => prev.map((k) => (k.ref === ref ? { ...k, old_unit_in: v } : k)))} onOldUnit={setOldUnit}
+                                lines={lines} calc={totals.calc} selected={selected} onSelect={(i) => { setSelected(i); }}
                                 onQty={setQty} onDiscount={setDiscount} onRemove={removeLine} onPrice={setLinePrice}
                                 maxDiscount={maxDiscount} allowNegative={allowNegative} vatRate={vatRate}
                                 suspendedCount={suspended.length} onRecall={() => setRecallOpen(true)} />
                         </div>
 
-                        <div className="border-t border-slate-200 bg-slate-50 px-4 py-3 space-y-1 text-sm">
-                            <div className="flex justify-between text-slate-500"><span>Subtotal excl. VAT</span><span className="tabular-nums">{fmt(totals.subtotal)}</span></div>
-                            {totals.discount > 0 && <div className="flex justify-between text-emerald-700"><span>Discounts (excl.)</span><span className="tabular-nums">−{fmt(totals.discount)}</span></div>}
-                            <div className="flex justify-between text-slate-500"><span>VAT {vatRate}%</span><span className="tabular-nums">{fmt(totals.vat)}</span></div>
-                            <div className="flex items-end justify-between pt-1">
-                                <span className="text-base font-semibold text-slate-700">Total</span>
-                                <span className="text-4xl font-extrabold tabular-nums text-slate-900"><MoneyDisplay amount={totals.total} /></span>
+                        <div className="flex items-center justify-between gap-3 border-t border-slate-300 bg-slate-50 px-3 py-1.5">
+                            <div className="flex flex-wrap gap-x-3 text-xs text-slate-600">
+                                <VatOnly amount={totals.vat}><span>Subtotal excl. VAT <span className="tabular-nums">{fmt(totals.subtotal)}</span></span></VatOnly>
+                                <VatOnly amount={totals.vat}><span>VAT {vatRate}% <span className="tabular-nums">{fmt(totals.vat)}</span></span></VatOnly>
+                                {totals.deposit > 0 && <span>Held for old units <span className="tabular-nums">{fmt(totals.deposit)}</span></span>}
+                                {totals.discount > 0 && <span className="text-emerald-700">Discounts (excl.) <span className="tabular-nums">−{fmt(totals.discount)}</span></span>}
+                            </div>
+                            <div className="flex shrink-0 items-baseline gap-2">
+                                <span className="text-sm font-semibold text-slate-700">Total</span>
+                                <span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900"><MoneyDisplay amount={totals.total} /></span>
                             </div>
                         </div>
                     </div>
 
-                    {/* Tender + sale actions */}
-                    <div className="space-y-2">
-                        <div className="grid grid-cols-3 gap-2">
-                            {[['cash', 'Cash', Banknote, 'F5', null], ['card', 'Card', CreditCard, 'F6', null], ['account', 'Account', BookUser, 'F7', accountBlock]].map(([mode, label, Icon, kbd, block]) => (
-                                <button key={mode} type="button" onClick={() => openTender(mode)} disabled={!!chargeBlock || !!block} title={chargeBlock ?? block ?? `Pay by ${label.toLowerCase()} (${kbd})`}
-                                    className="flex flex-col items-center gap-0.5 rounded-xl border-2 border-slate-300 bg-white py-2.5 text-sm font-bold text-slate-800 hover:border-orange-500 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-40">
-                                    <Icon className="h-5 w-5" />{label}<kbd className="font-mono text-[10px] font-normal text-slate-400">{kbd}</kbd>
-                                </button>
-                            ))}
-                        </div>
-                        <button type="button" onClick={() => openTender('cash')} disabled={!!chargeBlock} title={chargeBlock ?? 'Take payment'}
-                            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 py-3.5 text-lg font-bold text-white shadow-sm hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-40">
-                            Take payment <MoneyDisplay amount={totals.total} />
+                    {/* Payment: one row, so the sale above it keeps the height */}
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(3,4.75rem)_1fr]">
+                        {[['cash', 'Cash', Banknote, 'F5', null], ['card', 'Card', CreditCard, 'F6', null], ['account', 'Account', BookUser, 'F7', accountBlock]].map(([mode, label, Icon, kbd, block]) => (
+                            <button key={mode} type="button" onClick={() => openTender(mode)} disabled={!!chargeBlock || !!block} title={chargeBlock ?? block ?? `Pay by ${label.toLowerCase()} (${kbd})`}
+                                className="flex h-14 flex-col items-center justify-center rounded-xl border-2 border-slate-300 bg-white text-sm font-semibold leading-tight text-slate-800 enabled:hover:border-orange-500 enabled:hover:text-orange-700">
+                                <span className="flex items-center gap-1"><Icon className="h-4 w-4" /><kbd className="font-mono text-xs font-normal text-slate-600">{kbd}</kbd></span>{label}
+                            </button>
+                        ))}
+                        <button type="button" onClick={() => openTender(defaultPaymentMethod)} disabled={!!chargeBlock} title={chargeBlock ?? 'Take payment'}
+                            className="col-span-3 inline-flex h-14 items-center justify-center gap-2 rounded-xl bg-orange-700 px-3 text-lg font-semibold text-white shadow-sm hover:bg-orange-800 sm:col-span-1">
+                            Take payment
                         </button>
-                        <div className="grid grid-cols-3 gap-2 text-xs font-medium">
-                            <button type="button" onClick={suspendSale} disabled={lines.length === 0} title={lines.length ? 'Park this sale (F8)' : 'Nothing to suspend'}
-                                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white py-2 text-slate-600 hover:bg-slate-50 disabled:opacity-40">
-                                <PauseCircle className="h-4 w-4" />Suspend <kbd className="text-slate-400">F8</kbd>
-                            </button>
-                            <button type="button" onClick={() => setRecallOpen(true)} disabled={suspended.length === 0} title={suspended.length ? 'Recall a parked sale (F9)' : 'No suspended sales on this till'}
-                                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white py-2 text-slate-600 hover:bg-slate-50 disabled:opacity-40">
-                                <PlayCircle className="h-4 w-4" />Recall{suspended.length ? ` (${suspended.length})` : ''} <kbd className="text-slate-400">F9</kbd>
-                            </button>
-                            <button type="button" onClick={() => setClearOpen(true)} disabled={lines.length === 0} title={lines.length ? 'Start over (F3)' : 'Nothing to clear'}
-                                className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white py-2 text-slate-600 hover:border-red-300 hover:text-red-600 disabled:opacity-40">
-                                <Eraser className="h-4 w-4" />Clear <kbd className="text-slate-400">F3</kbd>
-                            </button>
-                        </div>
                     </div>
                 </section>
             </div>
 
-            <div className="hidden xl:flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+            {/* Only where there is height to spare: every key is also on its button. */}
+            <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 [@media(min-width:1280px)_and_(min-height:850px)]:flex">
                 <Keyboard className="h-3.5 w-3.5" />
                 {SHORTCUTS.map(([k, label]) => <span key={k}><kbd className="rounded border border-slate-300 bg-white px-1 font-mono text-slate-500">{k}</kbd> {label}</span>)}
             </div>
@@ -403,17 +454,19 @@ export default function PosTerminal({ branch, walkIn, maxDiscount, vatRate, allo
     );
 
     return (
-        <ModuleLayout navConfig={navConfig} title="Point of Sale"
-            breadcrumbs={[{ label: 'Sales & POS', href: route('modules.show', 'sales') }, { label: 'Point of Sale' }]}>
-            <Head title="Point of Sale" />
+        <ModuleLayout navConfig={navConfig} title="Counter sale"
+            breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Counter sale' }]}>
+            <Head title="Counter sale" />
             {till}
 
-            <TenderDialog open={!!tenderMode} initialMode={tenderMode} total={totals.total} customer={customer} lines={lines} maxDiscount={maxDiscount}
+            <TenderDialog open={!!tenderMode} initialMode={tenderMode} total={totals.total} customer={customer} lines={lines} kits={kits} saleKey={saleKey} maxDiscount={maxDiscount}
                 onClose={() => setTenderMode(null)}
                 onPosted={() => { setTenderMode(null); resetSale(); tillStore.setCart(branch.id, null); }} />
+            <KitDialog kit={kitOpen} customerId={customer.id} vatRate={vatRate} submitLabel={kitOpen?.ref ? 'Save' : 'Add to the sale'} onClose={() => setKitOpen(null)} onDone={keepKit} />
+            <LostSaleDialog ask={lost} onClose={() => setLost(null)} onSaved={() => { setLost(null); setQuery(''); flash('Written down. The buyer sees it.'); }} />
             <SaleCompleteDialog sale={sale} onNext={() => { setSale(null); setNotice(null); }} />
             <RecallDialog open={recallOpen} suspended={suspended} onRecall={recallSale} onDiscard={discardSuspended} onClose={() => setRecallOpen(false)} />
-            <ConfirmDialog open={clearOpen} title="Clear this sale?" message={`${lines.length} line${lines.length === 1 ? '' : 's'} (${fmt(totals.total)}) will be removed. Nothing has been posted.`}
+            <ConfirmDialog open={clearOpen} title="Clear this sale?" message={`Everything on it (${fmt(totals.total)}) is taken off. Nothing was sold.`}
                 confirmLabel="Clear sale" destructive onCancel={() => setClearOpen(false)}
                 onConfirm={() => { resetSale(); setClearOpen(false); flash('Sale cleared.'); }} />
         </ModuleLayout>

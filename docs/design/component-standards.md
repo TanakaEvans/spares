@@ -8,15 +8,15 @@
 
 - All colours come from the token set in [design-system.md](design-system.md), exposed as Tailwind theme extensions (`@theme` in `resources/css/app.css`). **Raw hex values in JSX/Blade are forbidden** — reviewers grep for `#[0-9A-Fa-f]{6}` in components.
 - Semantic status colours map through `<StatusBadge>`'s single map — no ad-hoc `bg-green-…` for statuses outside it.
-- Dark sidebar + light content is the app's identity; no per-module colour schemes, no per-screen accent changes.
+- Dark sidebar + light content is the app's identity; no per-module colour schemes, no per-screen accent changes. One exception, asked for by the owner: each module's icon tile on the top bar has its own colour (`ICON_COLOUR` in `ModuleBar.jsx`).
 
 ### 1a. Sidebar theme — follows the main layout, everywhere
 
 **Rule: there is exactly ONE sidebar theme — the main layout's (`bg-slate-900` dark navy, as in the existing `AdminLayout`).** Every module sidebar inherits it automatically because:
 
-- Sidebar chrome (colours, spacing, active/hover states, section labels, collapse behaviour, the bottom Home/Settings/Logout block) is implemented **once** in the shared `ModuleLayout` sidebar component.
-- Module `nav.js` configs supply **content only** (sections, labels, routes, icons, badges) — they cannot pass classes, colours, or style props. The config schema has no styling fields, by design.
-- Exact sidebar spec: `w-64 bg-slate-900`; section label `text-[11px] uppercase tracking-wider text-slate-400 px-4 pt-5 pb-2`; item `text-slate-300 hover:bg-slate-800 hover:text-white rounded-md mx-2 px-3 py-2 text-sm flex items-center gap-3`; active item `bg-slate-800 text-white border-l-2 border-[--accent]`; icon `size-4 shrink-0`; badge counts `ml-auto` pill using StatusBadge tokens.
+- Sidebar chrome (colours, spacing, active/hover states, section labels, collapse behaviour, the More group) is implemented **once** in the shared `ModuleLayout` sidebar component.
+- Module `nav.js` configs supply **content only** (labels, routes, icons, hints) — they cannot pass classes, colours, or style props. The config schema has no styling fields, by design.
+- Exact sidebar spec: `w-64 bg-slate-900`, below the `h-14 bg-orange-700` module bar; items `text-base min-h-10 rounded-lg`, white on dark; active item `bg-white text-slate-900` with an orange icon; every item shows its own icon, never a number.
 - The existing `FinanceSidebar.jsx` is **deprecated**: its content migrates to a `nav.js` config rendered by the shared component ([tasks/00-foundations.md](../tasks/00-foundations.md) 0.6 covers the shared sidebar; the migration is a Phase 4 finance task).
 
 ## 2. Buttons
@@ -34,7 +34,8 @@ Rules:
 2. Labels are verbs naming the outcome ("Post & Print Receipt") — see [ui-rules.md](ui-rules.md) §11. Icon-only buttons require a tooltip + `aria-label`.
 3. Placement: primary right-most in footers and top-right in page headers; Cancel/ghost to its left. Same order everywhere.
 4. Busy state: on submit, the clicked button disables, shows spinner + progressive label ("Posting…"); sibling buttons disable too. Built into the shared `<Button>` via `processing` prop — never hand-rolled.
-5. Disabled buttons always carry a `title` explaining why (UI-4).
+5. Buttons are Inter Medium 500, `py-2.5`, about 42px so they line up with boxes. A disabled button turns grey but stays readable.
+6. Disabled buttons always carry a `title` explaining why (UI-4).
 
 ## 3. Modals & dialogs (Radix `Dialog` only)
 
@@ -60,6 +61,7 @@ Rules:
 
 ## 5. Tables (`<DataTable>` contract)
 
+- **The look of every table comes from `resources/css/controls.css`**, for `<DataTable>` and plain `<table>` alike: tinted header band, 44px rows, light banding, orange tint under the mouse, numbers and codes never broken over two lines. Header words are in normal case, never capitals.
 - Column order convention: identity (number/name, linked per UI-13) → descriptive → status (`StatusBadge`) → numerics right-aligned `tabular-nums` → dates → row-actions `⋯` menu (ghost, right-most).
 - Row click opens the record (whole row is a link target); row-actions menu holds everything else — max 6 items, destructive last and separated.
 - Header sort indicators, sticky header on long tables, 25/page footer pagination showing "1–25 of 312".
@@ -76,9 +78,11 @@ One shared contract, not per-page inventions:
 
 ## 6. Forms
 
+- **The look of every box comes from `resources/css/controls.css`**: 42px high (40px in a table row), 8px corners, 3:1 border, orange border and soft ring on focus, red border when `<FormField error>` is set, one drop-down arrow. Write a plain `<input>`, `<select>` or `<textarea>` with `w-full rounded-lg border border-slate-300 px-3 text-sm`; add no height, focus or placeholder classes. A box drawn inside another box takes `border-0`, and the outer one takes `data-box` to show the focus.
 - Every control wrapped in `<FormField>` (label, required `*`, error slot) — bare inputs fail review.
 - Grid: `grid-cols-2 gap-4` desktop, single column < md; full-width for textareas/tables; related fields grouped in cards with `text-lg` section headings.
-- Selects: Radix Select for ≤ ~15 static options; searchable combobox (`PartSearch`-family) for entities; never a 200-option native select.
+- Drop-downs: always `<Select>` from `Components/Select.jsx`, written like a plain `<select>` with `<option>`s. It always opens with a box to search in (asked for by the owner); `LiveSearchTest` refuses a plain `<select>`. It only knows the choices the page was given, so customers and parts, which can be thousands, are looked up on the server (`CustomerSearch`, `PartLinePicker`), never cut off with a `limit()`.
+- Lists that are on the page as a whole: `DataTable` without pages adds its own search from 11 rows on; each shows 25 rows with page buttons (the search looks at all of them); put `<FindRows>` around any other `<table>` or `<ul>`. Rows that do not fit are hidden, not removed: what was typed or ticked in them is still sent.
 - Dates via one shared date input honouring the configured format; money via `MoneyInput` (right-aligned, 2dp on blur); percentages suffixed `%`.
 - Footer: sticky on long forms — ghost Cancel + primary Save (+ optional secondary Save & New). Dirty-guard per UI-4.
 
@@ -87,6 +91,15 @@ One shared contract, not per-page inventions:
 - Icons: Lucide only, `size-4` inline / `size-5` nav / `size-8` empty-state; always accompanied by text except in the row-actions trigger and top-bar (tooltipped).
 - `StatusBadge`: rounded-full, `text-xs font-medium px-2 py-0.5` — the only way a status renders.
 - Count badges (sidebar, tabs): `ml-auto`, muted bg, switch to accent when > 0 requires attention.
+
+### 7a. Guidance components (staff new to computers)
+
+- `<NextStep main others done>`: first thing on every document page. One sentence and one primary button for what happens next; the page has no other primary button.
+- `<MoreFields label fields errors>`: folds away fields most people skip. Opens by itself when one of its fields has an error.
+- `<UnsavedChanges when>`: on every full-page form; asks before leaving with unsaved typing.
+- `<QuickCustomer>`, `<CustomerSearch>`, `<CarPicker>`: add a customer or car without leaving the screen.
+- `StatusBadge` shows plain words from `STATUS_WORDS` (`posted` → *done*, `disputed` → *does not match*). Use `statusWord()` wherever a status is written as text. Never print the raw status.
+- Text: nothing smaller than `text-xs` (13px); `slate-500` is the lightest text colour on white. Do not fade words with `opacity-*`, and do not write labels in capitals.
 
 ## 8. Component change protocol
 

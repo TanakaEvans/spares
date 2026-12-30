@@ -3,377 +3,126 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ListQuery;
-use App\Models\Branch;
 use App\Models\Department;
 use App\Models\Employee;
-use App\Models\Role;
-use App\Models\User;
-use Illuminate\Database\QueryException;
+use App\Services\BranchContext;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 
+/**
+ * Staff records: job, pay and next of kin. Signing in is a separate matter, on
+ * People: a login made here would have needed a password somebody can guess.
+ */
 class EmployeeController extends Controller
 {
     use ListQuery;
-    public function index(Request $request)
+
+    public function index(Request $request): Response
     {
-        $query = $this->listApply(Employee::with(['branch', 'department', 'user.roles']), $request, [
-            'searchable' => ['first_name', 'last_name', 'employee_number', 'email', 'branch.name', 'department.name'],
-            'sortable' => [
-                'first_name' => 'first_name', 'last_name' => 'last_name',
-                'employee_number' => 'employee_number', 'status' => 'status',
-            ],
-            'defaultSort' => ['first_name' => 'asc'],
-        ]);
-
-        // Filter by branch
-        if ($request->branch_id) {
-            $query->where('branch_id', $request->branch_id);
-        }
-
-        // Filter by department
-        if ($request->department_id) {
-            $query->where('department_id', $request->department_id);
-        }
-
-        // Filter by status
-        if ($request->status) {
-            $query->where('status', $request->status);
-        }
-
-        $employees = $query->orderBy('first_name')->paginate(15)->withQueryString();
-
-        $branches = Branch::where('status', 'active')->get();
-        $departments = Department::where('status', 'active')->get();
+        $reach = app(BranchContext::class)->reachable();
 
         return Inertia::render('Admin/Employees/Index', [
-            'employees' => $employees,
-            'branches' => $branches,
-            'departments' => $departments,
-            'filters' => $this->listFilters($request, ['branch_id', 'department_id', 'status']),
+            'employees' => $this->listApply(
+                Employee::with(['branch:id,name', 'department:id,name', 'user:id,name'])
+                    ->when($reach !== null, fn ($q) => $q->whereIn('branch_id', $reach))
+                    ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('branch_id', $id))
+                    ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
+                $request,
+                ['searchable' => ['first_name', 'last_name', 'employee_number', 'phone', 'job_title', 'branch.name'],
+                    'sortable' => ['first_name' => 'first_name', 'employee_number' => 'employee_number', 'status' => 'status'], 'defaultSort' => ['first_name' => 'asc']]
+            )->pages(25)->withQueryString()->through(fn (Employee $e) => ['id' => $e->id, 'name' => $e->full_name, 'number' => $e->employee_number, 'job' => $e->job_title, 'phone' => $e->phone,
+                'branch' => $e->branch?->name, 'status' => $e->status, 'user_id' => $e->user_id]),
+            'branches' => app(BranchContext::class)->choices(),
+            'filters' => $this->listFilters($request, ['branch_id', 'status']),
         ]);
     }
 
-    public function create()
+    public function create(): Response
     {
-        $branches = Branch::with('departments')->where('status', 'active')->get();
-        $departments = Department::where('status', 'active')->get();
-        $roles = Role::orderBy('name')->get();
-
-        return Inertia::render('Admin/Employees/Create', [
-            'branches' => $branches,
-            'departments' => $departments,
-            'roles' => $roles,
-        ]);
+        return $this->form(null);
     }
 
-    public function store(Request $request)
+    public function show(Employee $employee): Response
     {
-        $validated = $request->validate([
-            'employee_number' => 'required|string|max:50|unique:employees,employee_number',
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'middle_name' => 'nullable|string|max:255',
-            'gender' => 'nullable|in:male,female,other',
-            'date_of_birth' => 'nullable|date',
-            'national_id' => 'nullable|string|max:50',
-            'email' => [
-                'nullable',
-                'email',
-                'max:255',
-                function ($attribute, $value, $fail) use ($request) {
-                    if ($request->boolean('create_user_account')) {
-                        if (empty($value)) {
-                            $fail('An email address is required when creating a system user account.');
-                        }
-                        if (User::where('email', $value)->exists()) {
-                            $fail('This email address is already associated with an existing system user account.');
-                        }
-                    }
-                },
-            ],
-            'phone' => 'nullable|string|max:50',
-            'alt_phone' => 'nullable|string|max:50',
-            'address' => 'nullable|string',
-            'city' => 'nullable|string|max:100',
-            'branch_id' => 'nullable|exists:branches,id',
-            'department_id' => 'nullable|exists:departments,id',
-            'job_title' => 'nullable|string|max:255',
-            'hire_date' => 'nullable|date',
-            'employment_type' => 'required|in:full_time,part_time,contract,intern',
-            'salary' => 'nullable|numeric|min:0',
-            'bank_name' => 'nullable|string|max:255',
-            'bank_account' => 'nullable|string|max:100',
-            'emergency_contact_name' => 'nullable|string|max:255',
-            'emergency_contact_phone' => 'nullable|string|max:50',
-            'status' => 'required|in:active,inactive,terminated,suspended',
-            // User account fields
-            'create_user_account' => 'boolean',
-            'role_ids' => 'nullable|array',
-            'role_ids.*' => 'exists:auth_roles,id',
-        ]);
-
-        DB::beginTransaction();
-
-        try {
-            $userId = null;
-
-            // Create user account if requested
-            if ($request->create_user_account) {
-                // Auto-generate credentials
-                $username = $validated['employee_number'];
-                $password = strtolower($validated['last_name']);
-
-                // check if username already exists
-                if (User::where('username', $username)->exists()) {
-                    throw new \Exception("Username '{$username}' already exists. Please ensure employee number is unique.");
-                }
-
-                $user = User::create([
-                    'name' => $validated['first_name'].' '.$validated['last_name'],
-                    'email' => $validated['email'],
-                    'username' => $username,
-                    'password' => Hash::make($password),
-                    'status' => 'active',
-                    'password_changed_at' => null, // null means they haven't changed it yet
-                    'password_expires_at' => now()->addMonths(5),
-                ]);
-
-                $userId = $user->id;
-
-                // Assign roles
-                if (! empty($request->role_ids)) {
-                    $user->roles()->sync($request->role_ids);
-                }
-            }
-
-            // Create employee
-            Employee::create([
-                'user_id' => $userId,
-                'branch_id' => $validated['branch_id'],
-                'department_id' => $validated['department_id'],
-                'employee_number' => $validated['employee_number'],
-                'first_name' => $validated['first_name'],
-                'last_name' => $validated['last_name'],
-                'middle_name' => $validated['middle_name'] ?? null,
-                'gender' => $validated['gender'] ?? null,
-                'date_of_birth' => $validated['date_of_birth'] ?? null,
-                'national_id' => $validated['national_id'] ?? null,
-                'email' => $validated['email'] ?? null,
-                'phone' => $validated['phone'] ?? null,
-                'alt_phone' => $validated['alt_phone'] ?? null,
-                'address' => $validated['address'] ?? null,
-                'city' => $validated['city'] ?? null,
-                'job_title' => $validated['job_title'] ?? null,
-                'hire_date' => $validated['hire_date'] ?? null,
-                'employment_type' => $validated['employment_type'],
-                'salary' => $validated['salary'] ?? null,
-                'bank_name' => $validated['bank_name'] ?? null,
-                'bank_account' => $validated['bank_account'] ?? null,
-                'emergency_contact_name' => $validated['emergency_contact_name'] ?? null,
-                'emergency_contact_phone' => $validated['emergency_contact_phone'] ?? null,
-                'status' => $validated['status'],
-            ]);
-
-            DB::commit();
-
-            return redirect()->route('admin.employees.index')
-                ->with('success', 'Employee created successfully.');
-
-        } catch (QueryException $e) {
-            DB::rollBack();
-            if ($e->errorInfo[1] == 1062) {
-                // Determine which key caused the duplicate
-                if (str_contains($e->getMessage(), 'auth_users_email_unique')) {
-                    return redirect()->back()
-                        ->with('error', 'The email address is already in use by another user account.')
-                        ->withInput();
-                }
-                if (str_contains($e->getMessage(), 'employees_employee_number_unique')) {
-                    return redirect()->back()
-                        ->with('error', 'The employee number is already in use.')
-                        ->withInput();
-                }
-            }
-
-            return redirect()->back()
-                ->with('error', 'Database error: '.$e->getMessage())
-                ->withInput();
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return redirect()->back()
-                ->with('error', 'Error creating employee: '.$e->getMessage())
-                ->withInput();
-        }
+        return $this->form($employee);
     }
 
-    public function show(Employee $employee)
+    public function edit(Employee $employee): RedirectResponse
     {
-        $employee->load(['branch', 'department', 'user.roles']);
-
-        return Inertia::render('Admin/Employees/Show', [
-            'employee' => $employee,
-        ]);
+        return redirect()->route('admin.employees.show', $employee);
     }
 
-    public function edit(Employee $employee)
+    public function store(Request $request): RedirectResponse
     {
-        $employee->load(['user.roles']);
-        $branches = Branch::with('departments')->where('status', 'active')->get();
-        $departments = Department::where('status', 'active')->get();
-        $roles = Role::orderBy('name')->get();
+        $employee = Employee::create($this->validated($request));
 
-        return Inertia::render('Admin/Employees/Edit', [
-            'employee' => $employee,
-            'branches' => $branches,
-            'departments' => $departments,
-            'roles' => $roles,
-        ]);
+        return redirect()->route('admin.employees.show', $employee)->with('success', "{$employee->full_name} was added.");
     }
 
-    public function update(Request $request, Employee $employee)
+    public function update(Request $request, Employee $employee): RedirectResponse
     {
-        $validated = $request->validate([
-            'employee_number' => 'required|string|max:50|unique:employees,employee_number,'.$employee->id,
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'middle_name' => 'nullable|string|max:255',
-            'gender' => 'nullable|in:male,female,other',
-            'date_of_birth' => 'nullable|date',
-            'national_id' => 'nullable|string|max:50',
-            'email' => 'nullable|email|max:255',
-            'phone' => 'nullable|string|max:50',
-            'alt_phone' => 'nullable|string|max:50',
-            'address' => 'nullable|string',
-            'city' => 'nullable|string|max:100',
-            'branch_id' => 'nullable|exists:branches,id',
-            'department_id' => 'nullable|exists:departments,id',
-            'job_title' => 'nullable|string|max:255',
-            'hire_date' => 'nullable|date',
-            'employment_type' => 'required|in:full_time,part_time,contract,intern',
-            'salary' => 'nullable|numeric|min:0',
-            'bank_name' => 'nullable|string|max:255',
-            'bank_account' => 'nullable|string|max:100',
-            'emergency_contact_name' => 'nullable|string|max:255',
-            'emergency_contact_phone' => 'nullable|string|max:50',
-            'status' => 'required|in:active,inactive,terminated,suspended',
-        ]);
+        $this->here($employee);
+        $employee->update($this->validated($request, $employee));
 
-        $employee->update($validated);
+        return back()->with('success', "{$employee->full_name} was saved.");
+    }
 
-        // Update user name if linked
-        if ($employee->user) {
-            $employee->user->update([
-                'name' => $validated['first_name'].' '.$validated['last_name'],
-                'email' => $validated['email'],
-            ]);
+    /** Somebody who left keeps their record; it is only marked. */
+    public function toggleStatus(Employee $employee): RedirectResponse
+    {
+        $this->here($employee);
+        $employee->update(['status' => $employee->status === 'active' ? 'inactive' : 'active']);
+
+        return back()->with('success', "{$employee->full_name} is now ".($employee->status === 'active' ? 'working here.' : 'marked as left.').($employee->user_id && $employee->status !== 'active' ? ' Their login still works: switch it off on People.' : ''));
+    }
+
+    public function createUserAccount(Employee $employee): RedirectResponse
+    {
+        return $employee->user_id
+            ? redirect()->route('auth.users.show', $employee->user_id)
+            : redirect()->route('auth.users.create', ['employee' => $employee->id]);
+    }
+
+    private function form(?Employee $employee): Response
+    {
+        if ($employee) {
+            $this->here($employee);
         }
 
-        return redirect()->route('admin.employees.index')
-            ->with('success', 'Employee updated successfully.');
-    }
-
-    public function destroy(Employee $employee)
-    {
-        DB::beginTransaction();
-
-        try {
-            // If employee has a linked user, decide what to do
-            if ($employee->user) {
-                // Option: Deactivate user instead of deleting
-                $employee->user->update(['status' => 'inactive']);
-            }
-
-            $employee->delete();
-
-            DB::commit();
-
-            return redirect()->route('admin.employees.index')
-                ->with('success', 'Employee deleted successfully.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return redirect()->back()
-                ->with('error', 'Error deleting employee: '.$e->getMessage());
-        }
-    }
-
-    public function toggleStatus(Employee $employee)
-    {
-        $newStatus = $employee->status === 'active' ? 'inactive' : 'active';
-        $employee->update(['status' => $newStatus]);
-
-        // Update linked user status as well
-        if ($employee->user) {
-            $employee->user->update(['status' => $newStatus]);
-        }
-
-        return redirect()->back()
-            ->with('success', 'Employee status updated successfully.');
-    }
-
-    public function createUserAccount(Employee $employee)
-    {
-        if ($employee->user_id) {
-            return redirect()->back()
-                ->with('error', 'Employee already has a user account.');
-        }
-
-        $roles = Role::orderBy('name')->get();
-
-        return Inertia::render('Admin/Employees/CreateUserAccount', [
-            'employee' => $employee,
-            'roles' => $roles,
+        return Inertia::render('Admin/Employees/Form', [
+            'employee' => $employee ? collect($employee->only(array_keys($this->rules($employee))))->merge(['id' => $employee->id, 'user_id' => $employee->user_id,
+                'hire_date' => $employee->hire_date ? Carbon::parse($employee->hire_date)->toDateString() : null]) : null,
+            'number' => $employee ? null : 'E'.str_pad((string) ((int) Employee::max('id') + 1), 3, '0', STR_PAD_LEFT),
+            'branches' => app(BranchContext::class)->choices(),
+            'departments' => Department::where('status', 'active')->orderBy('name')->get(['id', 'name', 'branch_id']),
         ]);
     }
 
-    public function storeUserAccount(Request $request, Employee $employee)
+    private function here(Employee $employee): void
     {
-        if ($employee->user_id) {
-            return redirect()->back()
-                ->with('error', 'Employee already has a user account.');
-        }
+        $reach = app(BranchContext::class)->reachable();
+        abort_if($reach !== null && ! in_array($employee->branch_id, $reach, true), 403);
+    }
 
-        $validated = $request->validate([
-            'username' => 'required|string|max:255|unique:auth_users,username',
-            'password' => 'required|string|min:8',
-            'role_ids' => 'nullable|array',
-            'role_ids.*' => 'exists:auth_roles,id',
-        ]);
+    private function validated(Request $request, ?Employee $employee = null): array
+    {
+        return $request->validate($this->rules($employee));
+    }
 
-        DB::beginTransaction();
-
-        try {
-            $user = User::create([
-                'name' => $employee->full_name,
-                'email' => $employee->email,
-                'username' => $validated['username'],
-                'password' => Hash::make($validated['password']),
-                'status' => 'active',
-            ]);
-
-            // Assign roles
-            if (! empty($request->role_ids)) {
-                $user->roles()->sync($request->role_ids);
-            }
-
-            $employee->update(['user_id' => $user->id]);
-
-            DB::commit();
-
-            return redirect()->route('admin.employees.show', $employee)
-                ->with('success', 'User account created successfully.');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return redirect()->back()
-                ->with('error', 'Error creating user account: '.$e->getMessage())
-                ->withInput();
-        }
+    private function rules(?Employee $employee): array
+    {
+        return [
+            'employee_number' => ['required', 'string', 'max:50', Rule::unique('employees')->ignore($employee)],
+            'first_name' => ['required', 'string', 'max:255'], 'last_name' => ['required', 'string', 'max:255'],
+            'national_id' => ['nullable', 'string', 'max:50'], 'phone' => ['nullable', 'string', 'max:50'], 'email' => ['nullable', 'email', 'max:255'], 'address' => ['nullable', 'string', 'max:500'],
+            'branch_id' => ['required', 'exists:branches,id'], 'department_id' => ['nullable', 'exists:departments,id'], 'job_title' => ['nullable', 'string', 'max:255'],
+            'hire_date' => ['nullable', 'date'], 'employment_type' => ['required', 'in:full_time,part_time,contract,intern'], 'salary' => ['nullable', 'numeric', 'min:0'],
+            'bank_name' => ['nullable', 'string', 'max:255'], 'bank_account' => ['nullable', 'string', 'max:100'],
+            'emergency_contact_name' => ['nullable', 'string', 'max:255'], 'emergency_contact_phone' => ['nullable', 'string', 'max:50'],
+        ];
     }
 }

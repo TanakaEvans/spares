@@ -6,6 +6,7 @@ import DataTable from '@/Components/DataTable';
 import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function PriceListsIndex({ priceLists, unpricedCount, filters = {} }) {
@@ -24,7 +25,7 @@ export default function PriceListsIndex({ priceLists, unpricedCount, filters = {
         <ModuleLayout
             navConfig={navConfig}
             title="Price Lists"
-            breadcrumbs={[{ label: 'Sales & POS', href: route('modules.show', 'sales') }, { label: 'Price Lists' }]}
+            breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Price Lists' }]}
         >
             <Head title="Price Lists" />
 
@@ -66,7 +67,7 @@ export default function PriceListsIndex({ priceLists, unpricedCount, filters = {
                 </div>
 
                 <form onSubmit={submit} className="rounded-xl border border-slate-100 bg-white p-5 space-y-4 h-fit">
-                    <h2 className="text-sm font-semibold text-slate-700">New price list</h2>
+                    <h2 className="text-base font-semibold text-slate-900">New price list</h2>
                     <div className="space-y-1">
                         <label htmlFor="pl-name" className="block text-sm font-medium text-slate-700">Name</label>
                         <input id="pl-name" value={data.name} onChange={(e) => setData('name', e.target.value)} className={input} placeholder="e.g. Wholesale" />
@@ -74,11 +75,11 @@ export default function PriceListsIndex({ priceLists, unpricedCount, filters = {
                     </div>
                     <div className="space-y-1">
                         <label htmlFor="pl-type" className="block text-sm font-medium text-slate-700">Type</label>
-                        <select id="pl-type" value={data.type} onChange={(e) => setData('type', e.target.value)} className={input}>
+                        <Select id="pl-type" value={data.type} onChange={(e) => setData('type', e.target.value)} className={input}>
                             {['retail', 'trade', 'wholesale', 'custom'].map((t) => <option key={t} value={t}>{t}</option>)}
-                        </select>
+                        </Select>
                     </div>
-                    <button type="submit" disabled={processing || !data.name} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">
+                    <button type="submit" disabled={processing || !data.name} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40">
                         <Plus className="w-4 h-4" />
                         Create
                     </button>

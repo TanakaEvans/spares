@@ -90,8 +90,8 @@ class LabelService
     public function forGrn(GoodsReceivedNote $grn, Branch $branch): array
     {
         $grn->loadMissing('lines.part');
-        $lines = $grn->lines->filter(fn ($l) => $l->part && (float) $l->qty_received > 0);
-        $qty = $lines->groupBy('part_id')->map(fn ($g) => (int) ceil($g->sum(fn ($l) => (float) $l->qty_received)));
+        $lines = $grn->lines->filter(fn ($l) => $l->part && $l->accepted() > 0);
+        $qty = $lines->groupBy('part_id')->map(fn ($g) => (int) ceil($g->sum(fn ($l) => $l->accepted() * (float) ($l->poLine?->buy_factor ?? 1))));
 
         return $this->forParts($lines->pluck('part')->unique('id'), $branch, fn (Part $p) => $qty[$p->id] ?? 1);
     }
@@ -107,15 +107,15 @@ class LabelService
         return $this->forParts($parts, $branch);
     }
 
-    /** Selling price incl. VAT, exactly as the till would charge one unit. */
+    /** Selling price incl. VAT of one unit. Without specials: the label is still on the shelf when they are over. */
     public function priceIncl(Part $part, Branch $branch): array
     {
-        $resolved = $this->pricing->resolve($part, null, $branch->id);
+        $resolved = $this->pricing->resolve($part, null, $branch->id, withSpecials: false);
         if ($resolved['price'] === null) {
             return ['incl' => null, 'source' => 'none'];
         }
 
-        return ['incl' => $this->pricing->computeLine(1, $resolved['price'], 0)['line_total_incl'], 'source' => $resolved['source']];
+        return ['incl' => $this->pricing->computeLine(1, $resolved['price'], 0, $this->pricing->rateFor($part->id))['line_total_incl'], 'source' => $resolved['source']];
     }
 
     // ── Formats & geometry ───────────────────────────────────────────────

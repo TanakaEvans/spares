@@ -1,10 +1,10 @@
 import { Head, useForm } from '@inertiajs/react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/suppliers';
+import navConfig from '@/nav/purchasing';
 import SupplierForm from './SupplierForm';
 
 export default function SupplierEdit({ supplier, currencies }) {
-    const { data, setData, patch, processing, errors } = useForm({
+    const { data, setData, patch, processing, errors, isDirty } = useForm({
         ...supplier,
         trading_name: supplier.trading_name ?? '',
         tax_number: supplier.tax_number ?? '',
@@ -38,7 +38,7 @@ export default function SupplierEdit({ supplier, currencies }) {
             <div className="max-w-4xl">
                 <SupplierForm
                     data={data} setData={setData} errors={errors} currencies={currencies}
-                    processing={processing} submitLabel="Save Changes"
+                    processing={processing} isDirty={isDirty} submitLabel="Save Changes"
                     onSubmit={(e) => { e.preventDefault(); patch(route('suppliers.update', supplier.id)); }}
                 />
             </div>

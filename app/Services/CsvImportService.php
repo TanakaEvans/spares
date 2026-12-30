@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
@@ -94,11 +95,6 @@ class CsvImportService
      */
     public function import(string $file, array $map, callable $persist): array
     {
-        return PartWords::together(fn () => $this->load($file, $map, $persist));
-    }
-
-    private function load(string $file, array $map, callable $persist): array
-    {
         $handle = fopen($file, 'r');
         if ($handle === false) {
             return ['created' => 0, 'updated' => 0, 'skipped' => 0, 'errors' => [['row' => 0, 'message' => 'Could not open the uploaded file.']]];
@@ -110,6 +106,9 @@ class CsvImportService
 
         while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
             $line++;
+            if ($line % 100 === 0) {
+                Background::step($line - 1, $of ??= $this->lines($file));
+            }
             if ($row === [null] || array_filter($row, fn ($c) => trim((string) $c) !== '') === []) {
                 continue; // blank line
             }
@@ -138,6 +137,39 @@ class CsvImportService
         fclose($handle);
 
         return $result;
+    }
+
+    private function lines(string $file): int
+    {
+        $all = new \SplFileObject($file);
+        $all->seek(PHP_INT_MAX);
+
+        return $all->key();
+    }
+
+    /**
+     * Guess a column for every field. A column serves one field only, and exact
+     * names go first; else "Cost Price (excl VAT)" would also become the selling
+     * price of a sheet that has none.
+     *
+     * @param  array<string, array{label?:string,keywords:list<string>,not?:list<string>}>  $fields  "not" = words that rule a column out
+     * @return array<string, ?int>
+     */
+    public function guessAll(array $header, array $fields): array
+    {
+        $found = array_fill_keys(array_keys($fields), null);
+        foreach ([true, false] as $exact) {
+            foreach ($fields as $key => $field) {
+                if ($found[$key] !== null) {
+                    continue;
+                }
+                $free = array_filter($header, fn ($name, $i) => ! in_array($i, $found, true)
+                    && ($exact || ! Str::contains(mb_strtolower((string) $name), $field['not'] ?? [])), ARRAY_FILTER_USE_BOTH);
+                $found[$key] = $this->guess($free, $exact ? [] : $field['keywords'], $field['label'] ?? null, $key);
+            }
+        }
+
+        return $found;
     }
 
     /**

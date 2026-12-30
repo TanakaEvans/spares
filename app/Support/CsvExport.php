@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\HideCost;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -16,6 +17,7 @@ class CsvExport
      */
     public static function download(string $filename, array $headers, iterable $rows): StreamedResponse
     {
+        [$headers, $rows] = HideCost::columns($headers, $rows);
         $filename = str_ends_with(strtolower($filename), '.csv') ? $filename : "{$filename}.csv";
 
         return response()->streamDownload(function () use ($headers, $rows) {

@@ -13,4 +13,4 @@ The **audit trail** is the system's memory of who changed what. Every supervisor
 - *Who gave the Cashier role access to journals?* Filter action `role.permissions_changed`.
 
 ## Related
-- [Roles & permissions](route:auth.roles.index) · [Configuration Centre](route:admin.settings.index) · [System Health](route:admin.health)
+- [Roles & permissions](route:auth.roles.index) · [Business rules](route:admin.settings.index) · [System check](route:admin.health)

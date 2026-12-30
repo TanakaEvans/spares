@@ -1,7 +1,10 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useCan } from '@/lib/can';
 import AdminLayout from '@/Layouts/AdminLayout';
+import Select from '@/Components/Select';
 
 export default function DepartmentCreate({ auth, branches, employees = [] }) {
+    const { can } = useCan();
     const { data, setData, post, processing, errors } = useForm({
         branch_id: branches[0]?.id || '',
         name: '',
@@ -9,6 +12,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
         description: '',
         head_id: '',
         status: 'active',
+        work: '',
     });
 
     const handleSubmit = (e) => {
@@ -29,7 +33,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                     >
                         ← Back to Departments
                     </Link>
-                    <h2 className="text-2xl font-bold text-gray-900">Create New Department</h2>
+                    <h2 className="text-2xl font-semibold text-gray-900">Create New Department</h2>
                 </div>
 
                 {/* Form */}
@@ -41,7 +45,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Branch *
                                 </label>
-                                <select
+                                <Select
                                     value={data.branch_id}
                                     onChange={(e) => setData('branch_id', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -53,7 +57,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                             {branch.name} {branch.company && `(${branch.company.name})`}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                                 {errors.branch_id && <p className="mt-1 text-sm text-red-600">{errors.branch_id}</p>}
                             </div>
 
@@ -62,7 +66,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Status *
                                 </label>
-                                <select
+                                <Select
                                     value={data.status}
                                     onChange={(e) => setData('status', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -70,8 +74,17 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                 >
                                     <option value="active">Active</option>
                                     <option value="inactive">Inactive</option>
-                                </select>
+                                </Select>
                             </div>
+
+                            {/* What its lines in the books are */}
+                            {can('finance.reports.departments') && <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="work">What is it in the books?</label>
+                                <Select id="work" value={data.work} onChange={(e) => setData('work', e.target.value)} className="w-full px-4 py-2 border border-gray-300 rounded-lg">
+                                    <option value="">Chosen by hand</option><option value="counter">The counter: sales of parts</option><option value="workshop">The workshop: jobs and labour</option>
+                                </Select>
+                                {errors.work && <p className="mt-1 text-sm text-red-600">{errors.work}</p>}
+                            </div>}
 
                             {/* Department Name */}
                             <div>
@@ -109,7 +122,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Department Head
                                 </label>
-                                <select
+                                <Select
                                     value={data.head_id}
                                     onChange={(e) => setData('head_id', e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -120,7 +133,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                                             {emp.first_name} {emp.last_name} - {emp.job_title || 'No Title'}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                                 {employees.length === 0 && (
                                     <p className="mt-1 text-sm text-gray-500">Create employees first to assign a department head.</p>
                                 )}
@@ -153,7 +166,7 @@ export default function DepartmentCreate({ auth, branches, employees = [] }) {
                             <button
                                 type="submit"
                                 disabled={processing}
-                                className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
+                                className="px-6 py-2.5 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition-colors disabled:opacity-50"
                             >
                                 {processing ? 'Creating...' : 'Create Department'}
                             </button>

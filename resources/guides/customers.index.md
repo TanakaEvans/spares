@@ -11,4 +11,4 @@ Every customer — walk-in cash, individuals, businesses, fleets and dealers. Op
 - The seeded **Cash Customer** is the walk-in fallback and can't buy on account or be held.
 
 ## Related
-- [Customer Groups](route:customers.groups.index) · [Point of Sale](route:sales.pos) · [Tax Invoices](route:sales.invoices.index)
+- [Customer Groups](route:customers.groups.index) · [Counter sale](route:sales.pos) · [Tax Invoices](route:sales.invoices.index)

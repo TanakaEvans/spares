@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Finance;
 
+use App\Exceptions\DomainException;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
+use App\Models\Expense;
 use App\Models\Supplier;
-use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
 use App\Services\ApPaymentService;
+use App\Services\BranchContext;
+use App\Services\Companies;
+use App\Services\WeOweService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +29,7 @@ class PaymentController extends Controller
     private function paymentsQuery(Request $request): Builder
     {
         return $this->listApply(
-            SupplierPayment::with('supplier:id,name')
+            SupplierPayment::seen()->with('supplier:id,name')
                 ->when($request->string('method')->toString(), fn ($q, $m) => $q->where('method', $m)),
             $request,
             [
@@ -43,7 +47,7 @@ class PaymentController extends Controller
     /** The filtered payment list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->paymentsQuery($request)->limit(5000)->get()->map(fn (SupplierPayment $p) => [
+        $rows = new ListRows($this->paymentsQuery($request), fn (SupplierPayment $p) => [
             $p->payment_number, $p->payment_date->toDateString(), $p->supplier?->name,
             ucwords(str_replace('_', ' ', $p->method)),
             number_format((float) $p->amount, 2, '.', ''),
@@ -51,7 +55,7 @@ class PaymentController extends Controller
             $p->reference ?? '—', $p->batch_ref ?? '—',
         ]);
 
-        return ListExport::respond($request, 'supplier-payments', 'Supplier Payments',
+        return ListExport::respond($request, 'supplier-payments', 'Pay suppliers',
             ['Payment No', 'Date', 'Supplier', 'Method', 'Amount', 'Allocated', 'Reference', 'Batch'], $rows);
     }
 
@@ -61,7 +65,7 @@ class PaymentController extends Controller
 
         return Inertia::render('Finance/Payments/Index', [
             'payments' => $this->paymentsQuery($request)
-                ->paginate(15)
+                ->pages(15)
                 ->through(fn (SupplierPayment $p) => [
                     'id' => $p->id,
                     'payment_number' => $p->payment_number,
@@ -69,6 +73,7 @@ class PaymentController extends Controller
                     'supplier_id' => $p->supplier_id,
                     'payment_date' => $p->payment_date->toDateString(),
                     'method' => $p->method,
+                    'paid' => $p->paidIn(),
                     'amount' => (float) $p->amount,
                     'batch_ref' => $p->batch_ref,
                 ]),
@@ -84,7 +89,7 @@ class PaymentController extends Controller
             'branch:id,name',
             'paidBy:id,name',
             'journal:id,journal_number',
-            'allocations.invoice:id,invoice_number,supplier_ref,invoice_date,total,status',
+            'allocations.payable',
         ]);
 
         return Inertia::render('Finance/Payments/Show', [
@@ -93,6 +98,7 @@ class PaymentController extends Controller
                 'payment_number' => $payment->payment_number,
                 'payment_date' => $payment->payment_date->toDateString(),
                 'method' => $payment->method,
+                'paid' => $payment->paidIn(),
                 'amount' => (float) $payment->amount,
                 'allocated' => (float) $payment->allocated,
                 'unallocated' => round((float) $payment->amount - (float) $payment->allocated, 2),
@@ -111,20 +117,22 @@ class PaymentController extends Controller
                 'allocations' => $payment->allocations->map(fn ($a) => [
                     'id' => $a->id,
                     'supplier_invoice_id' => $a->supplier_invoice_id,
-                    'invoice_number' => $a->invoice?->invoice_number,
-                    'supplier_ref' => $a->invoice?->supplier_ref,
-                    'invoice_date' => $a->invoice?->invoice_date?->toDateString(),
-                    'invoice_total' => (float) ($a->invoice?->total ?? 0),
+                    'expense_id' => $a->payable instanceof Expense ? $a->payable_id : null,
+                    'invoice_number' => $a->payable?->invoice_number ?? $a->payable?->expense_number,
+                    'supplier_ref' => $a->payable?->supplier_ref ?? $a->payable?->reference,
+                    'invoice_date' => ($a->payable?->invoice_date ?? $a->payable?->expense_date)?->toDateString(),
+                    'invoice_total' => (float) ($a->payable?->total ?? 0),
                     'amount' => (float) $a->amount,
                 ])->values(),
             ],
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         return Inertia::render('Finance/Payments/Create', [
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
+            'preselected' => $request->integer('supplier_id') ?: null,
         ]);
     }
 
@@ -136,7 +144,7 @@ class PaymentController extends Controller
             return response()->json([
                 'supplier' => $supplier->only(['id', 'name', 'supplier_number']),
                 'ap_balance' => $supplier->apBalance(),
-                'open_invoices' => $ap->openInvoices($supplier),
+                'open_invoices' => $ap->openInvoices($supplier, app(Companies::class)->around($request->integer('branch_id') ?: app(BranchContext::class)->current()->id)),
             ]);
         }
 
@@ -159,11 +167,14 @@ class PaymentController extends Controller
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'branch_id' => ['required', 'exists:branches,id'],
             'payment_date' => ['required', 'date'],
-            'method' => ['required', 'in:eft,cash,cheque,bank_transfer'],
+            'method' => ['required', 'in:eft,cash,cheque,bank_transfer,card'],
+            'way' => ['nullable', 'integer', 'required_if:method,card'],
+            'amount_fc' => ['nullable', 'numeric', 'gt:0'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'reference' => ['nullable', 'string', 'max:100'],
             'allocations' => ['nullable', 'array'],
-            'allocations.*.supplier_invoice_id' => ['required', 'exists:supplier_invoices,id'],
+            'allocations.*.supplier_invoice_id' => ['required_without:allocations.*.expense_id', 'exists:supplier_invoices,id'],
+            'allocations.*.expense_id' => ['nullable', 'exists:expenses,id'],
             'allocations.*.amount' => ['required', 'numeric', 'gt:0'],
         ]);
 
@@ -177,38 +188,31 @@ class PaymentController extends Controller
                 $data['reference'] ?? null,
                 $data['payment_date'],
                 $request->user()->id,
+                paidWith: array_filter(['way' => $data['way'] ?? null, 'amount_fc' => $data['amount_fc'] ?? null]),
             );
+        } catch (DomainException $e) {
+            return back()->withErrors(['payment' => $e->userMessage()]);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['payment' => $e->getMessage()]);
         }
 
         return redirect()->route('finance.payments.index')
-            ->with('success', "Payment {$payment->payment_number} posted.");
+            ->with('success', "Payment {$payment->payment_number} saved.");
     }
 
     // ── Payment run ──────────────────────────────────────────────────────
 
     public function runIndex(Request $request, ApPaymentService $ap): Response
     {
-        $due = SupplierInvoice::where('status', 'posted')
-            ->with('supplier:id,name')
-            ->orderBy('due_date')
-            ->get()
-            ->map(fn (SupplierInvoice $inv) => [
-                'id' => $inv->id,
-                'invoice_number' => $inv->invoice_number,
-                'supplier' => $inv->supplier?->name,
-                'supplier_id' => $inv->supplier_id,
-                'invoice_date' => $inv->invoice_date->toDateString(),
-                'due_date' => $inv->due_date?->toDateString(),
-                'outstanding' => $ap->invoiceOutstanding($inv->id),
-            ])
-            ->filter(fn ($r) => $r['outstanding'] > 0.005)
-            ->values();
+        $items = app(WeOweService::class)->items(app(BranchContext::class)->seen());
+        $names = Supplier::withTrashed()->whereIn('id', $items->pluck('supplier_id'))->pluck('name', 'id');
+        $due = $items->map(fn (array $i) => ['key' => "{$i['kind']}-{$i['id']}", 'kind' => $i['kind'], 'id' => $i['id'], 'invoice_number' => $i['number'], 'what' => $i['what'],
+            'supplier' => $names[$i['supplier_id']] ?? null, 'supplier_id' => $i['supplier_id'], 'due_date' => $i['due'], 'outstanding' => $i['owing']])->values();
 
         return Inertia::render('Finance/PaymentRun/Index', [
             'dueInvoices' => $due,
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
+            'preselected' => $request->integer('supplier_id') ?: null,
         ]);
     }
 
@@ -217,17 +221,19 @@ class PaymentController extends Controller
         $data = $request->validate([
             'branch_id' => ['required', 'exists:branches,id'],
             'method' => ['required', 'in:eft,cash,cheque,bank_transfer'],
-            'invoice_ids' => ['required', 'array', 'min:1'],
+            'invoice_ids' => ['required_without:bill_ids', 'array'],
             'invoice_ids.*' => ['integer', 'exists:supplier_invoices,id'],
+            'bill_ids' => ['array'],
+            'bill_ids.*' => ['integer', 'exists:expenses,id'],
         ]);
 
         try {
-            $result = $ap->runBatch($data['invoice_ids'], $data['branch_id'], $data['method'], $request->user()->id);
+            $result = $ap->runBatch($data['invoice_ids'] ?? [], $data['branch_id'], $data['method'], $request->user()->id, $data['bill_ids'] ?? []);
         } catch (\InvalidArgumentException $e) {
             return back()->withErrors(['run' => $e->getMessage()]);
         }
 
         return redirect()->route('finance.payments.index')
-            ->with('success', count($result['payments'])." payment(s) posted under batch {$result['batch_ref']}.");
+            ->with('success', count($result['payments'])." payment(s) saved. Batch {$result['batch_ref']}.");
     }
 }

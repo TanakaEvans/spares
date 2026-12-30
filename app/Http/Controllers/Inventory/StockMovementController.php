@@ -2,26 +2,40 @@
 
 namespace App\Http\Controllers\Inventory;
 
+use App\Exceptions\ApprovalNeededException;
+use App\Exceptions\InsufficientStockException;
+use App\Exceptions\DomainException;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\ApprovedSupplier;
 use App\Models\Branch;
 use App\Models\GlJournal;
+use App\Models\Part;
 use App\Models\StockAdjustment;
 use App\Models\StockLedgerEntry;
 use App\Models\StockLevel;
 use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Services\ApprovalService;
+use App\Services\BranchContext;
+use App\Services\BusinessRules;
+use App\Services\Companies;
+use App\Services\FeatureService;
+use App\Services\PlaceOrder;
 use App\Services\ReorderService;
+use App\Services\SisterCompanies;
 use App\Services\StockMovementService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
+use InvalidArgumentException;
 
 /**
  * Adjustments, transfers and the reorder report (Modules 1.2/1.5).
@@ -35,7 +49,7 @@ class StockMovementController extends Controller
     private function adjustmentsQuery(Request $request): Builder
     {
         return $this->listApply(
-            StockAdjustment::with('branch:id,name', 'lines.part:id,part_number')
+            StockAdjustment::seen()->with('branch:id,name', 'lines.part:id,part_number')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s))
                 ->when($request->string('reason')->toString(), fn ($q, $s) => $q->where('reason_code', $s))
                 ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('branch_id', $id)),
@@ -55,7 +69,7 @@ class StockMovementController extends Controller
     /** The filtered adjustment list as CSV or branded PDF (same filters as the grid). */
     public function exportAdjustments(Request $request): HttpResponse
     {
-        $rows = $this->adjustmentsQuery($request)->limit(5000)->get()->map(fn (StockAdjustment $a) => [
+        $rows = new ListRows($this->adjustmentsQuery($request), fn (StockAdjustment $a) => [
             $a->adjustment_number, $a->branch?->name,
             ucwords(str_replace('_', ' ', $a->reason_code)),
             ucfirst($a->status),
@@ -63,15 +77,15 @@ class StockMovementController extends Controller
             $a->lines->count(),
         ]);
 
-        return ListExport::respond($request, 'stock-adjustments', 'Stock Adjustments',
-            ['Adjustment No', 'Branch', 'Reason', 'Status', 'Created', 'Posted', 'Lines'], $rows);
+        return ListExport::respond($request, 'stock-adjustments', 'Correct a quantity',
+            ['Correction No', 'Branch', 'Reason', 'Status', 'Created', 'Posted', 'Lines'], $rows);
     }
 
     public function adjustments(Request $request): Response
     {
         return Inertia::render('Inventory/Adjustments/Index', [
             'adjustments' => $this->adjustmentsQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->through(fn (StockAdjustment $a) => [
                     'id' => $a->id,
                     'adjustment_number' => $a->adjustment_number,
@@ -87,7 +101,7 @@ class StockMovementController extends Controller
                         'qty' => (float) $l->qty,
                     ])->values(),
                 ]),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'filters' => $this->listFilters($request, ['status', 'reason', 'branch_id']),
         ]);
     }
@@ -138,7 +152,7 @@ class StockMovementController extends Controller
     {
         $data = $request->validate([
             'branch_id' => ['required', 'exists:branches,id'],
-            'reason_code' => ['required', 'in:damage,write_off,correction,found,theft,expiry'],
+            'reason_code' => ['required', 'in:opening,damage,write_off,correction,found,theft,expiry'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.part_id' => ['required', 'exists:parts,id'],
@@ -146,17 +160,40 @@ class StockMovementController extends Controller
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_cost' => ['nullable', 'numeric', 'gte:0', 'required_if:lines.*.direction,in'],
         ]);
+        if ($data['reason_code'] === 'opening') {
+            foreach ($data['lines'] as $line) {
+                if ($line['direction'] !== 'in' || (float) $line['unit_cost'] <= 0) {
+                    return back()->withErrors(['lines' => 'Stock you already had can only be put in, and every part needs its cost.']);
+                }
+            }
+        }
 
-        $adjustment = $service->postAdjustment(
-            (int) $data['branch_id'],
-            $data['reason_code'],
-            $data['lines'],
-            $data['notes'] ?? null,
-            $request->user()->id,
-        );
+        $rules = app(BusinessRules::class);
+        $user = $request->user();
+        try {
+            $adjustment = DB::transaction(function () use ($service, $data, $rules, $user) {
+                $adjustment = $service->postAdjustment((int) $data['branch_id'], $data['reason_code'], $data['lines'], $data['notes'] ?? null, $user->id);
+                $value = round((float) $adjustment->lines->sum(fn ($l) => (float) $l->qty * (float) $l->unit_cost), 2);
+                if ($rules->over('stock_correction', $value, (int) $data['branch_id']) && ! $rules->passes($user, 'stock_correction', $value, (int) $data['branch_id'])) {
+                    throw new ApprovalNeededException('stock_correction', $value, 'This correction waits for approval.');
+                }
+
+                return $adjustment;
+            });
+        } catch (InsufficientStockException $e) {
+            return back()->withErrors(['lines' => Part::find($e->context()['part_id'])?->part_number.': '.$e->userMessage()]);
+        } catch (ApprovalNeededException $e) {
+            // Nothing was changed; it is done the moment somebody approves.
+            $parts = Part::whereIn('id', array_column($data['lines'], 'part_id'))->pluck('part_number')->take(3)->join(', ');
+            app(ApprovalService::class)->ask('stock_correction', (int) $data['branch_id'], "Stock correction: {$parts}", $e->amount, $user, null,
+                ['reason_code' => $data['reason_code'], 'lines' => $data['lines'], 'notes' => $data['notes'] ?? null]);
+
+            return redirect()->route('inventory.adjustments.index')
+                ->with('warning', 'This correction is large, so it waits for approval. Stock has not changed yet. You will get a message.');
+        }
 
         return redirect()->route('inventory.adjustments.index')
-            ->with('success', "Adjustment {$adjustment->adjustment_number} posted — stock and GL updated.");
+            ->with('success', "Correction {$adjustment->adjustment_number} saved. Stock is up to date.");
     }
 
     // ── Transfers ────────────────────────────────────────────────────────
@@ -164,7 +201,7 @@ class StockMovementController extends Controller
     private function transfersQuery(Request $request): Builder
     {
         return $this->listApply(
-            StockTransfer::with('fromBranch:id,name', 'toBranch:id,name', 'lines.part:id,part_number')
+            StockTransfer::seen()->with('fromBranch:id,name', 'toBranch:id,name', 'lines.part:id,part_number')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
             $request,
             [
@@ -182,7 +219,7 @@ class StockMovementController extends Controller
     /** The filtered transfer list as CSV or branded PDF (same filters as the grid). */
     public function exportTransfers(Request $request): HttpResponse
     {
-        $rows = $this->transfersQuery($request)->limit(5000)->get()->map(fn (StockTransfer $t) => [
+        $rows = new ListRows($this->transfersQuery($request), fn (StockTransfer $t) => [
             $t->transfer_number, $t->fromBranch?->name, $t->toBranch?->name,
             ucwords(str_replace('_', ' ', $t->status)),
             $t->created_at?->toDateString(),
@@ -191,7 +228,7 @@ class StockMovementController extends Controller
             $t->lines->count(),
         ]);
 
-        return ListExport::respond($request, 'stock-transfers', 'Stock Transfers',
+        return ListExport::respond($request, 'stock-transfers', 'Move between branches',
             ['Transfer No', 'From', 'To', 'Status', 'Created', 'Dispatched', 'Received', 'Lines'], $rows);
     }
 
@@ -199,7 +236,7 @@ class StockMovementController extends Controller
     {
         return Inertia::render('Inventory/Transfers/Index', [
             'transfers' => $this->transfersQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->through(fn (StockTransfer $t) => [
                     'id' => $t->id,
                     'transfer_number' => $t->transfer_number,
@@ -214,7 +251,9 @@ class StockMovementController extends Controller
                         'qty' => (float) $l->qty,
                     ])->values(),
                 ]),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
+            'toBranches' => Branch::where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            'sisters' => app(Companies::class)->many() ? Branch::where('status', 'active')->pluck('id')->mapWithKeys(fn ($id) => [$id => app(SisterCompanies::class)->others((int) $id)]) : null,
             'filters' => $this->listFilters($request, ['status']),
         ]);
     }
@@ -273,6 +312,9 @@ class StockMovementController extends Controller
                 'received_by' => $users->get($actors->get('TRANSFER_IN'))?->name,
                 'journal_id' => $journal?->id,
                 'journal_number' => $journal?->journal_number,
+                'sister' => app(SisterCompanies::class)->others((int) $transfer->from_branch_id)[$transfer->to_branch_id] ?? null,
+                'sold' => $transfer->salesDocument?->only('id', 'document_number', 'total_incl'),
+                'bought' => $transfer->purchaseOrder?->only('id', 'po_number'),
                 'lines' => $lines,
                 'total_value' => round((float) $lines->sum('line_value'), 2),
             ],
@@ -285,48 +327,73 @@ class StockMovementController extends Controller
             'from_branch_id' => ['required', 'exists:branches,id'],
             'to_branch_id' => ['required', 'exists:branches,id', 'different:from_branch_id'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'send_now' => ['sometimes', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.part_id' => ['required', 'exists:parts,id'],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
         ]);
+        $sendNow = (bool) ($data['send_now'] ?? false);
+        abort_if($sendNow && ! $request->user()->mayUse('inventory.transfers.dispatch'), 403);
 
-        $transfer = $service->createTransfer(
-            (int) $data['from_branch_id'],
-            (int) $data['to_branch_id'],
-            $data['lines'],
-            $data['notes'] ?? null,
-            $request->user()->id,
-        );
+        try {
+            $transfer = DB::transaction(function () use ($service, $data, $request, $sendNow) {
+                $transfer = $service->createTransfer((int) $data['from_branch_id'], (int) $data['to_branch_id'],
+                    $data['lines'], $data['notes'] ?? null, $request->user()->id);
+
+                return $sendNow ? $service->dispatchTransfer($transfer, $request->user()->id) : $transfer;
+            });
+        } catch (DomainException $e) {
+            return back()->withErrors(['lines' => $e->userMessage()]);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['lines' => $e->getMessage()]);
+        }
 
         return redirect()->route('inventory.transfers.index')
-            ->with('success', "Transfer {$transfer->transfer_number} created — dispatch when the goods leave.");
+            ->with('success', $sendNow
+                ? "Stock move {$transfer->transfer_number} is on the way. The other branch must press Receive when it arrives."
+                : "Stock move {$transfer->transfer_number} saved. Press Send when the goods leave.");
     }
 
     public function dispatchTransfer(Request $request, StockTransfer $transfer, StockMovementService $service): RedirectResponse
     {
+        $this->worksAt($transfer->from_branch_id);
         $service->dispatchTransfer($transfer, $request->user()->id);
 
-        return back()->with('success', "Transfer {$transfer->transfer_number} dispatched — source stock reduced.");
+        return back()->with('success', "Stock move {$transfer->transfer_number} is on the way.");
     }
 
     public function receiveTransfer(Request $request, StockTransfer $transfer, StockMovementService $service): RedirectResponse
     {
+        $this->worksAt($transfer->to_branch_id);
         $service->receiveTransfer($transfer, $request->user()->id);
 
-        return back()->with('success', "Transfer {$transfer->transfer_number} received — destination stock updated.");
+        return back()->with('success', "Stock move {$transfer->transfer_number} received. Stock is up to date.");
+    }
+
+    /** The sending branch sends, the receiving branch receives. */
+    private function worksAt(int $branchId): void
+    {
+        $mine = app(BranchContext::class)->reachable();
+        abort_if($mine !== null && ! in_array($branchId, $mine, true), 403, 'Only somebody of that branch may do this.');
     }
 
     // ── Reorder ──────────────────────────────────────────────────────────
 
     public function reorder(Request $request, ReorderService $reorder): Response
     {
-        $branchId = $request->integer('branch_id') ?: null;
+        // Orders are made for one branch, so its shelf only.
+        $context = app(BranchContext::class);
+        $branchId = $request->integer('branch_id') ?: $context->current()->id;
 
         return Inertia::render('Inventory/Reorder/Index', [
             'rows' => $reorder->belowReorder($branchId),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'forCustomers' => $reorder->forCustomers($branchId),
+            'forJobs' => $reorder->forJobs($branchId),
+            'forRequests' => $reorder->forRequests($branchId),
+            'branches' => app(BranchContext::class)->choices(),
             'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name']),
-            'filters' => $request->only('branch_id'),
+            'suppliedBy' => app(FeatureService::class)->enabled('stock.depot') ? Branch::find(Branch::whereKey($branchId)->value('supplied_by_id'))?->name : null,
+            'filters' => ['branch_id' => $branchId],
         ]);
     }
 
@@ -338,12 +405,23 @@ class StockMovementController extends Controller
             'rows.*.part_id' => ['required', 'exists:parts,id'],
             'rows.*.qty' => ['required', 'numeric', 'gt:0'],
             'rows.*.supplier_id' => ['required', 'exists:suppliers,id'],
+            'rows.*.cost' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'rows.*.customer_line_id' => ['nullable', 'exists:sales_document_lines,id'],
+            'rows.*.job_part_id' => ['nullable', 'exists:job_card_parts,id'],
+            'rows.*.requisition_line_id' => ['nullable', 'exists:purchase_requisition_lines,id'],
         ]);
 
-        $pos = $reorder->createDraftPos((int) $data['branch_id'], $data['rows'], $request->user()->id);
+        try {
+            $pos = $reorder->createOrders((int) $data['branch_id'], $data['rows'], $request->user()->id);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['rows' => $e->getMessage()]);
+        }
 
-        return redirect()->route('purchasing.orders.index')
-            ->with('success', $pos->count().' draft purchase order(s) created: '.$pos->pluck('po_number')->implode(', '));
+        $redirect = $pos->count() === 1
+            ? redirect()->route('purchasing.orders.show', $pos->first())
+            : redirect()->route('purchasing.orders.index');
+
+        return $redirect->with(...PlaceOrder::say($pos));
     }
 
     /** Set/replace the preferred supplier for a part (approved-suppliers list). */
@@ -373,6 +451,6 @@ class StockMovementController extends Controller
 
         $level->update($data);
 
-        return back()->with('success', 'Reorder levels updated.');
+        return back()->with('success', 'Lowest quantities updated.');
     }
 }

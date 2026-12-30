@@ -61,7 +61,7 @@ class SalesQuoteService
         $customer = $quote->customer;
         $changed = [];
 
-        foreach ($quote->lines as $line) {
+        foreach ($quote->lines->whereNull('kit_ref') as $line) {
             $current = $this->pricing->priceFor($line->part_id, $customer);
             if (abs($current - (float) $line->unit_price) > 0.005) {
                 $changed[] = [
@@ -82,16 +82,18 @@ class SalesQuoteService
      * and every line reserves stock at the branch (2.3 rule 1).
      *
      * @param array $lines [['part_id'=>, 'qty'=>, 'unit_price'=>excl?, 'discount_pct'=>0], …]
+     *                     `qty_waiting`: how many are not here yet (special orders), so not kept aside
+     * @param array $as what is different when the same thing has another name (a lay-by: `document_type`, `document_number`)
      */
-    public function createOrder(Customer $customer, int $branchId, array $lines, ?int $userId = null): SalesDocument
+    public function createOrder(Customer $customer, int $branchId, array $lines, ?int $userId = null, array $as = []): SalesDocument
     {
         if ($lines === []) {
             throw new InvalidArgumentException('An order needs at least one line.');
         }
 
-        return DB::transaction(function () use ($customer, $branchId, $lines, $userId) {
-            $order = SalesDocument::create([
-                'document_number' => $this->sequences->next('sales_order', $branchId),
+        return DB::transaction(function () use ($customer, $branchId, $lines, $userId, $as) {
+            $order = SalesDocument::create($as + [
+                'document_number' => $as['document_number'] ?? $this->sequences->next('sales_order', $branchId),
                 'document_type' => 'order',
                 'status' => 'confirmed',
                 'customer_id' => $customer->id,
@@ -102,8 +104,12 @@ class SalesQuoteService
 
             $this->writeLines($order, $customer, $lines);
 
-            foreach ($order->lines as $line) {
-                $this->stock->reserve($line->part_id, $branchId, (float) $line->qty);
+            // An order sent from the trade portal keeps nothing aside before the counter says yes (2.15).
+            foreach ($order->status === 'confirmed' ? $order->lines : [] as $line) {
+                $here = round((float) $line->qty - (float) $line->qty_waiting, 2);
+                if ($here > 0) {
+                    $this->stock->reserve($line->part_id, $branchId, $here);
+                }
             }
 
             return $order->fresh('lines');
@@ -117,7 +123,7 @@ class SalesQuoteService
     public function convertToOrder(SalesDocument $quote, bool $reprice = false, ?int $userId = null): SalesDocument
     {
         if ($quote->document_type !== 'quotation') {
-            throw new InvalidArgumentException('Only quotations can be converted to orders.');
+            throw new InvalidArgumentException('Only quotes can be converted to orders.');
         }
         if ($quote->status !== 'open') {
             throw new InvalidArgumentException("Quote {$quote->document_number} is {$quote->status}.");
@@ -129,12 +135,8 @@ class SalesQuoteService
         return DB::transaction(function () use ($quote, $reprice, $userId) {
             $customer = $quote->customer;
 
-            $lines = $quote->lines->map(fn ($line) => [
-                'part_id' => $line->part_id,
-                'qty' => (float) $line->qty,
-                'unit_price' => $reprice ? null : (float) $line->unit_price,
-                'discount_pct' => (float) $line->discount_pct,
-            ])->all();
+            // A kit keeps its quoted price: its parts are not priced one by one.
+            $lines = $quote->lines->map(fn ($line) => $line->carry($reprice && ! $line->kit_ref))->all();
 
             $order = SalesDocument::create([
                 'document_number' => $this->sequences->next('sales_order', $quote->branch_id),
@@ -164,16 +166,21 @@ class SalesQuoteService
     public function cancelOrder(SalesDocument $order, ?int $userId = null): SalesDocument
     {
         if ($order->document_type !== 'order') {
-            throw new InvalidArgumentException('Not a sales order.');
+            throw new InvalidArgumentException('Not a customer order.');
         }
         if ($order->status !== 'confirmed') {
             throw new InvalidArgumentException("Order {$order->document_number} is {$order->status} and cannot be cancelled.");
         }
 
         return DB::transaction(function () use ($order) {
-            foreach ($order->lines as $line) {
-                $this->stock->releaseReservation($line->part_id, $order->branch_id, (float) $line->qty);
+            if ($order->special?->deposit_state === 'held') {
+                throw new InvalidArgumentException('A deposit was paid for this order. Say first what happens to it: give it back or keep it.');
             }
+            foreach ($order->lines as $line) {
+                $this->stock->releaseReservation($line->part_id, $order->branch_id, (float) $line->qty - (float) $line->qty_waiting);
+            }
+            $order->lines()->update(['qty_waiting' => 0]);
+            $order->special?->update(['status' => 'cancelled']);
             $order->update(['status' => 'cancelled']);
 
             return $order;
@@ -187,13 +194,10 @@ class SalesQuoteService
         $discount = 0.0;
         $vat = 0.0;
 
-        foreach ($lines as $line) {
-            $unitPrice = $line['unit_price'] ?? $this->pricing->priceFor($line['part_id'], $customer);
-            $maths = $this->pricing->computeLine(
-                (float) $line['qty'],
-                (float) $unitPrice,
-                (float) ($line['discount_pct'] ?? 0),
-            );
+        $lines = array_values(array_map(fn (array $l) => ['unit_price' => $l['unit_price'] ?? $this->pricing->priceFor($l['part_id'], $customer)] + $l, $lines));
+        $worked = $this->pricing->settle(array_map(fn (array $l) => $this->pricing->lineMaths($l), $lines));
+        foreach ($lines as $i => $line) {
+            [$unitPrice, $maths] = [$line['unit_price'], $worked[$i]];
 
             $doc->lines()->create([
                 'part_id' => $line['part_id'],
@@ -202,10 +206,13 @@ class SalesQuoteService
                 'unit_price' => $unitPrice,
                 'discount_pct' => $line['discount_pct'] ?? 0,
                 'vat_rate' => $maths['vat_rate'],
+                'vat_type' => $maths['vat_type'],
                 'vat_amount' => $maths['vat_amount'],
                 'line_total_excl' => $maths['line_total_excl'],
                 'line_total_incl' => $maths['line_total_incl'],
-            ]);
+                'deposit_unit' => $line['deposit_unit'] ?? 0,
+                'qty_waiting' => $line['qty_waiting'] ?? 0,
+            ] + array_intersect_key($line, array_flip(['kit_id', 'kit_ref', 'kit_name', 'kit_swapped'])));
 
             $subtotal += $maths['line_total_excl'];
             $discount += $maths['discount_amount'];
@@ -216,7 +223,8 @@ class SalesQuoteService
             'subtotal_excl' => $subtotal,
             'discount_amount' => $discount,
             'vat_amount' => $vat,
-            'total_incl' => round($subtotal + $vat, 2),
+            'deposits_total' => $deposits = ExchangeDepositService::total($lines),
+            'total_incl' => round($subtotal + $vat + $deposits, 2),
         ]);
     }
 }

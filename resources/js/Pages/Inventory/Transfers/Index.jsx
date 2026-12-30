@@ -9,23 +9,25 @@ import FormField from '@/Components/FormField';
 import ListToolbar from '@/Components/ListToolbar';
 import PartLinePicker from '@/Components/PartLinePicker';
 import StatusBadge from '@/Components/StatusBadge';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 const STATUS_PILLS = [
     { key: '', label: 'All' },
-    { key: 'draft', label: 'Draft' },
-    { key: 'dispatched', label: 'In transit' },
+    { key: 'draft', label: 'Not sent yet' },
+    { key: 'dispatched', label: 'On the way' },
     { key: 'received', label: 'Received' },
     { key: 'cancelled', label: 'Cancelled' },
 ];
 
-export default function TransfersIndex({ transfers, branches, filters = {} }) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+export default function TransfersIndex({ transfers, branches, toBranches = branches, sisters, filters = {} }) {
+    const { data, setData, post, transform, processing, errors, reset } = useForm({
         from_branch_id: branches[0]?.id ?? '',
-        to_branch_id: branches[1]?.id ?? '',
+        to_branch_id: toBranches.find((b) => b.id !== branches[0]?.id)?.id ?? '',
         notes: '', lines: [],
     });
     const [lines, setLines] = useState([]);
+    const sister = sisters?.[data.from_branch_id]?.[data.to_branch_id]; // the name of another company of ours
     const filter = useListFilter('inventory.transfers.index', filters);
     const input = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 
@@ -34,16 +36,21 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
         setData('lines', next.map(({ part_id, qty }) => ({ part_id, qty })));
     }
 
+    function save(sendNow) {
+        transform((d) => ({ ...d, send_now: sendNow }));
+        post(route('inventory.transfers.store'), { preserveScroll: true, onSuccess: () => { reset(); setLines([]); } });
+    }
+
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Stock Transfers"
+            title="Move between branches"
             breadcrumbs={[
                 { label: 'Inventory', href: route('modules.show', 'inventory') },
-                { label: 'Transfers' },
+                { label: 'Move between branches' },
             ]}
         >
-            <Head title="Stock Transfers" />
+            <Head title="Move between branches" />
 
             <ListToolbar
                 filters={filters}
@@ -53,10 +60,10 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                 dateRange
                 exportRoute="inventory.transfers.export"
             >
-                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1" role="tablist" aria-label="Status filter">
+                <div className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1" role="tablist" aria-label="Status filter">
                     {STATUS_PILLS.map((s) => (
                         <button key={s.key} role="tab" aria-selected={(filters.status ?? '') === s.key} onClick={() => filter({ status: s.key })}
-                            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${(filters.status ?? '') === s.key ? 'bg-orange-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                            className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${(filters.status ?? '') === s.key ? 'bg-orange-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                             {s.label}
                         </button>
                     ))}
@@ -73,7 +80,7 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                             {
                                 key: 'lines', label: 'Lines',
                                 render: (t) => (
-                                    <span className="text-xs text-slate-400">
+                                    <span className="text-xs text-slate-600">
                                         {t.lines.map((l, i) => (
                                             <span key={l.part_id ?? i}>
                                                 {i > 0 && ', '}
@@ -93,7 +100,7 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                                                 onClick={() => router.post(route('inventory.transfers.dispatch', t.id), {}, { preserveScroll: true })}
                                                 className="text-xs font-semibold text-orange-700 hover:underline"
                                             >
-                                                Dispatch
+                                                Send
                                             </button>
                                         )}
                                         {t.status === 'dispatched' && (
@@ -112,31 +119,29 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                         pagination={transfers}
                         sorting={{ filters, onFilter: filter }}
                         rowHref={(t) => route('inventory.transfers.show', t.id)}
-                        emptyTitle="No transfers yet"
-                        emptyMessage="Move stock between branches — dispatch reduces the source, receive lands it at the destination."
+                        emptyTitle="No stock moves yet"
+                        emptyMessage="Send stock to another branch. They press Receive when it arrives."
                     />
                 </div>
 
                 <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        post(route('inventory.transfers.store'), { preserveScroll: true, onSuccess: () => { reset(); setLines([]); } });
-                    }}
+                    onSubmit={(e) => { e.preventDefault(); save(true); }}
                     className="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-3"
                 >
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">New Transfer</h2>
+                    <h2 className="text-base font-semibold text-slate-900">New stock move</h2>
                     <div className="grid grid-cols-2 gap-3">
                         <FormField label="From branch" htmlFor="tr-from" required error={errors.from_branch_id}>
-                            <select id="tr-from" value={data.from_branch_id} onChange={(e) => setData('from_branch_id', e.target.value)} className={input}>
+                            <Select id="tr-from" value={data.from_branch_id} onChange={(e) => setData('from_branch_id', e.target.value)} className={input}>
                                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select>
+                            </Select>
                         </FormField>
                         <FormField label="To branch" htmlFor="tr-to" required error={errors.to_branch_id}>
-                            <select id="tr-to" value={data.to_branch_id} onChange={(e) => setData('to_branch_id', e.target.value)} className={input}>
-                                {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                            </select>
+                            <Select id="tr-to" value={data.to_branch_id} onChange={(e) => setData('to_branch_id', e.target.value)} className={input}>
+                                {toBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                            </Select>
                         </FormField>
                     </div>
+                    {sister && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-base text-sky-900">This branch belongs to {sister}. Sending makes an invoice to them, and receiving puts it with what they owe.</p>}
                     <PartLinePicker onPick={(p) => {
                         if (lines.some((l) => l.part_id === p.id)) return;
                         sync([...lines, { part_id: p.id, part_number: p.part_number, qty: 1 }]);
@@ -153,7 +158,7 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                                 onChange={(e) => sync(lines.map((x, idx) => idx === i ? { ...x, qty: Number(e.target.value) || 0 } : x))}
                                 className="w-24 rounded-lg border border-slate-300 px-2 py-1.5 text-right tabular-nums"
                             />
-                            <button type="button" onClick={() => sync(lines.filter((_, idx) => idx !== i))} aria-label="Remove line" className="p-1 rounded text-slate-300 hover:text-red-600">
+                            <button type="button" onClick={() => sync(lines.filter((_, idx) => idx !== i))} aria-label="Remove line" className="p-1 rounded text-slate-500 hover:text-red-600">
                                 <Trash2 className="w-4 h-4" />
                             </button>
                         </div>
@@ -163,9 +168,13 @@ export default function TransfersIndex({ transfers, branches, filters = {} }) {
                         type="submit"
                         disabled={processing || lines.length === 0 || data.from_branch_id === data.to_branch_id}
                         title={data.from_branch_id === data.to_branch_id ? 'Branches must differ' : lines.length === 0 ? 'Add at least one line' : undefined}
-                        className="w-full rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="w-full rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
-                        {processing ? 'Creating…' : 'Create Transfer'}
+                        {processing ? 'Saving…' : 'Send now'}
+                    </button>
+                    <button type="button" onClick={() => save(false)} disabled={processing || lines.length === 0 || data.from_branch_id === data.to_branch_id}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40">
+                        Save, send later
                     </button>
                 </form>
             </div>

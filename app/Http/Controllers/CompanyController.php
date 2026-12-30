@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\Employee;
+use App\Support\BrandFiles;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -15,8 +16,9 @@ class CompanyController extends Controller
         $employees = Employee::where('status', 'active')->orderBy('first_name')->get();
 
         return Inertia::render('Admin/Company/Index', [
-            'company' => $company,
+            'company' => $company ? $company->toArray() + ['logo_url' => BrandFiles::url($company->logo)] : null,
             'employees' => $employees,
+            'countries' => array_column(config('countries.packs'), 'name'),
         ]);
     }
 
@@ -60,7 +62,7 @@ class CompanyController extends Controller
     public function uploadLogo(Request $request)
     {
         $request->validate([
-            'logo' => 'required|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'logo' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 
         $company = Company::first();
@@ -70,18 +72,20 @@ class CompanyController extends Controller
         }
 
         if ($request->hasFile('logo')) {
-            // Delete old logo if exists
-            if ($company->logo && file_exists(public_path($company->logo))) {
-                unlink(public_path($company->logo));
-            }
-
-            $logo = $request->file('logo');
-            $logoName = 'company_logo_'.time().'.'.$logo->getClientOriginalExtension();
-            $logo->move(public_path('uploads/company'), $logoName);
-
-            $company->update(['logo' => 'uploads/company/'.$logoName]);
+            $old = $company->logo;
+            $company->update(['logo' => BrandFiles::store($request->file('logo'))]);
+            BrandFiles::delete($old);
         }
 
         return redirect()->back()->with('success', 'Company logo updated successfully.');
+    }
+
+    /** The logo of this business. Public: the sign-in page shows it. */
+    public function logo()
+    {
+        $path = BrandFiles::path(Company::query()->value('logo'));
+        abort_unless($path, 404);
+
+        return response()->file($path, ['Cache-Control' => 'public, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

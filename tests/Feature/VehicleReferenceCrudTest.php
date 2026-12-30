@@ -132,11 +132,11 @@ class VehicleReferenceCrudTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('vehicleLabel', 'Toyota Hilux')
-                ->where('results.0.part_number', '04152-38020')
-                ->has('results.0.priced')
-                ->has('results.0.available')
-                ->has('results.0.bin')
-                ->where('results.0.fits.0.engine_code', '1GD-FTV'));
+                ->where('results.data.0.part_number', '04152-38020')
+                ->has('results.data.0.priced')
+                ->has('results.data.0.available')
+                ->has('results.data.0.bin')
+                ->where('results.data.0.fits.0.engine_code', '1GD-FTV'));
     }
 
     public function test_type_a_vehicle_search_finds_variant_model_and_year(): void

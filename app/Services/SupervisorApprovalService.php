@@ -22,7 +22,7 @@ class SupervisorApprovalService
     /**
      * @throws ApprovalDeniedException
      */
-    public function verify(?string $username, ?string $password, string $permission, ?int $requestedBy = null): User
+    public function verify(?string $username, ?string $password, string $permission, ?int $requestedBy = null, ?string $rule = null, float $amount = 0, ?int $branch = null): User
     {
         $username = trim((string) $username);
         if ($username === '' || (string) $password === '') {
@@ -45,13 +45,24 @@ class SupervisorApprovalService
             throw new ApprovalDeniedException("{$approver->name} does not have authority to approve this.", $permission);
         }
 
+        $steps = app(ApprovalSteps::class);
+        if ($rule && ! $steps->mayFinish($approver, $rule, $amount, $branch)) {
+            throw new ApprovalDeniedException("{$approver->name} may not approve this much here. Ask ".($steps->for($rule, $amount, $branch)->last()?->who() ?: 'somebody of this branch').'.', $permission);
+        }
+        if ($approver->id === $requestedBy && ! $steps->ownWork()) {
+            throw new ApprovalDeniedException('Somebody else must approve this. You cannot approve your own work.', $permission);
+        }
+
         return $approver;
     }
 
-    /** Verify and audit in one call. */
-    public function approve(?string $username, ?string $password, string $permission, string $action, array $details = [], ?int $requestedBy = null): User
+    /** Verify and write down in one call. `$rule`: the owner's rule it is above, so its steps count and it stands in the record of approvals. */
+    public function approve(?string $username, ?string $password, string $permission, string $action, array $details = [], ?int $requestedBy = null, ?string $rule = null, float $amount = 0, ?int $branch = null, string $label = ''): User
     {
-        $approver = $this->verify($username, $password, $permission, $requestedBy);
+        $approver = $this->verify($username, $password, $permission, $requestedBy, $rule, $amount, $branch);
+        if ($rule) {
+            app(ApprovalService::class)->signedIn($rule, $branch, $label, $amount, $requestedBy, $approver);
+        }
 
         $this->audit->record($action, null, null, $details + ['approved_by' => $approver->id, 'approver' => $approver->name],
             "Approved by {$approver->name}", $requestedBy);

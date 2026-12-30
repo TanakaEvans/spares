@@ -2,15 +2,25 @@
 
 namespace App\Models;
 
+use App\Http\Middleware\EnforceRoutePermission;
 use App\Models\Concerns\Auditable;
+use App\Models\Concerns\CountsTowardsPlan;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
+    use CountsTowardsPlan;
+
+    protected function planLimit(): string
+    {
+        return 'users';
+    }
+
     use Auditable;
+
     /** Audited events (rule 10). */
     protected static array $auditEvents = ['created', 'updated', 'deleted'];
 
@@ -43,6 +53,9 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_last_step',
+        'recovery_codes',
     ];
 
     /**
@@ -58,6 +71,11 @@ class User extends Authenticatable
             'password_changed_at' => 'datetime',
             'password_expires_at' => 'datetime',
             'locked_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'signed_out_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
+            'recovery_codes' => 'encrypted:array',
         ];
     }
 
@@ -67,8 +85,14 @@ class User extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'auth_user_roles', 'user_id', 'role_id')
-                    ->withPivot('assigned_by')
-                    ->withTimestamps();
+            ->withPivot('assigned_by')
+            ->withTimestamps();
+    }
+
+    /** Where this person works; one of them is home. */
+    public function branches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class)->withPivot('is_home')->withTimestamps();
     }
 
     /**
@@ -93,7 +117,7 @@ class User extends Authenticatable
     public function assignRole(string $roleName, ?int $assignedBy = null): void
     {
         $role = Role::where('name', $roleName)->first();
-        if ($role && !$this->hasRole($roleName)) {
+        if ($role && ! $this->hasRole($roleName)) {
             $this->roles()->attach($role->id, [
                 'assigned_by' => $assignedBy,
                 'created_at' => now(),
@@ -127,6 +151,12 @@ class User extends Authenticatable
     public function employee()
     {
         return $this->hasOne(Employee::class);
+    }
+
+    /** As hasRouteAccess(), but open while permissions are not set up yet (same rule as the middleware). */
+    public function mayUse(string $routeName): bool
+    {
+        return ! EnforceRoutePermission::enforcementActive() || $this->hasRouteAccess($routeName);
     }
 
     /**

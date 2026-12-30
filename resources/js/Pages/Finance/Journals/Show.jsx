@@ -7,6 +7,7 @@ import StatusBadge from '@/Components/StatusBadge';
 import ConfirmDialog from '@/Components/ConfirmDialog';
 import EntityLink from '@/Components/EntityLink';
 import RelatedLinks from '@/Components/RelatedLinks';
+import FindRows from '@/Components/FindRows';
 
 export default function JournalShow({ journal }) {
     const [open, setOpen] = useState(false);
@@ -25,7 +26,7 @@ export default function JournalShow({ journal }) {
             navConfig={navConfig}
             title={journal.journal_number}
             breadcrumbs={[
-                { label: 'Finance & Accounts', href: route('modules.show', 'finance') },
+                { label: 'Money', href: route('modules.show', 'finance') },
                 { label: 'Journals', href: route('finance.journals.index') },
                 { label: journal.journal_number },
             ]}
@@ -36,14 +37,14 @@ export default function JournalShow({ journal }) {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-3">
-                            <h1 className="text-xl font-bold text-slate-900">{journal.journal_number}</h1>
+                            <h1 className="text-xl font-semibold text-slate-900">{journal.journal_number}</h1>
                             <StatusBadge status={journal.status} />
                         </div>
                         <p className="mt-1 text-sm text-slate-500">
                             <span className="capitalize">{journal.journal_type}</span> · {journal.journal_date}
                             {journal.reference && <> · <span className="font-mono">{journal.reference}</span></>}
                             {journal.branch && <> · <EntityLink type="branch" id={journal.branch_id} label={journal.branch} muted /></>}
-                            {journal.posted_by && <> · posted by <EntityLink type="user" id={journal.posted_by.id} label={journal.posted_by.name} muted /></>}
+                            {journal.posted_by && <> · saved by <EntityLink type="user" id={journal.posted_by.id} label={journal.posted_by.name} muted /></>}
                         </p>
                         <p className="mt-1 text-sm text-slate-600">{journal.description}</p>
                         {journal.source && (
@@ -63,7 +64,7 @@ export default function JournalShow({ journal }) {
                         )}
                     </div>
                     {journal.is_reversible && (
-                        <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                             <Undo2 className="w-4 h-4" />
                             Reverse
                         </button>
@@ -71,9 +72,9 @@ export default function JournalShow({ journal }) {
                 </div>
 
                 <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
-                    <table className="w-full text-sm">
+                    <FindRows><table className="w-full text-sm">
                         <thead>
-                            <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                            <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                 <th className="px-4 py-2.5">Account</th>
                                 <th className="px-2 py-2.5">Narration</th>
                                 <th className="px-2 py-2.5 text-right">Debit</th>
@@ -84,11 +85,11 @@ export default function JournalShow({ journal }) {
                             {journal.lines.map((l, i) => (
                                 <tr key={i}>
                                     <td className="px-4 py-2.5">
-                                        <EntityLink type="gl_account" number={l.account_code} title={`GL enquiry — ${l.account_code}`}>
-                                            <span className="font-mono text-slate-400">{l.account_code}</span> <span>{l.account_name}</span>
+                                        <EntityLink type="gl_account" number={l.account_code} title={`Ledger enquiry — ${l.account_code}`}>
+                                            <span className="font-mono text-slate-600">{l.account_code}</span> <span>{l.account_name}</span>
                                         </EntityLink>
                                     </td>
-                                    <td className="px-2 py-2.5 text-slate-500">{l.description}</td>
+                                    <td className="px-2 py-2.5 text-slate-600">{[l.description, l.department].filter(Boolean).join(', ')}</td>
                                     <td className="px-2 py-2.5 text-right tabular-nums text-slate-700">{l.debit > 0 ? l.debit.toFixed(2) : ''}</td>
                                     <td className="px-4 py-2.5 text-right tabular-nums text-slate-700">{l.credit > 0 ? l.credit.toFixed(2) : ''}</td>
                                 </tr>
@@ -101,7 +102,7 @@ export default function JournalShow({ journal }) {
                                 <td className="px-4 py-2.5 text-right tabular-nums">{totalDebit.toFixed(2)}</td>
                             </tr>
                         </tfoot>
-                    </table>
+                    </table></FindRows>
                 </div>
 
                 <RelatedLinks
@@ -113,7 +114,7 @@ export default function JournalShow({ journal }) {
                     groups={[
                         { title: 'Source document', items: journal.source ? [{ ...journal.source, mono: true }] : [] },
                         { title: 'Accounts', items: journal.lines.map((l) => ({ type: 'gl_account', number: l.account_code, label: `${l.account_code} ${l.account_name}` })) },
-                        { title: 'Posted by', items: journal.posted_by ? [{ type: 'user', id: journal.posted_by.id, label: journal.posted_by.name }] : [] },
+                        { title: 'Saved by', items: journal.posted_by ? [{ type: 'user', id: journal.posted_by.id, label: journal.posted_by.name }] : [] },
                         { title: 'Branch', items: journal.branch_id ? [{ type: 'branch', id: journal.branch_id, label: journal.branch }] : [] },
                     ]}
                 />
@@ -122,8 +123,8 @@ export default function JournalShow({ journal }) {
             <ConfirmDialog
                 open={open}
                 title={`Reverse ${journal.journal_number}?`}
-                message="A new equal-and-opposite journal is posted; the original is never edited."
-                confirmLabel="Post reversal"
+                message="An opposite journal is saved to cancel this one. The original stays as it is."
+                confirmLabel="Cancel this journal"
                 processing={processing}
                 onConfirm={reverse}
                 onCancel={() => setOpen(false)}

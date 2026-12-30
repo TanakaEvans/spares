@@ -1,5 +1,6 @@
 import FormField from '@/Components/FormField';
 import RecordDialog from '@/Components/RecordDialog';
+import Select from '@/Components/Select';
 
 export const BODY_TYPES = ['pickup', 'sedan', 'hatchback', 'suv', 'van', 'mpv', 'wagon', 'truck', 'bus'];
 const input = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
@@ -25,19 +26,19 @@ export function ModelDialog({ editor, makes }) {
         >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormField label="Make" htmlFor="model-make" required error={form.errors.make_id}>
-                    <select id="model-make" value={form.data.make_id} onChange={(e) => form.setData('make_id', e.target.value)} className={input}>
+                    <Select id="model-make" value={form.data.make_id} onChange={(e) => form.setData('make_id', e.target.value)} className={input}>
                         <option value="">Select make…</option>
                         {makes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                    </select>
+                    </Select>
                 </FormField>
                 <FormField label="Model name" htmlFor="model-name" required error={form.errors.name}>
                     <input id="model-name" autoFocus value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} className={input} />
                 </FormField>
                 <FormField label="Body type" htmlFor="model-body" error={form.errors.body_type}>
-                    <select id="model-body" value={form.data.body_type} onChange={(e) => form.setData('body_type', e.target.value)} className={`${input} capitalize`}>
+                    <Select id="model-body" value={form.data.body_type} onChange={(e) => form.setData('body_type', e.target.value)} className={`${input} capitalize`}>
                         <option value="">—</option>
                         {BODY_TYPES.map((b) => <option key={b} value={b}>{b}</option>)}
-                    </select>
+                    </Select>
                 </FormField>
                 <FormField label="Generation" htmlFor="model-gen" error={form.errors.generation} help="e.g. AN120, E170">
                     <input id="model-gen" value={form.data.generation} onChange={(e) => form.setData('generation', e.target.value)} className={input} />
@@ -66,10 +67,10 @@ export function VariantDialog({ editor, model, engineCodes = [] }) {
     const { form } = editor;
     const select = (id, field, options, label) => (
         <FormField label={label} htmlFor={id} error={form.errors[field]}>
-            <select id={id} value={form.data[field]} onChange={(e) => form.setData(field, e.target.value)} className={`${input} capitalize`}>
+            <Select id={id} value={form.data[field]} onChange={(e) => form.setData(field, e.target.value)} className={`${input} capitalize`}>
                 <option value="">—</option>
                 {options.map((o) => <option key={o} value={o}>{o}</option>)}
-            </select>
+            </Select>
         </FormField>
     );
 

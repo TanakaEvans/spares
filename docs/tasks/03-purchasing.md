@@ -3,7 +3,7 @@
 > Phase 2 of the [implementation plan](../implementation-plan.md). Spec: [module doc](../modules/03-purchasing-procurement.md).
 > Legend: `[ ]` todo · `[~]` in progress · `[x]` done — a task is only `[x]` when code is written, automated tests pass, AND the feature was functionally exercised per the [testing strategy](../testing-strategy.md). Update this file in the same commit as the completed work.
 
-> Note: 3.1 Purchase Requisitions are skipped for v1 (manual POs suffice) — see Deferred below.
+> Note: 3.1 Purchase Requisitions were skipped for v1 and built on 2026-12-23: [tasks/26](26-purchase-requisitions.md).
 
 ## ✅ Phase 2 delivery status — 2026-09-23
 
@@ -102,8 +102,18 @@ Tracked in [tasks/01-inventory.md](01-inventory.md) — meaningful only now that
 - [ ] Feature tests: posted credit reduces supplier AP balance; credit links its return
 - [ ] Functional pass: capture the credit for the shipped return — return status flips to credit_received, AP balance drops
 
+## Faults found by the front-end test of 2026-12-23
+- [x] Approval rule also for What to Order and Order for all branches (`PlaceOrder`) — done 2026-12-23
+- [x] Rejected goods stay out of stock, value, invoice match and labels, and stay open on the order — done 2026-12-23
+- [x] Stock added by hand can be *opening stock* (3300), not profit — done 2026-12-23
+- [x] VAT in a supplier credit comes off VAT Input (`supplier_returns.credit_vat`) — done 2026-12-23
+- [x] Taking out more than on hand is a message, not a server error — done 2026-12-23
+- [x] An order that waits for approval says so and hides *Place order* — done 2026-12-23
+- [x] Orders from What to Order get an expected date — done 2026-12-23
+- [ ] Between sending goods back and the supplier's credit, stock is lower than account 1310: the System check goes red and its Fix would post a wrong opening entry
+
 ## Deferred (Phase 6)
-- [ ] 3.1 Purchase requisitions: `purchase_requisitions` + lines, auto-generation from reorder, approval workflow, split-across-suppliers conversion  ·  [spec](../modules/03-purchasing-procurement/3.1-purchase-requisitions.md)
+- [x] 3.1 Purchase requisitions — done 2026-12-23, as [tasks/26](26-purchase-requisitions.md): `purchase_requisitions` + lines, auto-generation from reorder, approval workflow, split-across-suppliers conversion  ·  [spec](../modules/03-purchasing-procurement/3.1-purchase-requisitions.md)
 - [ ] 3.7 Import management: `import_shipments`, customs/BL tracking, import document chain  ·  [spec](../modules/03-purchasing-procurement/3.7-import-management.md)
 - [ ] 3.8 Price comparison tool across suppliers (last price, lead time, MOQ)  ·  [spec](../modules/03-purchasing-procurement/3.8-price-comparison.md)
 - [ ] Blanket/standing orders; blind receiving mode

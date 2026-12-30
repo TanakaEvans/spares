@@ -24,7 +24,7 @@ export default function Pagination({
         <div className={`flex flex-col items-center gap-2 mt-4 ${className}`}>
             {/* Record count */}
             {showCount && data.total > 0 && (
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-slate-700">
                     Showing {data.from || 0} - {data.to || 0} of {data.total} records
                 </span>
             )}
@@ -42,14 +42,14 @@ export default function Pagination({
                             preserveScroll
                             preserveState
                             className={`
-                                px-3 py-1.5 rounded border text-sm font-medium transition-colors
+                                inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border px-3 text-sm font-medium
                                 ${isActive
-                                    ? 'bg-cyan-600 text-white border-cyan-600 shadow-sm'
-                                    : 'bg-white text-gray-700 hover:bg-gray-50 border-gray-300'
+                                    ? 'bg-orange-700 text-white border-orange-700'
+                                    : 'bg-white text-slate-800 hover:bg-slate-100 border-slate-300'
                                 }
                                 ${isDisabled
                                     ? 'opacity-50 cursor-not-allowed pointer-events-none'
-                                    : 'hover:border-cyan-300'
+                                    : ''
                                 }
                             `}
                             dangerouslySetInnerHTML={{ __html: link.label }}
@@ -60,7 +60,7 @@ export default function Pagination({
 
             {/* Page info */}
             {showInfo && (
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-slate-700">
                     Page {data.current_page} of {data.last_page}
                 </span>
             )}

@@ -21,11 +21,14 @@
     </style>
 </head>
 <body>
+    @php($rate = (float) $invoice->lines->max('vat_rate'))
+    @php($taxed = $rate > 0)
     @include('print.partials.document-header', [
         'identity' => $identity,
-        'documentTitle' => 'TAX INVOICE',
+        'documentTitle' => $taxed ? 'TAX INVOICE' : 'INVOICE',
         'meta' => [
             'Invoice No' => $invoice->document_number,
+            ...($invoice->order_number ? ['Your order' => $invoice->order_number] : []),
             'Date' => $invoice->document_date->format('d M Y'),
             'Branch' => $invoice->branch?->name,
         ],
@@ -35,6 +38,7 @@
         <strong>Bill to:</strong> {{ $invoice->customer?->name ?? 'Cash Customer' }}
         @if($invoice->customer?->vat_number) · VAT {{ $invoice->customer->vat_number }}@endif
         @if($invoice->customer?->phone) · {{ $invoice->customer->phone }}@endif
+        @if($invoice->vehicle)<br><strong>Car:</strong> {{ $invoice->vehicle->label() }}@endif
     </div>
 
     <table class="lines">
@@ -43,21 +47,22 @@
                 <th>Part No</th>
                 <th>Description</th>
                 <th class="num">Qty</th>
-                <th class="num">Unit (excl)</th>
+                <th class="num">Unit{{ $taxed ? ' (excl)' : '' }}</th>
                 <th class="num">Disc</th>
-                <th class="num">VAT</th>
-                <th class="num">Total (incl)</th>
+                @if($taxed)<th class="num">VAT</th>@endif
+                <th class="num">Total{{ $taxed ? ' (incl)' : '' }}</th>
             </tr>
         </thead>
         <tbody>
             @foreach($invoice->lines as $line)
+                @include('print.partials.kit-heading', ['line' => $line, 'before' => $loop->first ? null : $invoice->lines[$loop->index - 1], 'cols' => $taxed ? 7 : 6])
                 <tr>
                     <td>{{ $line->part?->part_number }}</td>
                     <td>{{ $line->description }}</td>
                     <td class="num">{{ number_format((float) $line->qty, 2) }}</td>
                     <td class="num">{{ number_format((float) $line->unit_price, 2) }}</td>
                     <td class="num">{{ (float) $line->discount_pct > 0 ? number_format((float) $line->discount_pct, 1).'%' : '—' }}</td>
-                    <td class="num">{{ number_format((float) $line->vat_amount, 2) }}</td>
+                    @if($taxed)<td class="num">{{ number_format((float) $line->vat_amount, 2) }}</td>@endif
                     <td class="num">{{ number_format((float) $line->line_total_incl, 2) }}</td>
                 </tr>
             @endforeach
@@ -65,25 +70,31 @@
     </table>
 
     <table class="totals">
-        <tr><td>Subtotal (excl VAT)</td><td class="num">{{ number_format((float) $invoice->subtotal_excl, 2) }}</td></tr>
+        <tr><td>Subtotal{{ $taxed ? ' (excl VAT)' : '' }}</td><td class="num">{{ number_format((float) $invoice->subtotal_excl, 2) }}</td></tr>
         @if((float) $invoice->discount_amount > 0)
             <tr><td>Discount</td><td class="num">-{{ number_format((float) $invoice->discount_amount, 2) }}</td></tr>
         @endif
-        <tr><td>VAT ({{ rtrim(rtrim(number_format((float) $vatRate, 2), '0'), '.') }}%)</td><td class="num">{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>
+        @if($taxed)<tr><td>VAT ({{ rtrim(rtrim(number_format($rate, 2), '0'), '.') }}%)</td><td class="num">{{ number_format((float) $invoice->vat_amount, 2) }}</td></tr>@endif
+        @if((float) $invoice->deposits_total > 0)<tr><td>Deposit held for old unit</td><td class="num">{{ number_format((float) $invoice->deposits_total, 2) }}</td></tr>@endif
         <tr class="grand"><td>TOTAL</td><td class="num">{{ number_format((float) $invoice->total_incl, 2) }}</td></tr>
+        @if($second = app(\App\Services\PayWayService::class)->second((float) $invoice->total_incl, $invoice->branch_id, $invoice->document_date))<tr><td colspan="2" class="num">= {{ $second }}</td></tr>@endif
     </table>
 
     <table class="pay" style="margin-left:auto;">
         @foreach($invoice->payments as $p)
             <tr>
-                <td>{{ ucfirst($p->method) }}@if($p->reference) ({{ $p->reference }})@endif</td>
+                <td>{{ $p->says() }}@if($p->amount_fc) ({{ $p->symbol() }}{{ number_format((float) $p->amount_fc, 2) }} at {{ rtrim(rtrim((string) $p->exchange_rate, '0'), '.') }})@endif @if($p->reference) ({{ $p->reference }})@endif</td>
                 <td class="num">{{ number_format((float) $p->amount, 2) }}</td>
             </tr>
         @endforeach
-        @if($invoice->payments->sum('change_given') > 0)
-            <tr><td>Change</td><td class="num">{{ number_format((float) $invoice->payments->sum('change_given'), 2) }}</td></tr>
-        @endif
+        @foreach($invoice->payments->map->change()->filter() as $change)
+            <tr><td>Change</td><td class="num">{{ $change['symbol'] }}{{ number_format($change['amount'], 2) }}</td></tr>
+        @endforeach
     </table>
+
+    @if((float) $invoice->deposits_total > 0)
+        <div class="block" style="margin-top:10px;">The deposit is given back when the old unit is brought in with this invoice. It carries no VAT.</div>
+    @endif
 
     @include('print.partials.document-stamp', [
         'stamp' => app(\App\Services\DocumentStampService::class)->forSalesDocument($invoice),

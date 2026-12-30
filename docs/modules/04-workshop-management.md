@@ -16,6 +16,9 @@
 | 4.6 | [Job Costing](#46-job-costing) | Labour + parts cost vs billable value |
 | 4.7 | [Warranty Claims](#47-warranty-claims) | Warranty work and supplier claim-back |
 | 4.8 | [Workshop Invoicing](#48-workshop-invoicing) | Convert completed job to invoice |
+| 4.9 | [Bookings](04-workshop-management/4.9-bookings.md) | Diary of cars that will come |
+| 4.10 | [Estimates](04-workshop-management/4.10-estimates.md) | The price, and the customer's yes |
+| 4.11 | [Follow-ups](04-workshop-management/4.11-follow-ups.md) | Who to call today |
 
 ---
 

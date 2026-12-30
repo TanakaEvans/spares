@@ -27,7 +27,7 @@ class ApprovedSupplierController extends Controller
                     ],
                     'defaultSort' => ['is_preferred' => 'desc', 'id' => 'asc'],
                 ]
-            )->paginate(30)
+            )->pages(30)
                 ->withQueryString()
                 ->through(fn (ApprovedSupplier $a) => [
                     'id' => $a->id,

@@ -73,6 +73,8 @@ class ReferenceDataSeeder extends Seeder
                 'name' => $row['name'],
                 'sort_order' => (int) ($row['sort_order'] ?? 100),
             ]);
+            // A start for the shop's accountant to check; what the shop chose is never replaced.
+            PartCategory::where('code', $row['code'])->whereNull('hs_code')->update(['hs_code' => $row['hs_code'] ?? null]);
         }
 
         $byCode = PartCategory::pluck('id', 'code');

@@ -20,7 +20,7 @@ class HealthController extends Controller
         $report = $runner->run();
 
         // Merge in the operations + deployment-readiness checks (live, not persisted on view).
-        foreach (array_merge($ops->operations(), $ops->deployment()) as $result) {
+        foreach ($ops->forThisBusiness() as $result) {
             $report['groups'][$result->group][] = $result->toArray();
             $report['summary'][$result->status === 'ok' ? 'ok' : ($result->status === 'warn' ? 'warn' : 'fail')]++;
         }

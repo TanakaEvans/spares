@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class StockAdjustment extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'adjustment_number', 'branch_id', 'reason_code', 'status',
         'created_by', 'gl_journal_id', 'notes', 'posted_at',

@@ -8,13 +8,13 @@ import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
 import StatChips from '@/Components/StatChips';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
 import { useListFilter } from '@/lib/listFilters';
 
 const STATUSES = [
     { key: '', label: 'All' },
     { key: 'open', label: 'Open' },
-    { key: 'converted', label: 'Converted' },
+    { key: 'converted', label: 'Became an order' },
     { key: 'expired', label: 'Expired' },
     { key: 'cancelled', label: 'Cancelled' },
 ];
@@ -27,15 +27,15 @@ export default function QuotesIndex({ quotes, stats, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Quotations"
-            breadcrumbs={[{ label: 'Sales & POS', href: route('modules.show', 'sales') }, { label: 'Quotations' }]}
+            title="Quotes"
+            breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Quotes' }]}
         >
-            <Head title="Quotations" />
+            <Head title="Quotes" />
             <div className="space-y-4">
                 <StatChips items={[
-                    { label: 'Open quotes', value: `${stats.open} · R${fmt(stats.open_value)}`, icon: FileText },
+                    { label: 'Open quotes', value: `${stats.open} · ${money(stats.open_value)}`, icon: FileText },
                     { label: 'Expiring ≤ 5 days', value: stats.expiring, tone: stats.expiring > 0 ? 'amber' : 'slate', icon: Clock, hint: stats.expiring > 0 ? 'Follow up before they lapse' : undefined },
-                    { label: 'Converted', value: quotes.data.filter((q) => q.status === 'converted').length, icon: CircleCheck, tone: 'emerald', hint: 'on this page' },
+                    { label: 'Became an order', value: quotes.data.filter((q) => q.status === 'converted').length, icon: CircleCheck, tone: 'emerald', hint: 'on this page' },
                 ]} />
 
                 <ListToolbar
@@ -46,15 +46,15 @@ export default function QuotesIndex({ quotes, stats, filters }) {
                     dateRange
                     exportRoute="sales.quotes.export"
                 >
-                    <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1" role="tablist" aria-label="Status filter">
+                    <div className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-white p-1" role="tablist" aria-label="Status filter">
                         {STATUSES.map((s) => (
                             <button key={s.key} role="tab" aria-selected={active === s.key} onClick={() => filter({ status: s.key })}
-                                className={`rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition ${active === s.key ? 'bg-orange-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
+                                className={`rounded-md px-3 py-1.5 text-sm font-medium capitalize transition ${active === s.key ? 'bg-orange-700 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
                                 {s.label}
                             </button>
                         ))}
                     </div>
-                    <Link href={route('sales.quotes.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                    <Link href={route('sales.quotes.create')} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                         <Plus className="w-4 h-4" />
                         New Quote
                     </Link>
@@ -67,7 +67,7 @@ export default function QuotesIndex({ quotes, stats, filters }) {
                         { key: 'document_date', label: 'Date', sortable: 'document_date', render: (d) => <span className="tabular-nums text-slate-500">{d.document_date}</span> },
                         {
                             key: 'expiry_date', label: 'Expires', sortable: 'expiry_date', render: (d) => {
-                                if (d.status !== 'open') return <span className="tabular-nums text-slate-400">{d.expiry_date ?? '—'}</span>;
+                                if (d.status !== 'open') return <span className="tabular-nums text-slate-600">{d.expiry_date ?? '—'}</span>;
                                 const urgent = d.days_left != null && d.days_left <= 5;
                                 return (
                                     <span className={`tabular-nums ${urgent ? 'font-semibold text-red-600' : 'text-slate-500'}`}>
@@ -84,8 +84,8 @@ export default function QuotesIndex({ quotes, stats, filters }) {
                     pagination={quotes}
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(d) => route('sales.quotes.show', d.id)}
-                    emptyTitle="No quotations"
-                    emptyMessage="Quote a customer — convert it to an order in one click."
+                    emptyTitle="No quotes"
+                    emptyMessage="Quote a customer — turn it into a sale when they say yes."
                     emptyIcon={FileText}
                 />
             </div>

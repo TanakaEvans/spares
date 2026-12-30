@@ -6,6 +6,7 @@ use App\Models\CustomerReceipt;
 use App\Models\GlJournal;
 use App\Models\GoodsReceivedNote;
 use App\Models\JobCardPart;
+use App\Models\Layby;
 use App\Models\SalesDocument;
 use App\Models\StockAdjustment;
 use App\Models\SupplierInvoice;
@@ -26,6 +27,7 @@ use Illuminate\Support\Collection;
  *   SupplierInvoice    → supplier_invoice
  *   SupplierReturn     → supplier_return
  *   StockAdjustment    → adjustment
+ *   Layby              → layby
  *   JobCardPart        → job (resolves to the owning job card)
  *
  * Journals with no source (manual, opening balances) resolve to null.
@@ -89,6 +91,7 @@ class JournalSourceResolver
             SupplierInvoice::class => $this->simple(SupplierInvoice::whereIn('id', $ids)->get(['id', 'invoice_number']), 'supplier_invoice', 'invoice_number'),
             SupplierReturn::class => $this->simple(SupplierReturn::whereIn('id', $ids)->get(['id', 'return_number']), 'supplier_return', 'return_number'),
             StockAdjustment::class => $this->simple(StockAdjustment::whereIn('id', $ids)->get(['id', 'adjustment_number']), 'adjustment', 'adjustment_number'),
+            Layby::class => $this->simple(Layby::whereIn('id', $ids)->get(['id', 'layby_number']), 'layby', 'layby_number'),
             JobCardPart::class => JobCardPart::with('jobCard:id,job_number')->whereIn('id', $ids)->get(['id', 'job_card_id'])
                 ->filter(fn ($p) => $p->jobCard)
                 ->mapWithKeys(fn ($p) => [$p->id => [

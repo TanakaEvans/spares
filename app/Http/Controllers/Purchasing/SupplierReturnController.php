@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Purchasing;
 
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\Supplier;
 use App\Models\SupplierReturn;
+use App\Services\BranchContext;
+use App\Services\PricingService;
 use App\Services\StockMovementService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -23,7 +26,7 @@ class SupplierReturnController extends Controller
     private function returnsQuery(Request $request): Builder
     {
         return $this->listApply(
-            SupplierReturn::with('supplier:id,name', 'branch:id,name')
+            SupplierReturn::seen()->with('supplier:id,name', 'branch:id,name')
                 ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
             $request,
             [
@@ -41,7 +44,7 @@ class SupplierReturnController extends Controller
     /** The filtered returns list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->returnsQuery($request)->limit(5000)->get()->map(fn (SupplierReturn $r) => [
+        $rows = new ListRows($this->returnsQuery($request), fn (SupplierReturn $r) => [
             $r->return_number, $r->supplier?->name, $r->branch?->name,
             ucwords(str_replace('_', ' ', $r->reason)),
             ucwords(str_replace('_', ' ', $r->status)),
@@ -58,7 +61,7 @@ class SupplierReturnController extends Controller
     {
         return Inertia::render('Purchasing/Returns/Index', [
             'returns' => $this->returnsQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (SupplierReturn $r) => [
                     'id' => $r->id,
@@ -74,9 +77,9 @@ class SupplierReturnController extends Controller
                     'credit_total' => $r->credit_total !== null ? (float) $r->credit_total : null,
                 ]),
             'stats' => [
-                'to_ship' => (int) SupplierReturn::where('status', 'draft')->count(),
-                'awaiting_credit' => (int) SupplierReturn::where('status', 'shipped')->count(),
-                'awaiting_value' => round((float) SupplierReturn::where('status', 'shipped')
+                'to_ship' => (int) SupplierReturn::seen()->where('status', 'draft')->count(),
+                'awaiting_credit' => (int) SupplierReturn::seen()->where('status', 'shipped')->count(),
+                'awaiting_value' => round((float) SupplierReturn::seen()->where('status', 'shipped')
                     ->get()->sum(fn ($r) => $r->totalValue()), 2),
             ],
             'filters' => $this->listFilters($request, ['status']),
@@ -87,7 +90,7 @@ class SupplierReturnController extends Controller
     {
         return Inertia::render('Purchasing/Returns/Create', [
             'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name']),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
         ]);
     }
 
@@ -125,6 +128,7 @@ class SupplierReturnController extends Controller
         ]);
 
         return Inertia::render('Purchasing/Returns/Show', [
+            'vatRate' => app(PricingService::class)->vatRate(),
             'supplierReturn' => [
                 'id' => $supplierReturn->id,
                 'return_number' => $supplierReturn->return_number,
@@ -134,6 +138,7 @@ class SupplierReturnController extends Controller
                 'supplier_rma' => $supplierReturn->supplier_rma,
                 'credit_note_ref' => $supplierReturn->credit_note_ref,
                 'credit_total' => $supplierReturn->credit_total !== null ? (float) $supplierReturn->credit_total : null,
+                'credit_vat' => (float) $supplierReturn->credit_vat,
                 'shipped_at' => $supplierReturn->shipped_at?->toDateTimeString(),
                 'created_at' => $supplierReturn->created_at?->toDateString(),
                 'supplier_id' => $supplierReturn->supplier_id,
@@ -166,14 +171,15 @@ class SupplierReturnController extends Controller
         return back()->with('success', "Return {$return->return_number} shipped — stock reduced, awaiting supplier credit.");
     }
 
-    public function credit(Request $request, SupplierReturn $return, StockMovementService $service): RedirectResponse
+    public function credit(Request $request, SupplierReturn $return, StockMovementService $service, PricingService $pricing): RedirectResponse
     {
         $data = $request->validate([
             'credit_note_ref' => ['required', 'string', 'max:100'],
             'credit_total' => ['required', 'numeric', 'gt:0'],
-        ]);
+            'credit_vat' => [Rule::requiredIf($pricing->vatRate() > 0), 'nullable', 'numeric', 'gte:0', 'lt:credit_total'],
+        ], ['credit_vat.lt' => 'The VAT must be less than the total credit.']);
 
-        $service->creditSupplierReturn($return, $data['credit_note_ref'], (float) $data['credit_total'], $request->user()->id);
+        $service->creditSupplierReturn($return, $data['credit_note_ref'], (float) $data['credit_total'], $request->user()->id, (float) ($data['credit_vat'] ?? 0));
 
         return back()->with('success', "Credit {$data['credit_note_ref']} captured — creditors reduced.");
     }

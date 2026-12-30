@@ -22,6 +22,7 @@ class Part extends Model
         'part_number', 'oem_number', 'description', 'short_description',
         'category_id', 'brand_id', 'unit_id', 'barcode_ean', 'barcode_code128',
         'weight_kg', 'is_oem', 'is_active', 'is_discontinued', 'notes',
+        'sold_by_measure', 'deposit_amount', 'vat_type', 'hs_code',
     ];
 
     protected $casts = [
@@ -29,6 +30,8 @@ class Part extends Model
         'is_oem' => 'boolean',
         'is_active' => 'boolean',
         'is_discontinued' => 'boolean',
+        'sold_by_measure' => 'boolean',
+        'deposit_amount' => 'decimal:2',
     ];
 
     protected static function booted(): void
@@ -58,6 +61,12 @@ class Part extends Model
     public function stockLevels(): HasMany
     {
         return $this->hasMany(StockLevel::class);
+    }
+
+    /** How it is bought, when that is not how it is sold. */
+    public function buyingUnits(): HasMany
+    {
+        return $this->hasMany(PartUnit::class);
     }
 
     public function crossReferences(): HasMany

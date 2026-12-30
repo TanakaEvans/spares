@@ -121,7 +121,7 @@ class PosTerminalTest extends TestCase
                 ->component('Sales/Pos/Terminal')
                 ->where('completedSale.id', $invoice->id)
                 ->where('completedSale.number', $invoice->document_number)
-                ->where('completedSale.change', 80)
+                ->where('completedSale.changes.0.amount', 80)
                 ->where('completedSale.total', 920)
                 ->where('today.count', 1)
                 ->where('today.total', 920)

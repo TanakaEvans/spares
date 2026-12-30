@@ -32,7 +32,7 @@ class AuditLogController extends Controller
                 'defaultSort' => ['id' => 'desc'],
             ]
         )
-            ->paginate(40)
+            ->pages(40)
             ->withQueryString()
             ->through(fn (AuditLog $log) => [
                 'id' => $log->id,

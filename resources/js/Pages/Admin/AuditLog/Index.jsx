@@ -1,10 +1,12 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { History, Search, ChevronDown, ChevronRight } from 'lucide-react';
+import { History, ChevronDown, ChevronRight } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/system-admin';
 import Pagination from '@/Components/Pagination';
 import EmptyState from '@/Components/EmptyState';
+import SearchInput from '@/Components/SearchInput';
+import Select from '@/Components/Select';
 
 const ACTION_TONE = (action) => {
     if (action.includes('override') || action.includes('deleted') || action.includes('locked')) return 'bg-red-50 text-red-700';
@@ -15,8 +17,8 @@ const ACTION_TONE = (action) => {
 
 function Diff({ before, after }) {
     const keys = Array.from(new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]));
-    if (keys.length === 0) return <span className="text-slate-400">—</span>;
-    const show = (v) => (v === null || v === undefined ? <span className="text-slate-300">∅</span> : typeof v === 'object' ? JSON.stringify(v) : String(v));
+    if (keys.length === 0) return <span className="text-slate-600">—</span>;
+    const show = (v) => (v === null || v === undefined ? <span className="text-slate-500">∅</span> : typeof v === 'object' ? JSON.stringify(v) : String(v));
     return (
         <table className="text-xs w-full">
             <tbody>
@@ -40,9 +42,9 @@ function Row({ log }) {
             <tr className="border-b border-slate-50 hover:bg-slate-50/60">
                 <td className="px-3 py-2 text-xs tabular-nums text-slate-500 whitespace-nowrap">{log.at}</td>
                 <td className="px-3 py-2 text-sm text-slate-800">{log.user}</td>
-                <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${ACTION_TONE(log.action)}`}>{log.action}</span></td>
+                <td className="px-3 py-2"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ACTION_TONE(log.action)}`}>{log.action}</span></td>
                 <td className="px-3 py-2 text-sm text-slate-700">
-                    {log.entity && <span className="text-slate-400 text-xs mr-1">{log.entity}</span>}
+                    {log.entity && <span className="text-slate-600 text-xs mr-1">{log.entity}</span>}
                     {log.label ?? (log.entity_id ? `#${log.entity_id}` : '')}
                 </td>
                 <td className="px-3 py-2 text-xs text-slate-500">{log.note}</td>
@@ -58,7 +60,7 @@ function Row({ log }) {
                 <tr className="bg-slate-50/80 border-b border-slate-100">
                     <td colSpan={6} className="px-6 py-3">
                         <Diff before={log.before} after={log.after} />
-                        {log.ip && <div className="mt-2 text-[11px] text-slate-400">from {log.ip}</div>}
+                        {log.ip && <div className="mt-2 text-xs text-slate-600">from {log.ip}</div>}
                     </td>
                 </tr>
             )}
@@ -69,13 +71,13 @@ function Row({ log }) {
 export default function AuditLogIndex({ logs, filters, actions, users }) {
     const [form, setForm] = useState(filters);
     const apply = (next) => router.get(route('admin.audit-log.index'), next, { preserveState: true, replace: true });
-    const set = (k, v) => { const next = { ...form, [k]: v }; setForm(next); if (k !== 'search') apply(next); };
+    const set = (k, v) => { const next = { ...form, [k]: v }; setForm(next); apply(next); };
 
     return (
         <ModuleLayout
             navConfig={navConfig}
             title="Audit Trail"
-            breadcrumbs={[{ label: 'System Administration', href: route('modules.show', 'system-admin') }, { label: 'Audit Trail' }]}
+            breadcrumbs={[{ label: 'My business', href: route('modules.show', 'system-admin') }, { label: 'Audit Trail' }]}
         >
             <Head title="Audit Trail" />
 
@@ -84,27 +86,24 @@ export default function AuditLogIndex({ logs, filters, actions, users }) {
                     Every override, approval, permission change, setting change and master-data edit — who did it, when, and the before/after values. Append-only.
                 </p>
 
-                <form onSubmit={(e) => { e.preventDefault(); apply(form); }} className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-100 bg-white p-3">
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-100 bg-white p-3">
                     <label className="flex-1 min-w-[12rem]">
                         <span className="block text-xs font-medium text-slate-500 mb-1">Search</span>
-                        <div className="relative">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                            <input value={form.search} onChange={(e) => set('search', e.target.value)} placeholder="Record, note or action…" className="w-full rounded-lg border border-slate-300 pl-8 pr-3 py-2 text-sm" />
-                        </div>
+                        <SearchInput value={filters.search} onSearch={(v) => set('search', v)} placeholder="Record, note or action…" />
                     </label>
                     <label>
                         <span className="block text-xs font-medium text-slate-500 mb-1">Action</span>
-                        <select value={form.action} onChange={(e) => set('action', e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <Select value={form.action} onChange={(e) => set('action', e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             <option value="">All actions</option>
                             {actions.map((a) => <option key={a} value={a}>{a}</option>)}
-                        </select>
+                        </Select>
                     </label>
                     <label>
                         <span className="block text-xs font-medium text-slate-500 mb-1">User</span>
-                        <select value={form.user_id ?? ''} onChange={(e) => set('user_id', e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <Select value={form.user_id ?? ''} onChange={(e) => set('user_id', e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             <option value="">Anyone</option>
                             {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                        </select>
+                        </Select>
                     </label>
                     <label>
                         <span className="block text-xs font-medium text-slate-500 mb-1">From</span>
@@ -114,8 +113,7 @@ export default function AuditLogIndex({ logs, filters, actions, users }) {
                         <span className="block text-xs font-medium text-slate-500 mb-1">To</span>
                         <input type="date" value={form.date_to ?? ''} onChange={(e) => set('date_to', e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                     </label>
-                    <button type="submit" className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">Filter</button>
-                </form>
+                </div>
 
                 <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
                     {logs.data.length === 0 ? (
@@ -123,7 +121,7 @@ export default function AuditLogIndex({ logs, filters, actions, users }) {
                     ) : (
                         <table className="w-full">
                             <thead>
-                                <tr className="text-left text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                                <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                     <th className="px-3 py-2">When</th>
                                     <th className="px-3 py-2">Who</th>
                                     <th className="px-3 py-2">Action</th>

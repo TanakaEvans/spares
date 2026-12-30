@@ -7,10 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Part;
 use App\Models\StockLevel;
+use App\Services\BranchContext;
 use App\Services\CarNumbers;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -21,9 +24,12 @@ class StockLevelController extends Controller
 
     private function levelsQuery(Request $request): Builder
     {
+        // The whole list by part number: read it in that order and stop after a page, instead of sorting all of it.
+        $whole = ! $request->filled('search') && ! $request->boolean('below_reorder') && in_array($request->query('sort', 'part_number'), ['part_number', ''], true) && DB::getDriverName() !== 'sqlite';
+
         return $this->listApply(
-            StockLevel::with(['branch:id,name', 'binLocation:id,code'])
-                ->join('parts', 'parts.id', '=', 'stock_levels.part_id')
+            StockLevel::seen()->with(['branch:id,name', 'binLocation:id,code'])
+                ->when($whole, fn ($q) => $q->fromRaw('parts FORCE INDEX (parts_part_number_unique) STRAIGHT_JOIN stock_levels ON stock_levels.part_id = parts.id'), fn ($q) => $q->join('parts', 'parts.id', '=', 'stock_levels.part_id'))
                 ->select('stock_levels.*', 'parts.part_number', 'parts.description')
                 ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('stock_levels.branch_id', $id))
                 ->when($request->string('search')->toString(), fn ($q, $s) => Part::narrow($q->whereNull('parts.deleted_at'), app(CarNumbers::class)->read($s), 'parts.id'))
@@ -37,6 +43,7 @@ class StockLevelController extends Controller
                     'average_cost' => 'stock_levels.average_cost', 'reorder_point' => 'stock_levels.reorder_point',
                 ],
                 'defaultSort' => ['parts.part_number' => 'asc'],
+                'oneOrder' => $whole, // the index of stock_levels gives the branches of a part in their order
             ]
         );
     }
@@ -44,8 +51,7 @@ class StockLevelController extends Controller
     /** Stock-on-hand valuation as a CSV or PDF export (honours branch/search/reorder filters). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->levelsQuery($request)->limit(5000)->get()
-            ->map(fn ($l) => [
+        $rows = new ListRows($this->levelsQuery($request), fn ($l) => [
                 $l->part_number, $l->description, $l->branch?->name, $l->binLocation?->code,
                 number_format((float) $l->qty_on_hand, 2, '.', ''),
                 number_format((float) $l->qty_reserved, 2, '.', ''),
@@ -56,14 +62,14 @@ class StockLevelController extends Controller
             ]);
 
         return ListExport::respond($request, 'stock-on-hand', 'Stock on Hand', [
-            'Part #', 'Description', 'Branch', 'Bin', 'On hand', 'Reserved', 'Available', 'Avg cost', 'Stock value', 'Reorder point',
+            'Part #', 'Description', 'Branch', 'Shelf', 'On hand', 'Reserved', 'Available', 'Avg cost', 'Stock value', 'Lowest quantity',
         ], $rows);
     }
 
     public function index(Request $request): Response
     {
         $levels = $this->levelsQuery($request)
-            ->paginate(25)
+            ->pages(25)
             ->withQueryString()
             ->through(fn ($l) => [
                 'id' => $l->id,
@@ -84,9 +90,9 @@ class StockLevelController extends Controller
 
         return Inertia::render('Inventory/Stock/Index', [
             'levels' => $levels,
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'filters' => $this->listFilters($request, ['branch_id', 'below_reorder']),
-            'totalValue' => round((float) StockLevel::selectRaw('SUM(qty_on_hand * average_cost) as v')->value('v'), 2),
+            'totalValue' => round((float) StockLevel::seen()->selectRaw('SUM(qty_on_hand * average_cost) as v')->value('v'), 2),
         ]);
     }
 }

@@ -28,3 +28,7 @@ storage/framework/lsp-*.php
 .env.production
 .phpactor.json
 auth.json
+
+# Business files and platform working files
+/storage/businesses
+/storage/app/platform

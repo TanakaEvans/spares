@@ -20,16 +20,16 @@ export function PageGuideTrigger({ open, onToggle }) {
         <button
             onClick={onToggle}
             aria-expanded={open}
-            title="Page guide (F1)"
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+            title="Help with this page (F1)"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
                 open
                     ? 'bg-orange-100 text-orange-700'
-                    : 'text-slate-400 hover:text-orange-600 hover:bg-orange-50'
+                    : 'text-slate-600 hover:text-orange-700 hover:bg-orange-50'
             }`}
         >
             <Info className="w-4 h-4" />
-            <span className="hidden sm:inline">Page guide</span>
-            <kbd className="hidden md:inline text-[10px] text-slate-300 font-sans">F1</kbd>
+            <span className="hidden sm:inline">Help with this page</span>
+            <kbd className="hidden md:inline text-xs text-slate-500 font-sans">F1</kbd>
         </button>
     );
 }
@@ -90,7 +90,7 @@ export function PageGuidePanel({ open, onClose }) {
                 <button
                     onClick={onClose}
                     aria-label="Close page guide"
-                    className="shrink-0 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-white"
+                    className="shrink-0 p-1 rounded-lg text-slate-600 hover:text-slate-600 hover:bg-white"
                 >
                     <X className="w-4 h-4" />
                 </button>

@@ -1,0 +1,1 @@
+import{j as t}from"./client-B7PO7Skk.js";import{H as e}from"./index-kgr6u-pR.js";function n(){return t.jsxs("div",{children:[t.jsx(e,{title:"Test Login"}),t.jsx("h1",{children:"Test Component"}),t.jsx("p",{children:"This is a test React component."})]})}export{n as default};

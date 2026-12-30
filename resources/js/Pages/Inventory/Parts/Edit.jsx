@@ -4,7 +4,7 @@ import navConfig from '@/nav/inventory';
 import PartForm from './PartForm';
 
 export default function PartEdit({ part, categories, brands, units }) {
-    const { data, setData, patch, processing, errors } = useForm({
+    const { data, setData, patch, processing, errors, isDirty } = useForm({
         part_number: part.part_number ?? '',
         oem_number: part.oem_number ?? '',
         description: part.description ?? '',
@@ -18,6 +18,7 @@ export default function PartEdit({ part, categories, brands, units }) {
         is_active: !!part.is_active,
         is_discontinued: !!part.is_discontinued,
         notes: part.notes ?? '',
+        sold_by_measure: !!part.sold_by_measure, vat_type: part.vat_type ?? '', hs_code: part.hs_code ?? '', deposit_amount: Number(part.deposit_amount) || '', buy_unit_id: part.buy_unit_id ?? '', buy_factor: part.buy_factor ?? '',
     });
 
     return (
@@ -40,7 +41,7 @@ export default function PartEdit({ part, categories, brands, units }) {
                     categories={categories}
                     brands={brands}
                     units={units}
-                    processing={processing}
+                    processing={processing} isDirty={isDirty}
                     submitLabel="Save Changes"
                     onSubmit={(e) => {
                         e.preventDefault();

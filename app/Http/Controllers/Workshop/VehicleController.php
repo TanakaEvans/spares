@@ -6,11 +6,16 @@ use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerVehicle;
+use App\Models\VehicleAdvisedWork;
 use App\Models\VehicleMake;
-use App\Models\VehicleServiceHistory;
+use App\Models\VehicleModel;
+use App\Services\CarHistoryService;
+use App\Services\CarNumbers;
+use App\Support\LicenceDisc;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,10 +32,10 @@ class VehicleController extends Controller
                 [
                     'searchable' => ['registration', 'vin', 'engine_code', 'customer.name', 'make.name', 'model.name'],
                     'plates' => ['registration', 'vin', 'engine_code'],
-                    'sortable' => ['registration' => 'registration', 'year' => 'year', 'created_at' => 'created_at'],
+                    'sortable' => ['registration' => 'registration', 'year' => 'year', 'next_service_date' => 'next_service_date', 'created_at' => 'created_at'],
                     'defaultSort' => ['registration' => 'asc'],
                 ]
-            )->paginate(20)
+            )->pages(20)
                 ->withQueryString()
                 ->through(fn (CustomerVehicle $v) => [
                     'id' => $v->id,
@@ -38,6 +43,8 @@ class VehicleController extends Controller
                     'make_model' => trim(($v->make?->name ?? '').' '.($v->model?->name ?? '')) ?: '—',
                     'model_id' => $v->model_id,
                     'year' => $v->year,
+                    'next_service_date' => $v->next_service_date?->toDateString(),
+                    'next_service_km' => $v->next_service_km,
                     'customer' => $v->customer?->name,
                     'customer_id' => $v->customer_id,
                 ]),
@@ -49,28 +56,70 @@ class VehicleController extends Controller
     {
         return Inertia::render('Workshop/Vehicles/Create', [
             'makes' => VehicleMake::orderBy('name')->get(['id', 'name']),
-            'preselectedCustomerId' => $request->integer('customer_id') ?: null,
+            'customer' => $request->filled('customer_id')
+                ? Customer::where('is_walk_in', false)->find($request->integer('customer_id'))?->only(['id', 'name', 'customer_number'])
+                : null,
         ]);
     }
 
     public function customerLookup(Request $request): JsonResponse
     {
-        $q = trim((string) $request->query('q', ''));
-        if (mb_strlen($q) < 2) {
-            return response()->json(['customers' => []]);
+        return response()->json(['customers' => Customer::pick((string) $request->query('q', ''))]);
+    }
+
+    public function store(Request $request): RedirectResponse|JsonResponse
+    {
+        $data = $request->validate($this->rules(), $this->words());
+        $this->assertOneCar($data['registration']);
+
+        $vehicle = CustomerVehicle::create($data + ['is_active' => true]);
+
+        if ($request->wantsJson()) {
+            return response()->json(['vehicle' => $vehicle->fresh(['customer', 'make', 'model'])->forPicker()], 201);
         }
 
-        return response()->json([
-            'customers' => Customer::where('is_walk_in', false)->active()
-                ->where(fn ($x) => $x->where('name', 'like', "%{$q}%")->orWhere('customer_number', 'like', "%{$q}%"))
-                ->orderBy('name')->limit(8)->get(['id', 'name', 'customer_number'])
-                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'customer_number' => $c->customer_number]),
+        return redirect()->route('workshop.vehicles.show', $vehicle)
+            ->with('success', "Car {$vehicle->registration} saved.");
+    }
+
+    public function show(CustomerVehicle $vehicle, CarHistoryService $history): Response
+    {
+        $vehicle->load('customer', 'make:id,name', 'model:id,name', 'variant:id,name');
+
+        return Inertia::render('Workshop/Vehicles/Show', [
+            'vehicle' => [
+                'id' => $vehicle->id, 'registration' => $vehicle->registration, 'vin' => $vehicle->vin,
+                'make' => $vehicle->make?->name, 'make_id' => $vehicle->make_id, 'model' => $vehicle->model?->name, 'model_id' => $vehicle->model_id,
+                'variant' => $vehicle->variant?->name, 'year' => $vehicle->year, 'engine_code' => $vehicle->engine_code, 'colour' => $vehicle->colour, 'notes' => $vehicle->notes,
+                'customer' => $vehicle->customer?->only(['id', 'name', 'customer_number', 'phone']),
+                'next_service_date' => $vehicle->next_service_date?->toDateString(), 'next_service_km' => $vehicle->next_service_km, 'licence_expiry' => $vehicle->licence_expiry?->toDateString(),
+            ],
+            'advised' => VehicleAdvisedWork::where('vehicle_id', $vehicle->id)->where('status', 'open')->latest('id')->get()->map->forPage(),
+            'timeline' => $history->timeline($vehicle),
+            'kilometres' => $history->kilometres($vehicle),
+            'makes' => VehicleMake::orderBy('name')->get(['id', 'name']),
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function update(Request $request, CustomerVehicle $vehicle): RedirectResponse
     {
-        $data = $request->validate([
+        $data = $request->validate($this->rules() + ['next_service_date' => ['nullable', 'date'], 'next_service_km' => ['nullable', 'integer', 'min:0', 'max:9999999'], 'notes' => ['nullable', 'string', 'max:2000']], $this->words());
+        $this->assertOneCar($data['registration'], $vehicle->id);
+        $vehicle->update($data);
+        app(CarHistoryService::class)->setDue($vehicle);
+
+        return back()->with('success', "Car {$vehicle->registration} saved.");
+    }
+
+    /** The models of one make, for the car forms. */
+    public function models(Request $request): JsonResponse
+    {
+        return response()->json(['models' => VehicleModel::where('make_id', $request->integer('make_id'))->orderBy('name')->get(['id', 'name'])]);
+    }
+
+    private function rules(): array
+    {
+        return [
             'customer_id' => ['required', 'exists:customers,id'],
             'registration' => ['required', 'string', 'max:20'],
             'vin' => ['nullable', 'string', 'size:17'],
@@ -80,59 +129,42 @@ class VehicleController extends Controller
             'year' => ['nullable', 'integer', 'min:1950', 'max:'.(date('Y') + 1)],
             'engine_code' => ['nullable', 'string', 'max:30'],
             'colour' => ['nullable', 'string', 'max:40'],
-        ], [
-            'vin.size' => 'A VIN is exactly 17 characters.',
-        ]);
-
-        // One active vehicle per registration.
-        $exists = CustomerVehicle::where('registration', $data['registration'])->where('is_active', true)->exists();
-        if ($exists) {
-            return back()->withErrors(['registration' => "A vehicle with registration {$data['registration']} already exists."]);
-        }
-
-        $vehicle = CustomerVehicle::create($data + ['is_active' => true]);
-
-        return redirect()->route('workshop.vehicles.show', $vehicle)
-            ->with('success', "Vehicle {$vehicle->registration} registered.");
+            'licence_expiry' => ['nullable', 'date'],
+        ];
     }
 
-    public function show(CustomerVehicle $vehicle): Response
+    private function words(): array
     {
-        $vehicle->load('customer:id,name,customer_number', 'make:id,name', 'model:id,name', 'variant:id,name');
+        return ['vin.size' => 'A VIN is exactly 17 characters.'];
+    }
 
-        $history = VehicleServiceHistory::where('vehicle_id', $vehicle->id)
-            ->with('jobCard:id,job_number,status,technician_id,sales_document_id', 'jobCard.technician:id,name', 'jobCard.invoice:id,document_number')
-            ->orderByDesc('service_date')->get()
-            ->map(fn (VehicleServiceHistory $h) => [
-                'id' => $h->id,
-                'service_date' => $h->service_date->toDateString(),
-                'odometer' => $h->odometer,
-                'summary' => $h->summary,
-                'job_number' => $h->jobCard?->job_number,
-                'job_card_id' => $h->job_card_id,
-                'job_status' => $h->jobCard?->status,
-                'technician' => $h->jobCard?->technician?->name,
-                'technician_id' => $h->jobCard?->technician_id,
-                'invoice_number' => $h->jobCard?->invoice?->document_number,
-                'invoice_id' => $h->jobCard?->sales_document_id,
-            ]);
+    /** One active vehicle per registration. */
+    /** A licence disc was scanned: the car we know, or its details for the form. */
+    public function disc(Request $request): JsonResponse
+    {
+        $disc = LicenceDisc::read($request->validate(['code' => ['required', 'string', 'max:600']])['code']);
+        if (! $disc) {
+            return response()->json(['message' => 'This is not a licence disc we can read. Type the number plate.'], 422);
+        }
+        $car = CustomerVehicle::with('customer', 'make', 'model')->where('is_active', true)->where('vin', $disc['vin'])->first()
+            ?? CustomerVehicle::with('customer', 'make', 'model')->where('is_active', true)->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [LicenceDisc::plain($disc['registration'])])->first();
+        if ($car) {
+            // The disc is the newest paper of this car.
+            $car->fill(array_filter(['vin' => $car->vin ? null : $disc['vin'], 'colour' => $car->colour ? null : mb_substr($disc['colour'], 0, 40),
+                'licence_expiry' => $disc['licence_expiry'] > ($car->licence_expiry?->toDateString() ?? '') ? $disc['licence_expiry'] : null]))->save();
 
-        return Inertia::render('Workshop/Vehicles/Show', [
-            'vehicle' => [
-                'id' => $vehicle->id,
-                'registration' => $vehicle->registration,
-                'vin' => $vehicle->vin,
-                'make' => $vehicle->make?->name,
-                'make_id' => $vehicle->make_id,
-                'model' => $vehicle->model?->name,
-                'model_id' => $vehicle->model_id,
-                'variant' => $vehicle->variant?->name,
-                'year' => $vehicle->year,
-                'engine_code' => $vehicle->engine_code,
-                'colour' => $vehicle->colour,
-                'customer' => $vehicle->customer?->only(['id', 'name', 'customer_number']),
-            ],
-            'history' => $history,
-        ]);
+            return response()->json(['vehicle' => $car->forPicker()]);
+        }
+        [$make, $model] = CarNumbers::named($disc['make'], $disc['model']);
+
+        return response()->json(['car' => ['registration' => $disc['registration'], 'vin' => $disc['vin'], 'colour' => mb_substr($disc['colour'], 0, 40), 'engine_code' => mb_substr($disc['engine_code'], 0, 30), 'licence_expiry' => $disc['licence_expiry'] ?? '',
+            'make_id' => $make?->id ?? '', 'model_id' => $model?->id ?? '', 'on_disc' => trim("{$disc['make']} {$disc['model']}")]]);
+    }
+
+    private function assertOneCar(string $plate, ?int $except = null): void
+    {
+        if (CustomerVehicle::where('registration', $plate)->where('is_active', true)->when($except, fn ($q) => $q->whereKeyNot($except))->exists()) {
+            throw ValidationException::withMessages(['registration' => "A car with number plate {$plate} is already on the system."]);
+        }
     }
 }

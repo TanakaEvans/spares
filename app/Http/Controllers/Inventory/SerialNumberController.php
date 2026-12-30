@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\Part;
 use App\Models\SerialNumber;
+use App\Services\BranchContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +21,7 @@ class SerialNumberController extends Controller
     {
         return Inertia::render('Inventory/Serials/Index', [
             'serials' => $this->listApply(
-                SerialNumber::with('part:id,part_number', 'branch:id,name')
+                SerialNumber::seen()->with('part:id,part_number', 'branch:id,name')
                     ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s))
                     ->when($request->integer('branch_id'), fn ($q, $id) => $q->where('branch_id', $id)),
                 $request,
@@ -33,13 +33,13 @@ class SerialNumberController extends Controller
                     ],
                     'defaultSort' => ['id' => 'desc'],
                 ]
-            )->paginate(25)
+            )->pages(25)
                 ->withQueryString()
                 ->through(fn (SerialNumber $n) => [
                     'id' => $n->id, 'serial' => $n->serial, 'batch' => $n->batch, 'part_number' => $n->part?->part_number,
                     'part_id' => $n->part_id, 'branch_id' => $n->branch_id, 'branch' => $n->branch?->name, 'status' => $n->status, 'reference' => $n->reference,
                 ]),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'filters' => $this->listFilters($request, ['status', 'branch_id']),
         ]);
     }

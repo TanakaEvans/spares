@@ -4,10 +4,15 @@ namespace App\Services;
 
 use App\Exceptions\CreditLimitExceededException;
 use App\Exceptions\CustomerOnHoldException;
+use App\Exceptions\WorkshopException;
+use App\Fiscal\FiscalDocuments;
 use App\Models\Customer;
 use App\Models\JobCard;
+use App\Models\JobCardLabour;
+use App\Models\JobCardPart;
 use App\Models\SalesDocument;
-use App\Models\VehicleServiceHistory;
+use App\Support\Books;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -23,61 +28,108 @@ class WorkshopInvoiceService
         private readonly GlPostingService $gl,
         private readonly NumberSequenceService $sequences,
         private readonly PricingService $pricing,
-    ) {
+        private readonly CarHistoryService $history,
+        private readonly SettingsService $settings,
+    ) {}
+
+    /** What the customer will pay for this job today, VAT included. */
+    public function total(JobCard $job): float
+    {
+        return $this->billable($job)['total'];
+    }
+
+    /** Labour and parts taken from stock; warranty work and returned parts are not charged. */
+    private function billable(JobCard $job): array
+    {
+        return $job->no_charge_reason ? ['lines' => [], 'parts' => 0.0, 'labour' => 0.0, 'vat' => 0.0, 'total' => 0.0]
+            : $this->sum($job, $job->parts->where('is_warranty', false)->where('status', 'issued'), $job->labours->where('is_warranty', false));
     }
 
     /**
-     * @param array $payments [['method'=>cash|card|eft|account, 'amount'=>, 'tendered'=>?, 'reference'=>?], …]
-     *                        empty → fully on account (customer's terms).
+     * The one way to work out money for work on a job: invoices and estimates alike.
+     *
+     * @param  Collection<int, JobCardPart>  $parts
+     * @param  Collection<int, JobCardLabour>  $labours
+     */
+    public function sum(JobCard $job, Collection $parts, Collection $labours): array
+    {
+        $out = ['lines' => [], 'parts' => 0.0, 'labour' => 0.0, 'vat' => 0.0];
+        foreach ($parts as $p) {
+            $m = $this->pricing->lineMaths(['part_id' => $p->part_id, 'qty' => $p->qty, 'unit_price' => $p->unit_price] + ($p->amount_excl === null ? [] : ['fixed' => ['excl' => (float) $p->amount_excl, 'vat' => (float) $p->amount_vat]]));
+            $out['lines'][] = ['type' => 'part', 'model' => $p, 'maths' => $m];
+        }
+        foreach ($labours as $l) {
+            $m = $this->pricing->computeLine((float) $l->hours, (float) $l->rate, 0);
+            $out['lines'][] = ['type' => 'labour', 'model' => $l, 'maths' => $m];
+        }
+        if (($small = $this->smallItems($job, $labours)) > 0) {
+            $line = new JobCardLabour(['description' => 'Small items (rags, cleaner, cable ties)', 'hours' => 1, 'rate' => $small]);
+            $out['lines'][] = ['type' => 'labour', 'model' => $line, 'maths' => $this->pricing->computeLine(1, $small, 0)];
+        }
+        foreach ($this->pricing->settle(array_column($out['lines'], 'maths')) as $i => $m) {
+            $out['lines'][$i]['maths'] = $m;
+            $out[$out['lines'][$i]['type'] === 'part' ? 'parts' : 'labour'] += $m['line_total_excl'];
+            $out['vat'] += $m['vat_amount'];
+        }
+
+        return $out + ['total' => round($out['parts'] + $out['labour'] + $out['vat'], 2)];
+    }
+
+    /** Rags, cleaner and cable ties: a part of the labour instead of counting each one. A kit has its own price. */
+    public function smallItems(JobCard $job, ?Collection $labours = null): float
+    {
+        $pct = (float) $this->settings->get('workshop.sundries_pct', $job->branch_id);
+        if ($pct <= 0 || $job->no_charge_reason) {
+            return 0.0;
+        }
+        $most = (float) $this->settings->get('workshop.sundries_max', $job->branch_id);
+        $amount = round((float) ($labours ?? $job->labours->where('is_warranty', false))->whereNull('kit_id')->whereNull('outside_by')->sum('line_total') * $pct / 100, 2);
+
+        return $most > 0 ? min($amount, $most) : $amount;
+    }
+
+    /**
+     * @param  array  $payments  [['method'=>cash|card|eft|account, 'amount'=>, 'tendered'=>?, 'reference'=>?], …]
+     *                           empty → fully on account (customer's terms).
      */
     public function invoiceJob(JobCard $job, array $payments = [], ?int $userId = null): SalesDocument
     {
         if ($job->status !== 'completed') {
             throw new InvalidArgumentException("Job {$job->job_number} must be completed before invoicing.");
         }
+        if ($job->no_charge_reason) {
+            throw new InvalidArgumentException('This job is free of charge. Close it without an invoice.');
+        }
         if (! $job->customer_id) {
             throw new InvalidArgumentException('The job has no customer to invoice.');
         }
 
-        $job->load('labours', 'parts', 'customer', 'vehicle');
-        $customer = $job->customer;
-
-        // Billable lines (exclude warranty and returned parts).
-        $partLines = $job->parts
-            ->where('is_warranty', false)
-            ->where('status', 'issued')
-            ->values();
-        $labourLines = $job->labours->where('is_warranty', false)->values();
-
-        if ($partLines->isEmpty() && $labourLines->isEmpty()) {
-            throw new InvalidArgumentException('Nothing billable on this job (all lines are warranty or unissued).');
+        $job->load('labours', 'parts', 'customer', 'billTo', 'vehicle');
+        $customer = $job->billTo ?? $job->customer;
+        if ($customer->needs_order_number && ! $job->order_number) {
+            throw new WorkshopException("{$customer->name} wants an order number on the invoice. Fill it in under Who pays.", 'invoice');
         }
 
-        $partsExcl = 0.0;
-        $labourExcl = 0.0;
-        $vatTotal = 0.0;
-        $built = [];
-
-        foreach ($partLines as $p) {
-            $m = $this->pricing->computeLine((float) $p->qty, (float) $p->unit_price, 0);
-            $partsExcl += $m['line_total_excl'];
-            $vatTotal += $m['vat_amount'];
-            $built[] = ['type' => 'part', 'model' => $p, 'maths' => $m];
-        }
-        foreach ($labourLines as $l) {
-            $m = $this->pricing->computeLine((float) $l->hours, (float) $l->rate, 0);
-            $labourExcl += $m['line_total_excl'];
-            $vatTotal += $m['vat_amount'];
-            $built[] = ['type' => 'labour', 'model' => $l, 'maths' => $m];
+        ['lines' => $built, 'parts' => $partsExcl, 'labour' => $labourExcl, 'vat' => $vatTotal] = $this->billable($job);
+        if ($built === []) {
+            throw new InvalidArgumentException('There is nothing to charge for on this job yet.');
         }
 
         $subtotal = round($partsExcl + $labourExcl, 2);
         $total = round($subtotal + $vatTotal, 2);
 
-        // Payments (default: fully on account).
-        if ($payments === []) {
-            $payments = [['method' => 'account', 'amount' => $total]];
+        // The deposit comes off first; the rest is paid now or goes on account.
+        $deposits = app(JobDepositService::class);
+        $held = $deposits->held($job);
+        if ($held > $total + 0.009) {
+            throw new WorkshopException('The deposit is more than this invoice. Give the deposit back first, then take the right amount.', 'invoice');
         }
+        if ($payments === [] && round($total - $held, 2) > 0) {
+            $payments = [['method' => 'account', 'amount' => round($total - $held, 2)]];
+        }
+        $payments = [...$deposits->asPayment($job), ...$payments];
+        $ways = app(PayWayService::class);
+        $payments = $ways->read($payments, $job->branch_id);
         $paid = round(array_sum(array_map(fn ($p) => (float) $p['amount'], $payments)), 2);
         if (abs($paid - $total) > 0.009) {
             throw new InvalidArgumentException(sprintf('Payments (%.2f) must equal the invoice total (%.2f).', $paid, $total));
@@ -88,6 +140,7 @@ class WorkshopInvoiceService
             if ($customer->is_walk_in || $customer->type === 'cash') {
                 throw new InvalidArgumentException('A cash customer cannot be invoiced on account.');
             }
+            app(BusinessRules::class)->assertNotTooLate($customer);
             if ($customer->on_hold) {
                 throw new CustomerOnHoldException($customer->name, $customer->hold_reason);
             }
@@ -97,12 +150,14 @@ class WorkshopInvoiceService
             }
         }
 
-        return DB::transaction(function () use ($job, $customer, $built, $payments, $subtotal, $partsExcl, $labourExcl, $vatTotal, $total, $accountAmount, $userId) {
-            $invoice = SalesDocument::create([
+        return DB::transaction(function () use ($deposits, $held, $ways, $job, $customer, $built, $payments, $subtotal, $partsExcl, $labourExcl, $vatTotal, $total, $accountAmount, $userId) {
+            $invoice = SalesDocument::create($ways->documentCurrency($payments) + [
                 'document_number' => $this->sequences->next('invoice', $job->branch_id),
                 'document_type' => 'invoice',
                 'status' => 'posted',
                 'customer_id' => $customer->id,
+                'vehicle_id' => $job->vehicle_id,
+                'order_number' => $job->order_number,
                 'branch_id' => $job->branch_id,
                 'salesperson_id' => $userId,
                 'document_date' => now()->toDateString(),
@@ -122,10 +177,10 @@ class WorkshopInvoiceService
                         'description' => $b['model']->description,
                         'qty' => $b['model']->qty,
                         'unit_price' => $b['model']->unit_price,
-                        'vat_rate' => $m['vat_rate'], 'vat_amount' => $m['vat_amount'],
+                        'vat_rate' => $m['vat_rate'], 'vat_type' => $m['vat_type'], 'vat_amount' => $m['vat_amount'],
                         'line_total_excl' => $m['line_total_excl'], 'line_total_incl' => $m['line_total_incl'],
                         'unit_cost' => $b['model']->unit_cost,
-                    ]);
+                    ] + $b['model']->only('kit_id', 'kit_ref', 'kit_name', 'kit_swapped'));
                 } else {
                     $invoice->lines()->create([
                         'part_id' => null,
@@ -136,42 +191,35 @@ class WorkshopInvoiceService
                         'unit_price' => $b['model']->rate,
                         'vat_rate' => $m['vat_rate'], 'vat_amount' => $m['vat_amount'],
                         'line_total_excl' => $m['line_total_excl'], 'line_total_incl' => $m['line_total_incl'],
-                    ]);
+                    ] + $b['model']->only('kit_id', 'kit_ref', 'kit_name'));
                 }
             }
+            // The old battery or starter stays here when we fit the new one: no deposit, but we hold the unit.
+            $units = app(ExchangeDepositService::class);
+            $units->hold($invoice, array_map(fn ($l) => $l + ['old_unit_in' => true], $units->onLines(
+                collect($built)->where('type', 'part')->map(fn ($b) => ['part_id' => $b['model']->part_id, 'qty' => (float) $b['model']->qty])->values()->all())));
 
             foreach ($payments as $payment) {
-                $invoice->payments()->create([
-                    'method' => $payment['method'],
-                    'amount' => $payment['amount'],
-                    'tendered' => $payment['tendered'] ?? null,
-                    'change_given' => isset($payment['tendered']) ? max(0, round((float) $payment['tendered'] - (float) $payment['amount'], 2)) : 0,
-                    'reference' => $payment['reference'] ?? null,
-                    'received_by' => $userId,
-                ]);
+                $invoice->payments()->create($ways->columns($payment) + ['received_by' => $userId]);
             }
 
             // Revenue-only GL (COGS was booked at part issue).
-            $glLines = [];
-            $cash = round(array_sum(array_map(fn ($p) => $p['method'] === 'cash' ? (float) $p['amount'] : 0, $payments)), 2);
-            $bank = round(array_sum(array_map(fn ($p) => in_array($p['method'], ['card', 'eft'], true) ? (float) $p['amount'] : 0, $payments)), 2);
-            if ($cash > 0) {
-                $glLines[] = ['account' => '1110', 'debit' => $cash, 'credit' => 0, 'description' => 'Cash'];
-            }
-            if ($bank > 0) {
-                $glLines[] = ['account' => '1120', 'debit' => $bank, 'credit' => 0, 'description' => 'Card/EFT'];
-            }
+            $glLines = $ways->ledger($payments, 'Cash', 'Card/EFT');
             if ($accountAmount > 0) {
-                $glLines[] = ['account' => '1210', 'debit' => $accountAmount, 'credit' => 0, 'description' => 'On account'];
+                $glLines[] = ['account' => Books::DEBTORS, 'debit' => $accountAmount, 'credit' => 0, 'description' => 'On account'];
+            }
+            if ($held > 0) {
+                $glLines[] = ['account' => Books::ORDER_DEPOSITS, 'debit' => $held, 'credit' => 0, 'description' => 'Deposit paid before'];
+                $deposits->used($job);
             }
             if ($partsExcl > 0.005) {
-                $glLines[] = ['account' => '4100', 'debit' => 0, 'credit' => round($partsExcl, 2), 'description' => 'Parts revenue'];
+                $glLines[] = ['account' => Books::PARTS_SALES, 'debit' => 0, 'credit' => round($partsExcl, 2), 'description' => 'Parts revenue'];
             }
             if ($labourExcl > 0.005) {
-                $glLines[] = ['account' => '4300', 'debit' => 0, 'credit' => round($labourExcl, 2), 'description' => 'Labour revenue'];
+                $glLines[] = ['account' => Books::LABOUR_SALES, 'debit' => 0, 'credit' => round($labourExcl, 2), 'description' => 'Labour revenue'];
             }
             if ($vatTotal > 0.005) {
-                $glLines[] = ['account' => '2210', 'debit' => 0, 'credit' => $vatTotal, 'description' => 'VAT output'];
+                $glLines[] = ['account' => Books::VAT_OUTPUT, 'debit' => 0, 'credit' => $vatTotal, 'description' => 'VAT output'];
             }
 
             $journal = $this->gl->post(
@@ -195,16 +243,10 @@ class WorkshopInvoiceService
                 'invoiced_at' => now(),
             ]);
 
-            // Service history (Module 4.5).
-            if ($job->vehicle_id) {
-                VehicleServiceHistory::create([
-                    'vehicle_id' => $job->vehicle_id,
-                    'job_card_id' => $job->id,
-                    'service_date' => now()->toDateString(),
-                    'odometer' => $job->odometer_out ?? $job->odometer_in,
-                    'summary' => $job->work_done ?: ($job->reported_fault ?: 'Workshop service'),
-                ]);
-            }
+            $this->history->finished($job);
+
+            app(ExceptionAlerts::class)->sold($invoice);
+            app(FiscalDocuments::class)->seal($invoice);
 
             return $invoice->fresh(['lines', 'payments']);
         });

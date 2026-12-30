@@ -20,6 +20,7 @@ use Database\Seeders\ChartOfAccountsSeeder;
 use Database\Seeders\FinancialPeriodSeeder;
 use Database\Seeders\NumberSequenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
@@ -109,5 +110,36 @@ class DataUploadStockTest extends TestCase
         $this->assertSame(1, Part::where('part_number', 'Z762')->count());
         $this->assertEqualsWithDelta(24, (float) $level->fresh()->qty_on_hand, 0.001);
         $this->assertSame(1, DataImport::latest('id')->first()->updated_count);
+    }
+
+    /** The cost was once taken as the selling price when a sheet had no "excl VAT" selling column: the shop would sell at cost. */
+    public function test_a_column_is_never_guessed_as_something_it_is_not(): void
+    {
+        $user = User::factory()->create(['password_changed_at' => now()]);
+        $user->roles()->attach(Role::create(['name' => 'Superuser'])->id, ['created_at' => now(), 'updated_at' => now()]);
+        $guess = function (array $header) use ($user) {
+            $file = UploadedFile::fake()->createWithContent('parts.csv', implode(',', $header)."\n".implode(',', array_fill(0, count($header), '1'))."\n");
+            $found = $this->actingAs($user)->withoutVite()->post(route('imports.preview', 'stock'), ['file' => $file])->assertOk()->viewData('page')['props']['preview']['guess'];
+
+            return collect($found)->filter(fn ($i) => $i !== null)->map(fn ($i) => $header[$i])->all();
+        };
+
+        $this->assertSame(['part_number' => 'Part Number', 'description' => 'Description', 'cost_price' => 'Cost Price (excl VAT)', 'selling_price_incl_vat' => 'Selling Price (incl VAT)', 'qty_on_hand' => 'Qty On Hand'],
+            $guess(['Part Number', 'Description', 'Cost Price (excl VAT)', 'Selling Price (incl VAT)', 'Qty On Hand']));
+        $this->assertSame(['part_number' => 'Part no', 'description' => 'Desc', 'cost_price' => 'Unit cost (excl)', 'selling_price_excl_vat' => 'Price excl', 'reorder_qty' => 'Reorder qty needed'],
+            $guess(['Part no', 'Desc', 'Unit cost (excl)', 'Price excl', 'Reorder qty needed']));
+        $this->assertSame(['part_number' => 'SKU', 'description' => 'Product', 'cost_price' => 'Purchase price incl', 'selling_price_incl_vat' => 'Retail'],
+            $guess(['SKU', 'Product', 'Purchase price incl', 'Retail']));
+    }
+
+    public function test_the_example_of_every_kind_of_file_can_be_downloaded(): void
+    {
+        $role = Role::firstOrCreate(['name' => 'Superuser'], ['description' => 'All']);
+        $user = User::factory()->create(['password_changed_at' => now()]);
+        $user->roles()->attach($role->id);
+        $this->actingAs($user);
+        foreach (['stock', 'parts', 'catalogue', 'suppliers', 'customers'] as $entity) {
+            $this->assertNotSame('', $this->get(route('imports.template', $entity))->assertOk()->streamedContent());
+        }
     }
 }

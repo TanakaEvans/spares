@@ -1,12 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
 import { Plus, Users, Upload } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/customers';
+import navConfig from '@/nav/sales';
 import DataTable from '@/Components/DataTable';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function CustomersIndex({ customers, filters }) {
@@ -31,7 +32,7 @@ export default function CustomersIndex({ customers, filters }) {
                     searchClass="w-72"
                     exportRoute="customers.export"
                 >
-                    <select
+                    <Select
                         aria-label="Filter by type"
                         value={filters.type ?? ''}
                         onChange={(e) => filter({ type: e.target.value })}
@@ -41,7 +42,7 @@ export default function CustomersIndex({ customers, filters }) {
                         {['cash', 'individual', 'business', 'fleet', 'dealer'].map((t) => (
                             <option key={t} value={t}>{t}</option>
                         ))}
-                    </select>
+                    </Select>
                     <label className="flex items-center gap-2 text-sm text-slate-600">
                         <input
                             type="checkbox"
@@ -53,14 +54,14 @@ export default function CustomersIndex({ customers, filters }) {
                     </label>
                     <Link
                         href={route('imports.show', 'customers')}
-                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
                     >
                         <Upload className="w-4 h-4" />
                         Import CSV
                     </Link>
                     <Link
                         href={route('customers.create')}
-                        className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                        className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                     >
                         <Plus className="w-4 h-4" />
                         Add Customer
@@ -74,7 +75,7 @@ export default function CustomersIndex({ customers, filters }) {
                             key: 'name', label: 'Name', sortable: 'name', render: (c) => (
                                 <span className="font-semibold">
                                     <EntityLink type="customer" id={c.id} label={c.name} />
-                                    {c.is_walk_in && <span className="ml-2 text-[10px] uppercase tracking-wide text-slate-400">walk-in</span>}
+                                    {c.is_walk_in && <span className="ml-2 text-xs text-slate-600">walk-in</span>}
                                 </span>
                             ),
                         },

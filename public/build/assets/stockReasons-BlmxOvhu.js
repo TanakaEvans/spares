@@ -1,0 +1,1 @@
+const o={opening:"opening stock",correction:"correction",damage:"damage",write_off:"write off",found:"found",theft:"theft",expiry:"expiry"},t=e=>o[e]??String(e??"").replace("_"," ");export{o as S,t as s};

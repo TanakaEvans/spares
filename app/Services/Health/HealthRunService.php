@@ -39,7 +39,7 @@ class HealthRunService
             $failing = collect($report['groups'])->flatten(1)->where('status', 'fail')->pluck('label')->implode('; ');
             try {
                 $this->notifications->fire('system.health_check_red', [
-                    'title' => 'System Health is RED',
+                    'title' => 'System check is RED',
                     'message' => $failing,
                     'url' => 'admin.health',
                 ]);

@@ -20,6 +20,8 @@ Industrial, trustworthy, high-contrast — a parts counter is a bright, busy pla
 | `--text` | `#1A2744` | Body text |
 | `--text-muted` | `#6B7A99` | Secondary text, labels |
 
+**What the code uses** (`resources/css/app.css`): pages write the usual Tailwind names and the theme gives text and lines stronger values than Tailwind's own. `text-slate-500` is `#475569`, `border-slate-300` is `#7b899f`. Backgrounds are not changed, so the dark menus keep their colours. All text reads at 4.5:1 or better, box borders at 3:1. On a dark panel use `text-slate-300` or lighter: 400 to 700 are ink for light backgrounds.
+
 ### Semantic colours (status — never reuse the accent for status)
 
 | Meaning | Tailwind classes | Used for |
@@ -39,9 +41,13 @@ All status rendering goes through one `<StatusBadge status={...} />` component �
 
 | Role | Spec |
 |------|------|
-| App font | System stack (default Tailwind) — fast, no font loading at the POS |
+| App font | Inter, bundled with the app (no outside font service, works offline) |
+| Page and section headings | Geist Semibold 600 (`font-heading`; `h1` to `h3` get it by themselves) |
+| Form and dialog headings | Inter Semibold 600 (by themselves inside `<form>` and dialogs) |
+| Labels, buttons | Inter Medium 500 |
+| Typed and example text | Inter Regular 400 |
 | Page title | `text-2xl font-semibold` |
-| Section heading | `text-lg font-medium` |
+| Section heading | `text-base font-semibold text-slate-900` |
 | Body | `text-sm` (15px effective) — ERP screens are dense |
 | Table text | `text-sm`, numeric columns `tabular-nums text-right` |
 | Money | Always right-aligned, `tabular-nums`, 2 decimals, thousands separators |

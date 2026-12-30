@@ -37,8 +37,8 @@ export default function ImportShipmentShow({ shipment: s }) {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <div className="flex items-center gap-2.5 flex-wrap">
-                                <Ship className="w-6 h-6 text-slate-400" />
-                                <h1 className="font-mono text-2xl font-bold text-slate-900">{s.shipment_ref}</h1>
+                                <Ship className="w-6 h-6 text-slate-600" />
+                                <h1 className="font-mono text-2xl font-semibold text-slate-900">{s.shipment_ref}</h1>
                                 <StatusBadge status={badge} label={s.status.replace('_', ' ')} />
                             </div>
                             <p className="text-sm text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5">
@@ -51,7 +51,7 @@ export default function ImportShipmentShow({ shipment: s }) {
                         {NEXT[s.status] && (
                             <button
                                 onClick={() => router.post(route('purchasing.imports.transition', s.id), { status: NEXT[s.status] }, { preserveScroll: true })}
-                                className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 capitalize"
+                                className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 capitalize"
                             >
                                 <ArrowRight className="w-4 h-4" />
                                 Mark {NEXT[s.status].replace('_', ' ')}
@@ -64,12 +64,12 @@ export default function ImportShipmentShow({ shipment: s }) {
                             <li key={step} className="flex items-center gap-2">
                                 <span className={`rounded-md px-2.5 py-1 capitalize ${
                                     i < stepIndex ? 'bg-green-50 text-green-700 border border-green-200'
-                                        : i === stepIndex ? 'bg-orange-600 text-white font-semibold'
-                                            : 'border border-dashed border-slate-300 text-slate-400'
+                                        : i === stepIndex ? 'bg-orange-700 text-white font-semibold'
+                                            : 'border border-dashed border-slate-300 text-slate-600'
                                 }`}>
                                     {step.replace('_', ' ')}
                                 </span>
-                                {i < STEPS.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-300" />}
+                                {i < STEPS.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-500" />}
                             </li>
                         ))}
                     </ol>
@@ -79,7 +79,7 @@ export default function ImportShipmentShow({ shipment: s }) {
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
                     <div className="px-6 py-3 border-b border-slate-100">
-                        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Landed cost</h2>
+                        <h2 className="text-base font-semibold text-slate-900">Landed cost</h2>
                     </div>
                     <table className="w-full text-sm">
                         <tbody className="divide-y divide-slate-50">

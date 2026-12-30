@@ -11,7 +11,7 @@ class PartCategory extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name', 'code', 'parent_id', 'sort_order', 'is_active'];
+    protected $fillable = ['name', 'code', 'parent_id', 'sort_order', 'is_active', 'vat_type', 'hs_code'];
 
     protected $casts = ['is_active' => 'boolean'];
 

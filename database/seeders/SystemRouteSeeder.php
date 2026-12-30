@@ -48,8 +48,8 @@ class SystemRouteSeeder extends Seeder
             /** @var RoutingRoute $route */
             $name = $route->getName();
             if (! $name || str_starts_with($name, 'ignition.') || str_starts_with($name, 'debugbar.')
-                || str_starts_with($name, 'sanctum.') || str_starts_with($name, 'storage.')
-                || in_array($name, ['login', 'login.submit', 'logout', 'welcome', 'verify.document'], true)) {
+                || str_starts_with($name, 'sanctum.') || str_starts_with($name, 'platform.') || str_starts_with($name, 'portal.') || str_starts_with($name, 'work.') || str_starts_with($name, 'storage.')
+                || in_array($name, ['login', 'login.submit', 'logout', 'welcome', 'verify.document', 'welcome.show', 'welcome.store', 'brand.logo'], true)) {
                 continue; // public/auth plumbing and vendor routes are not permissions
             }
 
@@ -75,6 +75,11 @@ class SystemRouteSeeder extends Seeder
             );
             $ids[] = $row->id;
             $count++;
+        }
+
+        // Permissions that are not a screen of their own (config/permissions.php).
+        foreach (config('permissions.abilities') as $name => $label) {
+            $ids[] = SystemRoute::updateOrCreate(['name' => $name], ['system_module_id' => $fallback->id, 'uri' => '', 'description' => $label, 'status' => 'active'])->id;
         }
 
         // Superuser always holds every permission.

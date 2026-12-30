@@ -17,10 +17,15 @@
 | 10.7 | Backup Management | ✅ Existing | DB backup scheduling |
 | 10.8 | Password Policy | ✅ Existing | Password rules |
 | 10.9 | Number Sequences | 🆕 New | Configure document numbering |
+| 10.10 | [Alerts](10-system-administration/10.10-alerts.md) | ✅ | Told at once about unusual things |
 | 10.10 | Print Templates | 🆕 New | Invoice, PO, job card templates |
 | 10.11 | Email Configuration | 🆕 New | SMTP + email templates |
 | 10.12 | Currencies | 🆕 New | Currency setup and exchange rates |
 | 10.13 | Notifications Centre | 🆕 New | Alert routing (bell/email/SMS), event catalogue, delivery log — [spec](10-system-administration/10.13-notifications-centre.md) |
+| 10.14 | Companies | Built | Several legal companies of one owner: own VAT number, books and numbers — [spec](10-system-administration/10.14-companies.md) |
+| 10.15 | Approvals | Built | Who must say yes, in which order, who stands in, reminders and the record — [spec](10-system-administration/10.15-approvals.md) |
+| 10.16 | Connections | Built | Keys for other programs, messages to them, files on a schedule — [spec](10-system-administration/10.16-connections.md) |
+| 10.17 | Sign-in and safety | Built | Code from the phone, work accounts, places, the sealed record, how long things are kept — [spec](10-system-administration/10.17-safety.md) |
 
 ---
 
@@ -137,10 +142,8 @@ Departments and Sections are already implemented. For the spares business contex
 | | `max_discount_without_approval` | `10` | % before manager PIN |
 | | `allow_credit_over_limit` | `false` | |
 | | `loyalty_earn_rate` | `1` | Points per $1 |
-| | `loyalty_expiry_months` | `12` | |
 | **Purchasing** | `po_approval_threshold` | `5000` | Value requiring 2nd approval |
 | | `grn_over_receive_tolerance` | `10` | % over-receive allowed |
-| | `auto_requisition_on_reorder` | `true` | |
 | **Workshop** | `job_card_reminder_mins` | `30` | Mins before promised time |
 | | `warranty_labour_rate` | `0` | Rate for warranty jobs |
 | | `require_vehicle_on_job` | `true` | |

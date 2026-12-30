@@ -50,10 +50,10 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                     </Link>
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-orange-600 rounded-xl flex items-center justify-center"><Tags className="w-6 h-6 text-white" /></div>
+                            <div className="w-12 h-12 bg-orange-700 rounded-xl flex items-center justify-center"><Tags className="w-6 h-6 text-white" /></div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h1 className="text-2xl font-bold text-slate-900">{brand.name}</h1>
+                                    <h1 className="text-2xl font-semibold text-slate-900">{brand.name}</h1>
                                     <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-500">{brand.code}</span>
                                     <StatusBadge status={brand.is_oem_brand ? 'posted' : 'draft'} label={brand.is_oem_brand ? 'OEM' : 'Aftermarket'} />
                                     {!brand.is_active && <StatusBadge status="inactive" />}
@@ -62,10 +62,10 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                             </div>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                            <Link href={route('inventory.parts.index', { brand_id: brand.id })} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                            <Link href={route('inventory.parts.index', { brand_id: brand.id })} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                                 <PackageSearch className="w-4 h-4" /> Open in Parts list
                             </Link>
-                            <button onClick={() => editor.open(brand, brandValues(brand))} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            <button onClick={() => editor.open(brand, brandValues(brand))} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                                 <Pencil className="w-4 h-4" /> Edit
                             </button>
                             <button onClick={() => confirmDelete({ url: route('inventory.brands.destroy', brand.id), label: `brand ${brand.name}` })} className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50">
@@ -79,7 +79,7 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                     { label: 'Parts', value: partsTotal.toLocaleString(), icon: PackageSearch },
                     { label: 'In stock', value: parts.filter((p) => p.qty_available > 0).length.toLocaleString(), tone: 'emerald' },
                     { label: 'Categories', value: categories.length },
-                    { label: 'Cross-references', value: crossRefs },
+                    { label: 'Matching numbers', value: crossRefs },
                 ]} />
 
                 <div className="space-y-3">
@@ -93,8 +93,8 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                         <div className="flex flex-wrap gap-1.5">
                             <button onClick={() => setCategory('')} className={`rounded-full px-3 py-1 text-xs font-semibold ${!category ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>All</button>
                             {categories.map(([c, n]) => (
-                                <button key={c} onClick={() => setCategory(c === category ? '' : c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${category === c ? 'bg-orange-600 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>
-                                    {c} <span className="opacity-60">{n}</span>
+                                <button key={c} onClick={() => setCategory(c === category ? '' : c)} className={`rounded-full px-3 py-1 text-xs font-semibold ${category === c ? 'bg-orange-700 text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>
+                                    {c} <span>{n}</span>
                                 </button>
                             ))}
                         </div>
@@ -104,7 +104,7 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                             { key: 'part_number', label: 'Part', render: (p) => <EntityLink type="part" id={p.id} label={p.part_number} mono className="font-semibold" /> },
                             { key: 'description', label: 'Description', render: (p) => <span className="text-slate-700">{p.description}</span> },
                             { key: 'category', label: 'Category', render: (p) => <EntityLink type="category" id={p.category_id} label={p.category} muted /> },
-                            { key: 'stock', label: 'Available', align: 'right', render: (p) => p.qty_available > 0 ? <span className="font-semibold tabular-nums text-emerald-700">{p.qty_available}</span> : <span className="text-slate-400">{p.is_active ? '0' : <StatusBadge status="inactive" />}</span> },
+                            { key: 'stock', label: 'Available', align: 'right', render: (p) => p.qty_available > 0 ? <span className="font-semibold tabular-nums text-emerald-700">{p.qty_available}</span> : <span className="text-slate-600">{p.is_active ? '0' : <StatusBadge status="inactive" />}</span> },
                         ]}
                         rows={shown}
                         rowHref={(p) => route('inventory.parts.show', p.id)}
@@ -112,7 +112,7 @@ export default function BrandShow({ brand, parts, partsTotal, crossRefs }) {
                         emptyTitle={parts.length ? 'No parts match' : 'No parts for this brand yet'}
                     />
                     {partsTotal > parts.length && (
-                        <p className="text-xs text-slate-400">Showing the first {parts.length} of {partsTotal.toLocaleString()} — <Link href={route('inventory.parts.index', { brand_id: brand.id })} className="text-orange-700 hover:underline">open the full list</Link>.</p>
+                        <p className="text-xs text-slate-600">Showing the first {parts.length} of {partsTotal.toLocaleString()} — <Link href={route('inventory.parts.index', { brand_id: brand.id })} className="text-orange-700 hover:underline">open the full list</Link>.</p>
                     )}
                 </div>
             </div>

@@ -1,13 +1,12 @@
 # About this page
 
-Goods receiving (GRN) — the front door for stock. Receiving posts stock at PO cost (recalculating the average cost), assigns bins, and books the accounting accrual automatically.
+Everything that arrived from suppliers, and what is still on its way.
 
 ## Receiving a delivery
-1. Pick the PO from "awaiting delivery".
-2. Count what actually arrived; enter rejections with a reason — **rejected items never enter stock**.
-3. Assign bins, then **Post GRN**.
+1. Find the order under *Waiting for delivery* and press **Receive**.
+2. Count the goods and press **Receive goods**.
 
-## Watch out
-- Posting is final. Wrong receipt? Correct it with a [supplier return](route:purchasing.returns.index), never by editing.
-- Over-receiving beyond tolerance needs a supervisor tick.
-- After posting, capture the [supplier invoice](route:purchasing.invoices.index) — 3-way matching runs automatically.
+## Good to know
+- **Goods can only be received against an order.** If goods arrive without one, first make the order in [Orders to suppliers](route:purchasing.orders.index).
+- The one exception is the stock you had when you started. Load that once with [Load from Excel](route:imports.index).
+- Rejected items never go into stock.

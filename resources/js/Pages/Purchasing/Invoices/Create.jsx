@@ -1,22 +1,24 @@
+import { daysAfter, today } from '@/lib/local';
 import { Head, useForm } from '@inertiajs/react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/purchasing';
 import FormField from '@/Components/FormField';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import EntityLink from '@/Components/EntityLink';
+import FindRows from '@/Components/FindRows';
 
 // Capture the supplier's invoice against a GRN — the 3-way match runs on save.
-export default function InvoiceCreate({ grn, vatRate }) {
-    const rate = (Number(vatRate) || 15) / 100;
+export default function InvoiceCreate({ grn, vatRate, allowedDifference }) {
+    const rate = Number(vatRate) / 100;
     const { data, setData, post, processing, errors } = useForm({
         supplier_ref: '',
-        invoice_date: new Date().toISOString().slice(0, 10),
+        invoice_date: today(),
         subtotal: grn.value.toFixed(2),
         vat_amount: (grn.value * rate).toFixed(2),
     });
 
     const duePreview = data.invoice_date && grn.supplier_terms_days
-        ? (() => { const d = new Date(data.invoice_date); d.setDate(d.getDate() + grn.supplier_terms_days); return d.toISOString().slice(0, 10); })()
+        ? daysAfter(data.invoice_date, Number(grn.supplier_terms_days))
         : null;
 
     const input = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
@@ -36,16 +38,16 @@ export default function InvoiceCreate({ grn, vatRate }) {
 
             <div className="max-w-3xl grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                    <h2 className="text-base font-semibold text-slate-900 mb-3">
                         What we received — <EntityLink type="grn" id={grn.id} label={grn.grn_number} mono />
                     </h2>
                     <p className="text-sm text-slate-500 mb-3 flex flex-wrap items-center gap-x-1.5">
                         <EntityLink type="supplier" id={grn.supplier_id} label={grn.supplier} />
-                        <span>· PO</span>
+                        <span>· order</span>
                         <EntityLink type="purchase_order" id={grn.po_id} label={grn.po_number} mono />
                         <span>· {grn.received_date}</span>
                     </p>
-                    <table className="w-full text-sm">
+                    <FindRows><table className="w-full text-sm">
                         <tbody className="divide-y divide-slate-50">
                             {grn.lines.map((l, i) => (
                                 <tr key={i}>
@@ -57,18 +59,18 @@ export default function InvoiceCreate({ grn, vatRate }) {
                         </tbody>
                         <tfoot>
                             <tr className="border-t-2 border-slate-200">
-                                <td colSpan={2} className="py-2 font-semibold text-slate-700">GRN value</td>
+                                <td colSpan={2} className="py-2 font-semibold text-slate-700">Value received</td>
                                 <td className="py-2 text-right font-bold tabular-nums"><MoneyDisplay amount={grn.value} /></td>
                             </tr>
                         </tfoot>
-                    </table>
+                    </table></FindRows>
                 </div>
 
                 <form
                     onSubmit={(e) => { e.preventDefault(); post(route('purchasing.invoices.store', grn.id)); }}
                     className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 space-y-4"
                 >
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Their invoice</h2>
+                    <h2 className="text-base font-semibold text-slate-900">Their invoice</h2>
                     <FormField label="Supplier invoice number" htmlFor="inv-ref" required error={errors.supplier_ref}>
                         <input id="inv-ref" value={data.supplier_ref} onChange={(e) => setData('supplier_ref', e.target.value)} className={`${input} font-mono`} />
                     </FormField>
@@ -76,29 +78,29 @@ export default function InvoiceCreate({ grn, vatRate }) {
                         <input id="inv-date" type="date" value={data.invoice_date} onChange={(e) => setData('invoice_date', e.target.value)} className={input} />
                     </FormField>
                     <div className="grid grid-cols-2 gap-3">
-                        <FormField label="Subtotal (excl VAT)" htmlFor="inv-sub" required error={errors.subtotal}>
+                        <FormField label={vatRate > 0 ? 'Total before VAT' : 'Total on the invoice'} htmlFor="inv-sub" required error={errors.subtotal}>
                             <input id="inv-sub" type="number" step="0.01" value={data.subtotal} onChange={(e) => setData('subtotal', e.target.value)} className={`${input} text-right tabular-nums`} />
                         </FormField>
-                        <FormField label={`VAT (${Number(vatRate) || 15}%)`} htmlFor="inv-vat" required error={errors.vat_amount}>
+                        {vatRate > 0 && <FormField label={`VAT (${Number(vatRate)}%)`} htmlFor="inv-vat" required error={errors.vat_amount}>
                             <input id="inv-vat" type="number" step="0.01" value={data.vat_amount} onChange={(e) => setData('vat_amount', e.target.value)} className={`${input} text-right tabular-nums`} />
-                        </FormField>
+                        </FormField>}
                     </div>
                     {duePreview && (
-                        <p className="text-xs text-slate-400">Due {duePreview} under the supplier's {grn.supplier_terms_days}-day terms.</p>
+                        <p className="text-xs text-slate-600">Due {duePreview} under the supplier's {grn.supplier_terms_days}-day terms.</p>
                     )}
-                    <p className={`text-sm ${variance > Math.max(grn.value * 0.02, 10) ? 'text-amber-700' : 'text-slate-500'}`}>
+                    <p className={`text-sm ${variance > allowedDifference ? 'text-amber-700' : 'text-slate-500'}`}>
                         {variance <= 0.005
-                            ? 'Matches the GRN exactly — will post straight to accounts payable.'
-                            : variance > Math.max(grn.value * 0.02, 10)
-                                ? <>Differs from the GRN by <strong><MoneyDisplay amount={variance} /></strong> — this will be captured as DISPUTED for buyer review.</>
-                                : <>Differs from the GRN by <MoneyDisplay amount={variance} /> — within tolerance, will post.</>}
+                            ? 'Matches the goods received.'
+                            : variance > allowedDifference
+                                ? <>Differs from the goods received by <strong><MoneyDisplay amount={variance} /></strong>. It will be marked "Does not match" and must be checked before it is paid.</>
+                                : <>Differs from the goods received by <MoneyDisplay amount={variance} />. That is close enough to accept.</>}
                     </p>
                     <button
                         type="submit"
                         disabled={processing || !data.supplier_ref}
-                        className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
+                        className="w-full rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40"
                     >
-                        {processing ? 'Matching…' : 'Capture & Match Invoice'}
+                        {processing ? 'Saving…' : 'Save invoice'}
                     </button>
                 </form>
             </div>

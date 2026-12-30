@@ -2,12 +2,27 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SupplierInvoice extends Model
 {
+    use BelongsToBranch;
+
+    /** A supplier's invoice belongs to the branch that received the goods. */
+    public function branchIds(): array
+    {
+        return array_values(array_filter([(int) $this->grn?->branch_id]));
+    }
+
+    protected function limitToBranch(Builder $query, int|array $branch): void
+    {
+        $query->where(fn ($q) => $q->whereNull($query->qualifyColumn('grn_id'))->orWhereHas('grn', fn ($g) => $g->whereIn('branch_id', (array) $branch)));
+    }
+
     protected $fillable = [
         'invoice_number', 'supplier_ref', 'supplier_id', 'grn_id',
         'invoice_date', 'due_date', 'subtotal', 'vat_amount', 'total',

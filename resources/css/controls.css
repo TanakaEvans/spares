@@ -1,0 +1,224 @@
+/*
+ * One look for every box, table and heading (docs/design/component-standards §5, §6).
+ * Pages write plain <input>, <select>, <table> and <h2>; this file dresses them.
+ *
+ * "@layer base" rules are defaults a page's own classes may change.
+ * Rules outside a layer always win: use them only where every page must agree.
+ */
+
+:root {
+    --control-height: 2.625rem; /* 42px */
+    --control-height-row: 2.5rem; /* inside a table row */
+    --placeholder: #64748b; /* lighter than typed text, still 4.7:1 on white */
+    --table-head: #e8eef6;
+    --table-line: #d5dde8;
+    --row-band: #f8fafc;
+    --row-hover: #fff3ea;
+    --focus-line: #ea580c;
+    --focus-glow: rgb(234 88 12 / 0.22);
+}
+
+@layer base {
+    /* Headings: Geist for pages and sections, Inter inside forms and dialogs. */
+    h1, h2, h3 {
+        font-family: var(--font-heading);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+
+    form :is(h2, h3), [role='dialog'] :is(h2, h3), legend {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        letter-spacing: normal;
+    }
+
+    label {
+        font-weight: 500;
+    }
+
+    button:not(:disabled), select:not(:disabled), [role='button'], summary, label:has(input:is([type='checkbox'], [type='radio'])) {
+        cursor: pointer;
+    }
+
+    :is(a, button, summary, [tabindex]):focus-visible {
+        outline: 2px solid var(--focus-line);
+        outline-offset: 2px;
+    }
+
+    :is(input, select, textarea, :where([data-select])):not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']) {
+        min-height: var(--control-height);
+        border-radius: var(--radius);
+        background-color: #fff;
+        color: #0f172a;
+        font-weight: 400;
+    }
+
+    /* A box without any class of its own is dressed completely. */
+    :is(input, select, textarea, :where([data-select])):not([class], [type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='hidden']) {
+        width: 100%;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #7b899f;
+        font-size: 1rem;
+    }
+
+    th {
+        text-align: left;
+    }
+
+    td :is(input, select, :where([data-select])):not([type='checkbox'], [type='radio']) {
+        min-height: var(--control-height-row);
+    }
+
+    input:is([type='checkbox'], [type='radio']) {
+        width: 1.125rem;
+        height: 1.125rem;
+        flex-shrink: 0;
+        accent-color: #c2410c;
+    }
+
+    input[type='file'] {
+        font-weight: 400;
+    }
+
+    input[type='file']::file-selector-button {
+        margin-right: 0.75rem;
+        padding: 0.5rem 0.875rem;
+        border: 1px solid #7b899f;
+        border-radius: var(--radius);
+        background: #fff;
+        font-weight: 500;
+        cursor: pointer;
+    }
+
+    /* Tables */
+    table {
+        font-variant-numeric: tabular-nums;
+    }
+
+    :is(thead th, tbody td) {
+        height: 2.75rem;
+    }
+
+    tbody tr:nth-child(even) {
+        background-color: var(--row-band);
+    }
+
+    tfoot {
+        border-top: 2px solid #7b899f;
+        background-color: #f1f5f9;
+        font-weight: 600;
+    }
+}
+
+/* Boxes ------------------------------------------------------------------- */
+
+:is(input, select, textarea)::placeholder {
+    color: var(--placeholder);
+    opacity: 1;
+}
+
+/* "border-0" marks a box that sits inside another box, which shows the focus instead. */
+:is(input, select, textarea, :where([data-select])):not([type='checkbox'], [type='radio'], [type='range'], [type='file'], .border-0):focus,
+[data-box]:focus-within {
+    border-color: var(--focus-line);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-glow);
+}
+
+:is([data-invalid], [aria-invalid='true']) :is(input, select, textarea, :where([data-select])):not(:focus, .border-0),
+:is(input, select, textarea, :where([data-select]))[aria-invalid='true']:not(:focus) {
+    border-color: #c81e1e;
+}
+
+:is(input, select, textarea, :where([data-select])):not([type='checkbox'], [type='radio'], .border-0):disabled {
+    border-color: #b6c1d1;
+    background-color: #eef2f7;
+    color: #475569;
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+/* One arrow for every drop-down, instead of each browser's own. */
+select:not([multiple], [size]), [data-select] {
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.625rem center;
+    background-size: 1.125rem;
+    text-overflow: ellipsis;
+}
+
+/* A drop-down is a button that looks like the others (Components/Select.jsx). */
+[data-select] {
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+}
+
+/* A row that does not fit the search (Components/FindRows.jsx). */
+[data-away] {
+    display: none !important;
+}
+
+/* Tables ------------------------------------------------------------------ */
+
+thead th {
+    border-bottom: 1px solid #b6c1d1;
+    background-color: var(--table-head);
+    color: #1d293d;
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    vertical-align: middle;
+}
+
+thead th button {
+    letter-spacing: normal;
+    text-transform: none;
+    font-weight: 600;
+}
+
+tbody tr:hover {
+    background-color: var(--row-hover);
+}
+
+@media (forced-colors: active) {
+    :is(input, select, textarea, :where([data-select])):focus {
+        outline: 2px solid;
+    }
+}
+
+/* Buttons that cannot be pressed yet stay readable instead of fading away. */
+button:disabled[class*='bg-orange-700'] {
+    border-color: #b6c1d1;
+    background-color: #dbe3ed;
+    color: #475569;
+    opacity: 1;
+    cursor: not-allowed;
+}
+
+:is(main, [role='dialog']) button:disabled:not([class*='bg-orange-700'], [role='switch']) {
+    opacity: 0.72;
+    cursor: not-allowed;
+}
+
+/* A box drawn with a paler line by its page still gets the box line. */
+:is(input, select, textarea, :where([data-select])):is(.border-slate-200, .border-gray-200):not(:focus, :disabled) {
+    border-color: #7b899f;
+}
+
+/* Numbers, dates and codes are read in one piece. */
+td :is(.tabular-nums, .font-mono), td:is(.tabular-nums, .font-mono) {
+    white-space: nowrap;
+}
+
+/* Tables without side padding of their own keep words off the edge of the header band. */
+:is(th, td):first-child:not([class*='px-'], [class*='pl-'], [class*='p-'], [colspan]) {
+    padding-left: 0.75rem;
+}
+
+:is(th, td):last-child:not([class*='px-'], [class*='pr-'], [class*='p-'], [colspan]) {
+    padding-right: 0.75rem;
+}

@@ -30,31 +30,32 @@ export default function ListToolbar({
                 value={filters.search ?? ''}
                 onSearch={(s) => onFilter({ search: s })}
                 placeholder={searchPlaceholder}
-                className={searchClass}
+                className={`max-w-full min-w-80 ${searchClass}`}
             />
 
             {dateRange && (
-                <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1">
+                <div data-box className="flex min-h-[2.625rem] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3">
                     <input
                         type="date"
                         aria-label="From date"
                         value={filters.date_from ?? ''}
                         onChange={(e) => onFilter({ date_from: e.target.value })}
-                        className="border-0 bg-transparent p-1 text-xs text-slate-600 focus:ring-0"
+                        className="min-h-0 border-0 bg-transparent p-1 text-sm text-slate-900 outline-none"
                     />
-                    <span className="text-xs text-slate-300">→</span>
+                    <span className="text-sm text-slate-600">to</span>
                     <input
                         type="date"
                         aria-label="To date"
                         value={filters.date_to ?? ''}
                         onChange={(e) => onFilter({ date_to: e.target.value })}
-                        className="border-0 bg-transparent p-1 text-xs text-slate-600 focus:ring-0"
+                        className="min-h-0 border-0 bg-transparent p-1 text-sm text-slate-900 outline-none"
                     />
                     {(filters.date_from || filters.date_to) && (
                         <button
                             type="button"
                             onClick={() => onFilter({ date_from: '', date_to: '' })}
-                            className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                            aria-label="Clear dates"
+                            className="ml-1 rounded p-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         >
                             ✕
                         </button>
@@ -66,11 +67,11 @@ export default function ListToolbar({
 
             {exportRoute && (
                 <div className="ml-auto flex items-center gap-1.5" title={`Download the filtered list${exportFilename ? ` (${exportFilename})` : ''}`}>
-                    <Download className="w-3.5 h-3.5 text-slate-400" />
-                    <a href={exportUrl('csv')} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+                    <Download className="w-4 h-4 text-slate-600" />
+                    <a href={exportUrl('csv')} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">
                         CSV
                     </a>
-                    <a href={exportUrl('pdf')} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+                    <a href={exportUrl('pdf')} className="inline-flex min-h-[2.625rem] items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-800 hover:bg-slate-50">
                         PDF
                     </a>
                 </div>

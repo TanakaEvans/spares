@@ -13,7 +13,7 @@ class CompanyFactory extends Factory
     {
         return [
             'name' => fake()->company(),
-            'country' => 'Zimbabwe',
+            'country' => 'South Africa',
             'currency' => 'USD',
             'status' => 'active',
         ];

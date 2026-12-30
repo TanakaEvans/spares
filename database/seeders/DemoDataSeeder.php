@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\CustomerGroup;
+use App\Models\Layby;
 use App\Models\Part;
 use App\Models\PriceList;
 use App\Models\PurchaseOrder;
@@ -18,6 +19,7 @@ use App\Services\ApPaymentService;
 use App\Services\ArReceiptService;
 use App\Services\GrnPostingService;
 use App\Services\JobCardService;
+use App\Services\LaybyService;
 use App\Services\OpeningBalanceService;
 use App\Services\PricingService;
 use App\Services\SalesPostingService;
@@ -109,6 +111,7 @@ class DemoDataSeeder extends Seeder
 
         $this->command?->info('Posting sales (this takes a moment)…');
         $this->seedSales($mainBranch);
+        $this->seedLaybys($mainBranch);
 
         $this->command?->info('Posting purchasing…');
         $this->seedPurchasing($mainBranch);
@@ -354,15 +357,6 @@ class DemoDataSeeder extends Seeder
                 'status' => $status, 'fault' => fake()->sentence(), 'claim_amount' => $claim, 'credit_amount' => $status === 'credited' ? $claim : 0, 'created_at' => fake()->dateTimeBetween('-6 months'), 'updated_at' => $now];
         }
         $ins('warranty_claims', $warranty);
-
-        // Lay-bys + payments
-        for ($i = 1; $i <= self::LAYBYS; $i++) {
-            $total = fake()->numberBetween(100, 3000);
-            $deposit = round($total * fake()->randomFloat(2, 0.2, 1.0), 2);
-            $lid = DB::table('laybys')->insertGetId(['layby_number' => 'LB-'.date('Ymd').'-'.str_pad((string) $i, 4, '0', STR_PAD_LEFT), 'customer_id' => $this->pick($customerIds), 'branch_id' => $this->pick($branches),
-                'total' => $total, 'deposit_paid' => $deposit, 'status' => $deposit >= $total ? 'completed' : 'active', 'created_at' => fake()->dateTimeBetween('-3 months'), 'updated_at' => $now]);
-            DB::table('layby_payments')->insert(['layby_id' => $lid, 'amount' => $deposit, 'method' => 'cash', 'paid_on' => now()->toDateString(), 'created_at' => $now, 'updated_at' => $now]);
-        }
     }
 
     // ── Opening stock (raw + reconciling journal) ────────────────────────
@@ -503,6 +497,30 @@ class DemoDataSeeder extends Seeder
                 $mode = ($inv->customer && ! $inv->customer->is_walk_in && fake()->boolean(40)) ? 'account' : 'refund_cash';
                 $sales->postCreditNote($inv, [['line_id' => $line->id, 'qty' => 1, 'restock' => fake()->boolean(80)]], $mode, $this->pick(['Wrong part', 'Faulty', 'Customer changed mind', 'Over-supplied']));
                 $done++;
+                $this->ok++;
+            } catch (\Throwable) {
+                $this->fail++;
+            }
+        }
+    }
+
+    private function seedLaybys(int $branch): void
+    {
+        if (Layby::count() >= self::LAYBYS) {
+            return;
+        }
+        $laybys = app(LaybyService::class);
+        $parts = $this->stockedFastMovers($branch);
+        $customers = Customer::where('is_walk_in', false)->inRandomOrder()->limit(self::LAYBYS)->get();
+        foreach ($customers as $i => $customer) {
+            try {
+                $lines = $this->randomLines($parts, app(PricingService::class), $customer);
+                $total = $this->linesTotal($lines, app(PricingService::class));
+                $share = [0.3, 0.5, 0.75, 1][$i % 4];
+                $layby = $laybys->open($customer, $branch, $lines, [['method' => $this->pick(['cash', 'card', 'eft']), 'amount' => round($total * $share, 2)]], null, null);
+                if ($i % 8 === 3) {
+                    $laybys->handOver($layby, null);
+                }
                 $this->ok++;
             } catch (\Throwable) {
                 $this->fail++;

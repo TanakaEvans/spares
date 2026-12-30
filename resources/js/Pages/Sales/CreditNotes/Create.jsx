@@ -1,3 +1,4 @@
+import { VatOnly } from '@/lib/can';
 import { useMemo, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, Minus, Plus, PackageOpen, Banknote, BookUser, ShieldAlert } from 'lucide-react';
@@ -6,6 +7,7 @@ import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/sales';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import { round2, fmt } from '@/Components/Pos/posMath';
+import FindRows from '@/Components/FindRows';
 
 const REASONS = [
     'Wrong part supplied', "Doesn't fit the vehicle", 'Defective / warranty',
@@ -20,7 +22,7 @@ export default function CreditNoteCreate({ invoice }) {
         unit_price: l.unit_price, discount_pct: l.discount_pct, vat_rate: l.vat_rate,
     })));
     const [preset, setPreset] = useState('');
-    const form = useForm({ mode: 'refund_cash', reason: '' });
+    const form = useForm({ mode: 'refund_cash', reason: '', supervisor_username: '', supervisor_password: '' });
     const { data, setData, processing, errors } = form;
 
     // 2.5 rule 4: a cash refund needs original tender cash AND the same trading
@@ -54,8 +56,8 @@ export default function CreditNoteCreate({ invoice }) {
             navConfig={navConfig}
             title={`Credit ${invoice.document_number}`}
             breadcrumbs={[
-                { label: 'Sales & POS', href: route('modules.show', 'sales') },
-                { label: 'Credit Notes', href: route('sales.credit-notes.index') },
+                { label: 'Sell', href: route('modules.show', 'sales') },
+                { label: 'Returns and refunds', href: route('sales.credit-notes.index') },
                 { label: invoice.document_number },
             ]}
         >
@@ -67,7 +69,7 @@ export default function CreditNoteCreate({ invoice }) {
                     <span className="text-slate-500">Crediting against</span>
                     <Link href={route('sales.invoices.show', invoice.id)} className="font-mono font-bold text-slate-800 hover:text-orange-600">{invoice.document_number}</Link>
                     <EntityLink type="customer" id={invoice.customer?.id} label={invoice.customer?.name} className="font-medium" />
-                    <span className="text-slate-400">{invoice.document_date}</span>
+                    <span className="text-slate-600">{invoice.document_date}</span>
                     <span className="text-slate-500">Paid: <strong className="text-slate-700">{invoice.payments.map((p) => methodLabel[p.method] ?? p.method).join(' + ') || '—'}</strong></span>
                     <span className="text-slate-500">Invoice <MoneyDisplay amount={invoice.total_incl} /></span>
                     {invoice.total_credited > 0 && <span className="text-red-600">already credited −<MoneyDisplay amount={invoice.total_credited} /></span>}
@@ -80,17 +82,21 @@ export default function CreditNoteCreate({ invoice }) {
                     </div>
                 )}
 
+                {invoice.too_late && (
+                    <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-base text-amber-900"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" /> Sold longer ago than we take goods back. A supervisor must approve this return.</p>
+                )}
+
                 {/* Step 1: what is coming back */}
                 <div>
                     <div className="mb-2 flex items-center justify-between">
-                        <h2 className="text-sm font-semibold text-slate-700">1 · What is coming back</h2>
+                        <h2 className="text-base font-semibold text-slate-900">1 · What is coming back</h2>
                         <button type="button" onClick={() => setRows((prev) => prev.map((r) => ({ ...r, qty: r.max })))}
                             className="text-xs font-medium text-orange-600 hover:text-orange-700">Return everything</button>
                     </div>
                     <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
-                        <table className="w-full text-sm">
+                        <FindRows><table className="w-full text-sm">
                             <thead>
-                                <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                                <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                     <th className="px-4 py-2.5">Part</th>
                                     <th className="px-2 py-2.5 text-right w-24">Can credit</th>
                                     <th className="px-2 py-2.5 text-right w-40">Credit qty</th>
@@ -106,9 +112,9 @@ export default function CreditNoteCreate({ invoice }) {
                                         <tr key={r.line_id} className={r.qty > 0 ? 'bg-orange-50/40' : ''}>
                                             <td className="px-4 py-2.5">
                                                 <EntityLink type="part" id={r.part_id} label={r.part_number ?? r.description} mono className="font-semibold" />
-                                                <span className="block text-xs text-slate-400 truncate max-w-[20rem]">{r.description}</span>
+                                                <span className="block text-xs text-slate-600 truncate max-w-[20rem]">{r.description}</span>
                                                 {r.max < invoice.lines.find((l) => l.id === r.line_id)?.qty && (
-                                                    <span className="text-[11px] text-amber-600">part of this line was credited before</span>
+                                                    <span className="text-xs text-amber-600">part of this line was credited before</span>
                                                 )}
                                             </td>
                                             <td className="px-2 py-2.5 text-right tabular-nums text-slate-500">{r.max}</td>
@@ -120,7 +126,7 @@ export default function CreditNoteCreate({ invoice }) {
                                                         onChange={(e) => setRow(i, 'qty', Math.min(r.max, Math.max(0, Number(e.target.value) || 0)))}
                                                         className={`${cell} w-16`} />
                                                     <button type="button" onClick={() => setRow(i, 'qty', Math.min(r.max, round2(r.qty + 1)))} aria-label="More" className="rounded border border-slate-300 p-1 text-slate-500 hover:bg-slate-50"><Plus className="h-3 w-3" /></button>
-                                                    <button type="button" onClick={() => setRow(i, 'qty', r.max)} className="rounded border border-slate-200 px-1.5 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-50">all</button>
+                                                    <button type="button" onClick={() => setRow(i, 'qty', r.max)} className="rounded border border-slate-300 px-1.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-50">all</button>
                                                 </div>
                                             </td>
                                             <td className="px-2 py-2.5 text-center">
@@ -133,7 +139,7 @@ export default function CreditNoteCreate({ invoice }) {
                                     );
                                 })}
                             </tbody>
-                        </table>
+                        </table></FindRows>
                     </div>
                     {chosen.some((r) => r.restock) && (
                         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
@@ -145,12 +151,12 @@ export default function CreditNoteCreate({ invoice }) {
 
                 {/* Step 2: why */}
                 <div className="rounded-xl border border-slate-100 bg-white p-5 space-y-3">
-                    <h2 className="text-sm font-semibold text-slate-700">2 · Why</h2>
+                    <h2 className="text-base font-semibold text-slate-900">2 · Why</h2>
                     <div className="flex flex-wrap gap-2">
                         {REASONS.map((r) => (
                             <button key={r} type="button"
                                 onClick={() => { setPreset(r); if (r !== 'Other') setData('reason', r); else setData('reason', ''); }}
-                                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${preset === r ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}>
+                                className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${preset === r ? 'border-orange-500 bg-orange-50 text-orange-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}>
                                 {r}
                             </button>
                         ))}
@@ -163,23 +169,23 @@ export default function CreditNoteCreate({ invoice }) {
 
                 {/* Step 3: how the customer is settled */}
                 <div className="rounded-xl border border-slate-100 bg-white p-5 space-y-3">
-                    <h2 className="text-sm font-semibold text-slate-700">3 · How the customer is settled</h2>
+                    <h2 className="text-base font-semibold text-slate-900">3 · How the customer is settled</h2>
                     <div className="grid grid-cols-2 gap-2 max-w-md">
                         <button type="button" onClick={() => setData('mode', 'refund_cash')}
                             className={`flex items-center gap-2 rounded-xl border-2 px-4 py-3 text-left transition ${data.mode === 'refund_cash' ? 'border-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-300'}`}>
-                            <Banknote className={`h-5 w-5 ${data.mode === 'refund_cash' ? 'text-orange-600' : 'text-slate-400'}`} />
+                            <Banknote className={`h-5 w-5 ${data.mode === 'refund_cash' ? 'text-orange-600' : 'text-slate-600'}`} />
                             <span>
                                 <span className="block text-sm font-semibold text-slate-800">Cash refund</span>
-                                <span className="block text-[11px] text-slate-500">{cashOk ? 'Cash sale, same day — allowed' : 'Outside the same-day rule'}</span>
+                                <span className="block text-xs text-slate-500">{cashOk ? 'Cash sale, same day — allowed' : 'Outside the same-day rule'}</span>
                             </span>
                         </button>
                         <button type="button" onClick={() => setData('mode', 'account')} disabled={!hasAccount}
                             title={!hasAccount ? 'A walk-in customer has no account to credit.' : undefined}
                             className={`flex items-center gap-2 rounded-xl border-2 px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${data.mode === 'account' ? 'border-orange-500 bg-orange-50' : 'border-slate-200 hover:border-slate-300'}`}>
-                            <BookUser className={`h-5 w-5 ${data.mode === 'account' ? 'text-orange-600' : 'text-slate-400'}`} />
+                            <BookUser className={`h-5 w-5 ${data.mode === 'account' ? 'text-orange-600' : 'text-slate-600'}`} />
                             <span>
                                 <span className="block text-sm font-semibold text-slate-800">To account</span>
-                                <span className="block text-[11px] text-slate-500">{hasAccount ? 'Reduces what they owe' : 'No account on file'}</span>
+                                <span className="block text-xs text-slate-500">{hasAccount ? 'Reduces what they owe' : 'No account on file'}</span>
                             </span>
                         </button>
                     </div>
@@ -193,18 +199,29 @@ export default function CreditNoteCreate({ invoice }) {
                     )}
                 </div>
 
+                {(errors.supervisor || data.supervisor_username) && (data.mode === 'refund_cash' || invoice.too_late) && (
+                    <fieldset className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-5">
+                        <legend className="sr-only">Approval</legend>
+                        <p className="flex items-start gap-2 text-base text-amber-900"><ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" /> A supervisor enters their own login to approve this, then press Save return again.</p>
+                        <div className="flex flex-wrap gap-2">
+                            <input value={data.supervisor_username} onChange={(e) => setData('supervisor_username', e.target.value)} placeholder="Supervisor username" aria-label="Supervisor username" autoComplete="off" className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base" />
+                            <input type="password" value={data.supervisor_password} onChange={(e) => setData('supervisor_password', e.target.value)} placeholder="Password" aria-label="Supervisor password" autoComplete="new-password" className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base" />
+                        </div>
+                    </fieldset>
+                )}
+
                 {/* Footer */}
                 <div className="flex items-center justify-between">
                     <dl className="flex items-center gap-6 text-sm">
                         <div className="text-slate-500">Excl <strong className="tabular-nums text-slate-800">{fmt(totals.excl)}</strong></div>
-                        <div className="text-slate-500">VAT <strong className="tabular-nums text-slate-800">{fmt(totals.vat)}</strong></div>
+                        <VatOnly amount={totals.vat}><div className="text-slate-500">VAT <strong className="tabular-nums text-slate-800">{fmt(totals.vat)}</strong></div></VatOnly>
                         <div className="text-base font-bold text-red-600">Credit <MoneyDisplay amount={totals.incl} /></div>
                     </dl>
                     <div className="flex gap-3">
                         <button type="button" onClick={() => window.history.back()} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
                         <button type="submit" disabled={processing || chosen.length === 0 || !data.reason}
-                            className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40 disabled:cursor-not-allowed">
-                            {processing ? 'Posting…' : 'Post Credit Note'}
+                            className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                            {processing ? 'Saving…' : 'Save return'}
                         </button>
                     </div>
                 </div>

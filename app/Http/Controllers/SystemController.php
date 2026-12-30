@@ -25,7 +25,7 @@ class SystemController extends Controller
      */
     public function logs(Request $request): Response
     {
-        $journals = GlJournal::query()
+        $journals = GlJournal::seen()
             ->with('branch:id,name')
             ->leftJoin('auth_users', 'auth_users.id', '=', 'gl_journals.posted_by')
             ->when($request->string('type')->toString(), fn ($q, $t) => $q->where('journal_type', $t))
@@ -36,7 +36,7 @@ class SystemController extends Controller
             ))
             ->orderByDesc('gl_journals.posted_at')->orderByDesc('gl_journals.id')
             ->select('gl_journals.*', 'auth_users.name as posted_by_name')
-            ->paginate(30)
+            ->pages(30)
             ->withQueryString();
 
         $sources = $this->sourceLinks($journals->getCollection());
@@ -75,16 +75,16 @@ class SystemController extends Controller
         foreach ($byClass as $class => $items) {
             $ids = $items->pluck('source_id')->unique()->all();
             $labels = match ($class) {
-                SalesDocument::class => SalesDocument::whereIn('id', $ids)->get(['id', 'document_type', 'document_number'])
+                SalesDocument::class => SalesDocument::seen()->whereIn('id', $ids)->get(['id', 'document_type', 'document_number'])
                     ->mapWithKeys(fn ($d) => [$d->id => ['type' => match ($d->document_type) {
                         'credit_note' => 'credit_note', 'quotation' => 'quote', 'order' => 'order', default => 'invoice'
                     }, 'label' => $d->document_number]]),
-                CustomerReceipt::class => CustomerReceipt::whereIn('id', $ids)->pluck('receipt_number', 'id')->map(fn ($n) => ['type' => 'receipt', 'label' => $n]),
-                SupplierPayment::class => SupplierPayment::whereIn('id', $ids)->pluck('payment_number', 'id')->map(fn ($n) => ['type' => 'payment', 'label' => $n]),
-                GoodsReceivedNote::class => GoodsReceivedNote::whereIn('id', $ids)->pluck('grn_number', 'id')->map(fn ($n) => ['type' => 'grn', 'label' => $n]),
-                SupplierInvoice::class => SupplierInvoice::whereIn('id', $ids)->pluck('invoice_number', 'id')->map(fn ($n) => ['type' => 'supplier_invoice', 'label' => $n]),
-                SupplierReturn::class => SupplierReturn::whereIn('id', $ids)->pluck('return_number', 'id')->map(fn ($n) => ['type' => 'supplier_return', 'label' => $n]),
-                StockAdjustment::class => StockAdjustment::whereIn('id', $ids)->pluck('adjustment_number', 'id')->map(fn ($n) => ['type' => 'adjustment', 'label' => $n]),
+                CustomerReceipt::class => CustomerReceipt::seen()->whereIn('id', $ids)->pluck('receipt_number', 'id')->map(fn ($n) => ['type' => 'receipt', 'label' => $n]),
+                SupplierPayment::class => SupplierPayment::seen()->whereIn('id', $ids)->pluck('payment_number', 'id')->map(fn ($n) => ['type' => 'payment', 'label' => $n]),
+                GoodsReceivedNote::class => GoodsReceivedNote::seen()->whereIn('id', $ids)->pluck('grn_number', 'id')->map(fn ($n) => ['type' => 'grn', 'label' => $n]),
+                SupplierInvoice::class => SupplierInvoice::seen()->whereIn('id', $ids)->pluck('invoice_number', 'id')->map(fn ($n) => ['type' => 'supplier_invoice', 'label' => $n]),
+                SupplierReturn::class => SupplierReturn::seen()->whereIn('id', $ids)->pluck('return_number', 'id')->map(fn ($n) => ['type' => 'supplier_return', 'label' => $n]),
+                StockAdjustment::class => StockAdjustment::seen()->whereIn('id', $ids)->pluck('adjustment_number', 'id')->map(fn ($n) => ['type' => 'adjustment', 'label' => $n]),
                 JobCardPart::class => JobCardPart::with('jobCard:id,job_number')->whereIn('id', $ids)->get()
                     ->mapWithKeys(fn ($p) => [$p->id => ['type' => 'job', 'id' => $p->job_card_id, 'label' => $p->jobCard?->job_number ?? "Job #{$p->job_card_id}"]]),
                 default => collect(),

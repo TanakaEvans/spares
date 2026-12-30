@@ -32,7 +32,7 @@ class PartBrandController extends Controller
                     'defaultSort' => ['name' => 'asc'],
                 ]
             )
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString(),
             'filters' => $this->listFilters($request, ['status', 'kind']),
         ]);

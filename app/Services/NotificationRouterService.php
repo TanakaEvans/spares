@@ -8,15 +8,14 @@ use App\Models\NotificationRoute;
 use App\Models\Role;
 use App\Models\User;
 use App\Notifications\SystemAlert;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use InvalidArgumentException;
 
 class NotificationRouterService
 {
-    public function __construct(private readonly DocumentIdentityService $identity)
-    {
-    }
+    public function __construct(private readonly DocumentIdentityService $identity, private readonly SettingsService $settings) {}
 
     /**
      * Fire a catalogued event through the routing matrix (10.13).
@@ -62,7 +61,7 @@ class NotificationRouterService
         }
     }
 
-    /** @return \Illuminate\Support\Collection<User> */
+    /** @return Collection<User> */
     private function resolveUsers(NotificationRoute $route)
     {
         if ($route->recipient_type === 'user') {
@@ -78,6 +77,9 @@ class NotificationRouterService
 
     private function sendEmail(string $eventKey, array $event, array $payload, User $user): void
     {
+        if (! $user->email) {
+            return; // the bell still tells them
+        }
         $delivery = NotificationDelivery::create([
             'event_key' => $eventKey,
             'channel' => 'email',
@@ -103,14 +105,21 @@ class NotificationRouterService
 
     private function logSms(string $eventKey, array $payload, User $user): void
     {
-        // SMS gateway integration lands in Phase 5 (job-complete SMS);
-        // until then, SMS routes are recorded so nothing is lost.
+        // No SMS company is connected yet: a message that may be sent waits in the
+        // list, one that may not says why, so nothing is lost and nothing is hidden.
+        $cap = (int) $this->settings->get('notifications.sms_monthly_cap');
+        $why = match (true) {
+            ! $this->settings->get('comms.sms_enabled') => 'SMS is switched off in Email and SMS.',
+            NotificationDelivery::where('channel', 'sms')->where('status', '!=', 'skipped')->where('created_at', '>=', now()->startOfMonth())->count() >= $cap => "The highest number for this month ({$cap}) is reached.",
+            default => null,
+        };
         NotificationDelivery::create([
             'event_key' => $eventKey,
             'channel' => 'sms',
-            'recipient' => $user->email,
+            'recipient' => $user->email ?? $user->username,
             'subject' => $payload['title'] ?? null,
-            'status' => 'queued',
+            'status' => $why === null ? 'queued' : 'skipped',
+            'error' => $why,
         ]);
     }
 }

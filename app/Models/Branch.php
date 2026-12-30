@@ -8,6 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 
 class Branch extends Model
 {
+    use \App\Models\Concerns\CountsTowardsPlan;
+
+    protected function planLimit(): string
+    {
+        return 'branches';
+    }
+
     use Auditable;
     /** Audited events (rule 10). */
     protected static array $auditEvents = ['created', 'updated', 'deleted'];
@@ -30,10 +37,14 @@ class Branch extends Model
         'is_main_branch',
         'status',
         'head_id',
+        'supplied_by_id',
+        'price_list_id',
+        'royalty_pct',
     ];
 
     protected $casts = [
         'is_main_branch' => 'boolean',
+        'royalty_pct' => 'decimal:2',
     ];
 
     public function company()

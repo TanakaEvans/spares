@@ -25,7 +25,7 @@ export default function RowActions({ actions, label = 'Row actions' }) {
     const item = (a) => {
         const Icon = a.icon;
         const cls = `flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm outline-none ${
-            a.disabled ? 'cursor-not-allowed text-slate-300' : a.destructive
+            a.disabled ? 'cursor-not-allowed text-slate-500' : a.destructive
                 ? 'text-red-600 data-[highlighted]:bg-red-50'
                 : 'text-slate-700 data-[highlighted]:bg-slate-100'
         }`;
@@ -49,7 +49,7 @@ export default function RowActions({ actions, label = 'Row actions' }) {
             <DropdownMenu.Root modal={false}>
                 <DropdownMenu.Trigger
                     aria-label={label}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-300"
+                    className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-300"
                 >
                     <MoreHorizontal className="w-4 h-4" />
                 </DropdownMenu.Trigger>

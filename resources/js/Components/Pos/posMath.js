@@ -1,14 +1,22 @@
+import { place } from '@/lib/local';
 // Till maths — mirrors PricingService::computeLine so the screen total is the
 // total the server will post (prices are stored VAT-exclusive).
 export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-export const fmt = (n) => Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const fmt = (n) => Number(n || 0).toLocaleString(place(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** An amount with the shop's own currency sign. */
+export const money = (n) => `${document.documentElement.dataset.symbol ?? ''}${fmt(n)}`;
 
 export const qtyFmt = (n) => (Number.isInteger(Number(n)) ? String(Number(n)) : Number(n).toFixed(2));
 
 export const inclPrice = (excl, vatRate) => round2(excl * (1 + vatRate / 100));
 
-export function lineMaths(line, vatRate) {
+/** The rate of one part or line: zero-rated and exempt goods carry no VAT. */
+export const rateOf = (x, vatRate) => (x?.vat_type && x.vat_type !== 'standard' ? 0 : vatRate);
+
+export function lineMaths(line, normalRate) {
+    const vatRate = rateOf(line, normalRate);
     const gross = line.qty * line.unit_price;
     const discount = round2(gross * (line.discount_pct || 0) / 100);
     const excl = round2(gross - discount);
@@ -16,18 +24,30 @@ export function lineMaths(line, vatRate) {
     return { gross: round2(gross), discount, excl, vat, incl: round2(excl + vat) };
 }
 
-export function cartTotals(lines, vatRate) {
+export const lineDeposit = (l) => (l.old_unit_in ? 0 : round2((l.deposit || 0) * l.qty));
+
+/** `kits` carry their own amounts, worked out by the server (Components/Kits/kits.js). */
+export function cartTotals(lines, vatRate, kits = []) {
     const calc = lines.map((l) => lineMaths(l, vatRate));
     const sum = (k) => round2(calc.reduce((n, c) => n + c[k], 0));
-    const subtotal = sum('excl');
-    const vat = sum('vat');
+    const ofKits = (k) => kits.reduce((n, kit) => n + kit.work[k], 0);
+    let vat = round2(sum('vat') + ofKits('vat'));
+    const sold = round2(sum('excl') + ofKits('excl') + vat);
+    if (document.documentElement.dataset.vatOn === 'total') { // as PricingService::settle(): on the total, not line by line
+        const taxed = lines.reduce((n, l, i) => n + (rateOf(l, vatRate) ? calc[i].incl : 0), 0)
+            + kits.reduce((n, kit) => n + kit.work.lines.reduce((m, l) => m + (!l.off && rateOf(l, vatRate) ? l.excl + l.vat : 0), 0), 0);
+        vat = round2(round2(taxed) * vatRate / (100 + vatRate));
+    }
+    const subtotal = round2(sold - vat);
+    const deposit = round2(lines.reduce((n, l) => n + lineDeposit(l), 0) + kits.reduce((n, k) => n + (k.old_unit_in ? 0 : k.work.deposit), 0));
     return {
         calc,
         subtotal,
         discount: sum('discount'),
         vat,
-        total: round2(subtotal + vat),
-        items: round2(lines.reduce((n, l) => n + Number(l.qty || 0), 0)),
+        deposit, // held for old units: paid, but not a sale
+        total: round2(subtotal + vat + deposit),
+        items: round2(lines.reduce((n, l) => n + Number(l.qty || 0), 0) + kits.reduce((n, k) => n + Number(k.qty || 0), 0)),
     };
 }
 

@@ -1,7 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowRight, Shuffle } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/vehicle-reference';
+import navConfig from '@/nav/inventory';
 import EmptyState from '@/Components/EmptyState';
 import EntityLink from '@/Components/EntityLink';
 import SearchInput from '@/Components/SearchInput';
@@ -18,20 +18,20 @@ export default function CrossRefIndex({ query, results }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Cross-Reference Search"
+            title="Matching part numbers"
             breadcrumbs={[
-                { label: 'Vehicle Reference', href: route('modules.show', 'vehicle-reference') },
-                { label: 'Cross-Reference' },
+                { label: 'Cars', href: route('modules.show', 'vehicle-reference') },
+                { label: 'Matching number' },
             ]}
         >
-            <Head title="Cross-Reference Search" />
+            <Head title="Matching part numbers" />
 
             <div className="space-y-6 max-w-4xl">
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
-                    <h1 className="text-xl font-bold text-slate-900 mb-1">Cross-Reference Search</h1>
+                    <h2 className="text-xl font-semibold text-slate-900 mb-1">Matching part numbers</h2>
                     <p className="text-sm text-slate-500 mb-4">
                         Enter any number — OEM, aftermarket, barcode or our own — and find the part.
-                        Superseded numbers resolve to their replacement automatically.
+                        Replaced numbers resolve to their replacement automatically.
                     </p>
                     <SearchInput
                         id="crossref-search"
@@ -48,7 +48,7 @@ export default function CrossRefIndex({ query, results }) {
                         <EmptyState
                             icon={Shuffle}
                             title={`Nothing matches "${query}"`}
-                            message="No part, OEM number, barcode or cross-reference matches. Check the number, or add the part to the catalogue."
+                            message="No part, OEM number, barcode or matching number matches. Check the number, or add the part to the catalogue."
                         />
                     </div>
                 )}
@@ -67,7 +67,7 @@ export default function CrossRefIndex({ query, results }) {
                                     {!p.is_active && <StatusBadge status="inactive" />}
                                 </div>
                                 <p className="text-sm text-slate-700">{p.description}</p>
-                                <p className="text-xs text-slate-400 mt-0.5">
+                                <p className="text-xs text-slate-600 mt-0.5">
                                     <EntityLink type="brand" id={p.brand_id} label={p.brand} muted />
                                     {p.category ? <> · <EntityLink type="category" id={p.category_id} label={p.category} muted /></> : null}
                                 </p>
@@ -76,7 +76,7 @@ export default function CrossRefIndex({ query, results }) {
                                 {p.qty_available > 0 ? (
                                     <span className="text-green-700 font-semibold tabular-nums">{p.qty_available} in stock</span>
                                 ) : (
-                                    <span className="text-slate-400">out of stock</span>
+                                    <span className="text-slate-600">out of stock</span>
                                 )}
                             </div>
                         </div>
@@ -86,7 +86,7 @@ export default function CrossRefIndex({ query, results }) {
                                 href={route('inventory.parts.show', p.superseded_by.id)}
                                 className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-sm text-amber-800 hover:bg-amber-100 transition-colors"
                             >
-                                Superseded — use{' '}
+                                Replaced — use{' '}
                                 <span className="font-mono font-bold">{p.superseded_by.part_number}</span>
                                 <span className="truncate">({p.superseded_by.description})</span>
                                 <ArrowRight className="w-4 h-4 ml-auto shrink-0" />
@@ -100,7 +100,7 @@ export default function CrossRefIndex({ query, results }) {
                                         <span className="font-mono text-slate-700">{r.number}</span>
                                         {r.brand
                                             ? <EntityLink type="brand" id={r.brand_id} label={r.brand} muted className="text-xs" />
-                                            : <span className="text-slate-400">{TYPE_LABEL[r.type] ?? r.type}</span>}
+                                            : <span className="text-slate-600">{TYPE_LABEL[r.type] ?? r.type}</span>}
                                     </span>
                                 ))}
                             </div>

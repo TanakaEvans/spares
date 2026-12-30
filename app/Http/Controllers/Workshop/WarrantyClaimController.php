@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Workshop;
 
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
+use App\Models\ApprovedSupplier;
+use App\Models\GrnLine;
 use App\Models\JobCard;
+use App\Models\JobCardPart;
 use App\Models\Supplier;
 use App\Models\WarrantyClaim;
 use App\Services\NumberSequenceService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,7 +25,7 @@ class WarrantyClaimController extends Controller
     {
         return Inertia::render('Workshop/Warranty/Index', [
             'claims' => $this->listApply(
-                WarrantyClaim::with('supplier:id,name', 'jobCard:id,job_number', 'part:id,part_number')
+                WarrantyClaim::seen()->with('supplier:id,name', 'jobCard:id,job_number', 'part:id,part_number')
                     ->when($request->string('status')->toString(), fn ($q, $s) => $q->where('status', $s)),
                 $request,
                 [
@@ -34,7 +38,7 @@ class WarrantyClaimController extends Controller
                     'dateColumn' => 'created_at',
                     'defaultSort' => ['id' => 'desc'],
                 ]
-            )->paginate(20)->withQueryString()
+            )->pages(20)->withQueryString()
                 ->through(fn (WarrantyClaim $c) => [
                     'id' => $c->id, 'claim_number' => $c->claim_number,
                     'supplier' => $c->supplier?->name, 'supplier_id' => $c->supplier_id,
@@ -43,8 +47,9 @@ class WarrantyClaimController extends Controller
                     'claim_amount' => (float) $c->claim_amount, 'credit_amount' => (float) $c->credit_amount, 'fault' => $c->fault,
                 ]),
             'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name']),
-            'jobs' => JobCard::whereIn('status', ['completed', 'invoiced', 'closed'])->latest('id')->limit(50)->get(['id', 'job_number']),
-            'filters' => $this->listFilters($request, ['status']),
+            // A claim can start from the part itself, on the job card or on the car's page.
+            'start' => $this->fitted($request->integer('fitted')),
+            'filters' => $this->listFilters($request, ['status']) + ['find' => mb_substr($request->string('find')->toString(), 0, 60)],
         ]);
     }
 
@@ -85,12 +90,43 @@ class WarrantyClaimController extends Controller
     public function store(Request $request, NumberSequenceService $seq): RedirectResponse
     {
         $data = $request->validate([
-            'supplier_id' => ['nullable', 'exists:suppliers,id'], 'job_card_id' => ['nullable', 'exists:job_cards,id'],
+            'supplier_id' => ['nullable', 'exists:suppliers,id'], 'job_card_part_id' => ['nullable', 'exists:job_card_parts,id'], 'part_id' => ['nullable', 'exists:parts,id'],
             'fault' => ['required', 'string', 'max:1000'], 'claim_amount' => ['required', 'numeric', 'min:0'],
         ]);
+        if ($line = JobCardPart::find($data['job_card_part_id'] ?? 0)) {
+            abort_unless(JobCard::reachable()->whereKey($line->job_card_id)->exists(), 404);
+            $data = ['part_id' => $line->part_id, 'job_card_id' => $line->job_card_id] + $data;
+        }
         WarrantyClaim::create($data + ['claim_number' => $seq->next('warranty_claim'), 'status' => 'draft']);
 
         return back()->with('success', 'Warranty claim raised.');
+    }
+
+    /** Parts we fitted, by part number, job or number plate: the one that failed is chosen from these. */
+    public function lookup(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        $found = mb_strlen($q) < 2 ? collect() : JobCardPart::where('status', 'issued')->whereHas('jobCard', fn ($j) => $j->reachable())
+            ->where(fn ($x) => $x->where('description', 'like', "%{$q}%")->orWhereHas('part', fn ($p) => $p->where('part_number', 'like', "%{$q}%"))
+                ->orWhereHas('jobCard', fn ($j) => $j->where('job_number', 'like', "%{$q}%")->orWhereHas('vehicle', fn ($v) => $v->where('registration', 'like', "%{$q}%"))))
+            ->latest('issued_at')->limit(10)->pluck('id');
+
+        return response()->json(['fitted' => $found->map(fn (int $id) => $this->fitted($id))->values()]);
+    }
+
+    /** One fitted part with what a claim needs: when, on which car, who sold it to us and for how much. */
+    private function fitted(int $id): ?array
+    {
+        $line = $id ? JobCardPart::where('status', 'issued')->whereHas('jobCard', fn ($j) => $j->reachable())->with('part:id,part_number', 'jobCard.vehicle:id,registration')->find($id) : null;
+        if (! $line) {
+            return null;
+        }
+        $supplier = GrnLine::where('part_id', $line->part_id)->where('created_at', '<=', $line->issued_at)->latest('id')->with('grn:id,supplier_id')->first()?->grn?->supplier_id
+            ?? ApprovedSupplier::where('part_id', $line->part_id)->orderByDesc('is_preferred')->value('supplier_id');
+
+        return ['id' => $line->id, 'part_number' => $line->part?->part_number, 'description' => $line->description, 'job_number' => $line->jobCard->job_number, 'car' => $line->jobCard->vehicle?->registration,
+            'fitted_on' => $line->issued_at?->toDateString(), 'months' => $line->issued_at ? (int) $line->issued_at->diffInMonths(now()) : null, 'supplier_id' => $supplier,
+            'cost' => round((float) $line->qty * (float) $line->unit_cost, 2)];
     }
 
     public function transition(Request $request, WarrantyClaim $warrantyClaim): RedirectResponse

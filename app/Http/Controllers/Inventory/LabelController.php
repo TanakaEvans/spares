@@ -8,6 +8,7 @@ use App\Models\GoodsReceivedNote;
 use App\Models\Part;
 use App\Models\PartCategory;
 use App\Models\StockLevel;
+use App\Services\BranchContext;
 use App\Services\DocumentPdfService;
 use App\Services\LabelService;
 use App\Services\SettingsService;
@@ -32,7 +33,7 @@ class LabelController extends Controller
 
         return Inertia::render('Inventory/Labels/Index', [
             'branch' => $branch->only(['id', 'name']),
-            'branches' => Branch::where('status', 'active')->orderBy('name')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
             'lines' => $lines,
             'source' => $source,
             'formats' => collect($labels->formats($branch))->map(fn ($f) => [
@@ -127,7 +128,7 @@ class LabelController extends Controller
     private function initialLines(Request $request, LabelService $labels, Branch $branch): array
     {
         if ($grnId = $request->integer('grn')) {
-            $grn = GoodsReceivedNote::findOrFail($grnId);
+            $grn = GoodsReceivedNote::reachable()->findOrFail($grnId);
 
             return [$labels->forGrn($grn, $branch), ['type' => 'grn', 'id' => $grn->id, 'label' => $grn->grn_number]];
         }
@@ -155,6 +156,6 @@ class LabelController extends Controller
             return Branch::findOrFail($id);
         }
 
-        return Branch::where('is_main_branch', true)->first() ?? Branch::firstOrFail();
+        return app(BranchContext::class)->current();
     }
 }

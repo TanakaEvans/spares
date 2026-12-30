@@ -1,6 +1,6 @@
 # About this page
 
-Physical stock counts and their variance resolution. A stock take freezes a **system snapshot**, you count, then the difference posts as a single stock adjustment through the ledger.
+Physical stock counts and their variance resolution. A stock count freezes a **system snapshot**, you count, then the difference posts as a single stock correction through the ledger.
 
 ## The count cycle
 1. **Start** a full (whole branch) or spot (chosen parts) count — this snapshots system quantities.
@@ -13,4 +13,4 @@ Physical stock counts and their variance resolution. A stock take freezes a **sy
 - Posting is final; corrections need a fresh count or a manual adjustment.
 
 ## Related
-- [Stock Levels](route:inventory.stock.index) · [Adjustments](route:inventory.adjustments.index)
+- [Stock on hand](route:inventory.stock.index) · [Adjustments](route:inventory.adjustments.index)

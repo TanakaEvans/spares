@@ -14,7 +14,7 @@ class MissingExchangeRateException extends DomainException
     public function userMessage(): string
     {
         return "No exchange rate has been captured for {$this->currencyCode}. "
-            .'Capture today\'s rate under System Administration › Currencies before continuing.';
+            .'Capture today\'s rate under Settings › More › Currencies before continuing.';
     }
 
     public function context(): array

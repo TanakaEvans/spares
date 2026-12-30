@@ -23,7 +23,7 @@ class SupersessionController extends Controller
                     'sortable' => ['reason' => 'reason', 'is_active' => 'is_active', 'created_at' => 'created_at'],
                     'defaultSort' => ['id' => 'desc'],
                 ])
-                ->paginate(30)
+                ->pages(30)
                 ->withQueryString()
                 ->through(fn (PartSupersession $r) => [
                     'id' => $r->id,

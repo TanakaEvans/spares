@@ -19,6 +19,7 @@
     </style>
 </head>
 <body>
+    @php($taxed = (float) $creditNote->lines->max('vat_rate') > 0)
     @include('print.partials.document-header', [
         'identity' => $identity,
         'documentTitle' => 'CREDIT NOTE',
@@ -41,8 +42,8 @@
                 <th>Part No</th>
                 <th>Description</th>
                 <th class="num">Qty</th>
-                <th class="num">Unit (excl)</th>
-                <th class="num">Total (incl)</th>
+                <th class="num">Unit{{ $taxed ? ' (excl)' : '' }}</th>
+                <th class="num">Total{{ $taxed ? ' (incl)' : '' }}</th>
             </tr>
         </thead>
         <tbody>
@@ -59,8 +60,9 @@
     </table>
 
     <table class="totals">
-        <tr><td>Subtotal (excl VAT)</td><td class="num">{{ number_format((float) $creditNote->subtotal_excl, 2) }}</td></tr>
-        <tr><td>VAT</td><td class="num">{{ number_format((float) $creditNote->vat_amount, 2) }}</td></tr>
+        <tr><td>Subtotal{{ $taxed ? ' (excl VAT)' : '' }}</td><td class="num">{{ number_format((float) $creditNote->subtotal_excl, 2) }}</td></tr>
+        @if($taxed)<tr><td>VAT</td><td class="num">{{ number_format((float) $creditNote->vat_amount, 2) }}</td></tr>@endif
+        @if((float) $creditNote->deposits_total > 0)<tr><td>Deposit given back</td><td class="num">{{ number_format((float) $creditNote->deposits_total, 2) }}</td></tr>@endif
         <tr class="grand"><td>TOTAL CREDITED</td><td class="num">{{ number_format((float) $creditNote->total_incl, 2) }}</td></tr>
     </table>
 

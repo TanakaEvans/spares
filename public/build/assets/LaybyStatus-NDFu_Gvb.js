@@ -1,0 +1,1 @@
+import{j as o}from"./client-B7PO7Skk.js";import{S as a}from"./StatusBadge-DJ9fGxPo.js";const c={active:["in_progress","Paying off"],completed:["completed","Collected"],cancelled:["cancelled","Cancelled"]};function r({layby:t}){const[e,s]=t.ready?["completed","Ready to collect"]:c[t.status]??[t.status];return o.jsx(a,{status:e,label:s})}export{r as L};

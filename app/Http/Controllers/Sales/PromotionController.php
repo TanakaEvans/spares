@@ -40,11 +40,11 @@ class PromotionController extends Controller
                     'dateColumn' => 'starts_at',
                     'defaultSort' => ['id' => 'desc'],
                 ]
-            )->paginate(25)->withQueryString()
+            )->pages(25)->withQueryString()
                 ->through(fn (Promotion $p) => [
-                'id' => $p->id, 'name' => $p->name, 'type' => $p->type, 'value' => (float) $p->value, 'applies_to' => $p->applies_to,
-                'category' => $p->category?->name, 'category_id' => $p->category_id, 'starts_at' => $p->starts_at?->toDateString(), 'ends_at' => $p->ends_at?->toDateString(), 'is_active' => $p->is_active,
-            ]),
+                    'id' => $p->id, 'name' => $p->name, 'type' => $p->type, 'value' => (float) $p->value, 'applies_to' => $p->applies_to,
+                    'category' => $p->category?->name, 'category_id' => $p->category_id, 'starts_at' => $p->starts_at?->toDateString(), 'ends_at' => $p->ends_at?->toDateString(), 'is_active' => $p->is_active,
+                ]),
             'categories' => PartCategory::orderBy('name')->get(['id', 'name']),
             'filters' => $this->listFilters($request, ['lifecycle']),
         ]);
@@ -54,18 +54,18 @@ class PromotionController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'], 'type' => ['required', 'in:percent,fixed'],
-            'value' => ['required', 'numeric', 'min:0'], 'applies_to' => ['required', 'in:all,category'],
-            'category_id' => ['nullable', 'exists:part_categories,id'], 'starts_at' => ['nullable', 'date'], 'ends_at' => ['nullable', 'date'],
+            'value' => ['required', 'numeric', 'gt:0', ...($request->input('type') === 'percent' ? ['max:100'] : [])], 'applies_to' => ['required', 'in:all,category'],
+            'category_id' => ['nullable', 'required_if:applies_to,category', 'exists:part_categories,id'], 'starts_at' => ['nullable', 'date'], 'ends_at' => ['nullable', 'date', ...($request->filled('starts_at') ? ['after_or_equal:starts_at'] : [])],
         ]);
         Promotion::create($data + ['is_active' => true]);
 
-        return back()->with('success', 'Promotion created.');
+        return back()->with('success', 'Saved. The till uses it from the first day by itself.');
     }
 
     public function toggle(Promotion $promotion): RedirectResponse
     {
         $promotion->update(['is_active' => ! $promotion->is_active]);
 
-        return back()->with('success', 'Promotion updated.');
+        return back()->with('success', $promotion->is_active ? 'On. The till uses it on its days.' : 'Off. The normal prices count again.');
     }
 }

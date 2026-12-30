@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Platform\Services\SqlLoader;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -16,9 +17,7 @@ use Symfony\Component\Process\Process;
  */
 class BackupService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     public function directory(): string
     {
@@ -32,27 +31,41 @@ class BackupService
     public function run(): string
     {
         $dir = $this->directory();
-        $name = 'backup-'.now()->format('Ymd-His').'.sql';
-        $target = $dir.DIRECTORY_SEPARATOR.$name;
+        $target = $dir.DIRECTORY_SEPARATOR.'backup-'.now()->format('Ymd-His').'.sql';
 
-        $connection = config('database.default');
-        $driver = config("database.connections.{$connection}.driver");
-
-        $dump = $driver === 'mysql' ? $this->mysqldumpBinary() : null;
-        if ($dump !== null) {
-            $this->runMysqldump($dump, $connection, $target);
-            $method = 'mysqldump';
-        } else {
-            $this->phpDump($target);
-            $method = 'php';
-        }
-
+        $method = $this->dumpTo($target);
         $final = $this->gzip($target);
         $this->applyRetention();
 
         Log::info('backup.completed', ['file' => basename($final), 'bytes' => filesize($final), 'method' => $method]);
 
         return $final;
+    }
+
+    /** Write the current database to a file, uncompressed. Returns how it was done. */
+    public function dumpTo(string $target): string
+    {
+        $connection = config('database.default');
+        $driver = config("database.connections.{$connection}.driver");
+
+        $dump = $driver === 'mysql' ? $this->mysqldumpBinary() : null;
+        if ($dump !== null) {
+            $this->runMysqldump($dump, $connection, $target);
+
+            return 'mysqldump';
+        }
+
+        // A file database is copied as it is: smaller, exact and quick to put back.
+        $database = (string) config("database.connections.{$connection}.database");
+        if ($driver === 'sqlite' && $database !== ':memory:' && is_file($database)) {
+            copy($database, $target);
+
+            return 'copy';
+        }
+
+        $this->phpDump($target);
+
+        return 'php';
     }
 
     /** @return array<int, array{name:string,size_kb:float,at:string,age_hours:float}> newest first */
@@ -91,7 +104,7 @@ class BackupService
     public function mysqldumpBinary(): ?string
     {
         $candidates = array_filter([
-            env('MYSQLDUMP_PATH'),
+            config('setup.mysqldump'),
             'mysqldump',
             'C:/xampp/mysql/bin/mysqldump.exe',
             'C:/wamp64/bin/mysql/mysql8.0.31/bin/mysqldump.exe',
@@ -106,6 +119,7 @@ class BackupService
                 if ($probe->isSuccessful()) {
                     return 'mysqldump';
                 }
+
                 continue;
             }
             if (is_file($bin)) {
@@ -125,9 +139,11 @@ class BackupService
         $cfg = config("database.connections.{$connection}");
         $args = [
             $bin, '--host='.$cfg['host'], '--port='.($cfg['port'] ?? 3306), '--user='.$cfg['username'],
-            '--single-transaction', '--routines', '--triggers', '--skip-lock-tables', '--result-file='.$target, $cfg['database'],
+            '--single-transaction', '--no-tablespaces', '--routines', '--triggers', '--skip-lock-tables', '--result-file='.$target, $cfg['database'],
         ];
-        $process = new Process($args, null, ['MYSQL_PWD' => (string) ($cfg['password'] ?? '')], null, 900);
+        // Windows programs cannot open a connection without SystemRoot, and some web servers leave it out.
+        $env = ['MYSQL_PWD' => (string) ($cfg['password'] ?? '')] + (PHP_OS_FAMILY === 'Windows' ? ['SystemRoot' => getenv('SystemRoot') ?: 'C:\\Windows'] : []);
+        $process = new Process($args, null, $env, null, 900);
         $process->run();
         if (! $process->isSuccessful() || ! is_file($target) || filesize($target) === 0) {
             @unlink($target);
@@ -144,7 +160,7 @@ class BackupService
         if ($out === false) {
             throw new \RuntimeException("Cannot write {$target}");
         }
-        fwrite($out, "-- SparesPro backup ".now()->toDateTimeString()." ({$driver})\n");
+        fwrite($out, '-- SparesPro backup '.now()->toDateTimeString()." ({$driver})\n");
         if ($driver === 'mysql') {
             fwrite($out, "SET FOREIGN_KEY_CHECKS=0;\n");
         }
@@ -179,6 +195,33 @@ class BackupService
             fwrite($out, "SET FOREIGN_KEY_CHECKS=1;\n");
         }
         fclose($out);
+    }
+
+    /** Make the active database exactly what is in this file. What is in it now is gone. */
+    public function putBack(string $file): void
+    {
+        $file = $this->readable($file);
+        $name = DB::getDefaultConnection();
+        if (DB::getDriverName() === 'mysql') { // a file database is replaced as a whole
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+            foreach (DB::select('SHOW TABLES') as $row) {
+                DB::statement('DROP TABLE `'.array_values((array) $row)[0].'`');
+            }
+        }
+        app(SqlLoader::class)->load(DB::connection(), $file);
+        DB::purge($name);
+    }
+
+    /** SQLite copies must be unpacked; SQL files are read packed. */
+    public function readable(string $file): string
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            return $file;
+        }
+        $out = tempnam(sys_get_temp_dir(), 'sp');
+        copy('compress.zlib://'.$file, $out);
+
+        return $out;
     }
 
     private function gzip(string $path): string

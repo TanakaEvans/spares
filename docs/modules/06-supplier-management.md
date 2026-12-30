@@ -13,6 +13,7 @@
 | 6.3 | [Approved Supplier List](#63-approved-supplier-list) | Preferred supplier per part |
 | 6.4 | [Supplier Performance](#64-supplier-performance) | Delivery, fill rate, quality KPIs |
 | 6.5 | [Supplier Contacts](#65-supplier-contacts) | Multi-contact management |
+| 6.6 | [Price-file updates](06-supplier-management/6.6-price-file-updates.md) | What changed in a new file, own prices put right, history |
 
 ---
 

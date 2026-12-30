@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\GlAccount;
+use App\Services\BranchContext;
 use App\Services\JournalSourceResolver;
 use App\Services\LedgerReportService;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class GeneralLedgerController extends Controller
         $to = $request->date('to')?->toDateString() ?? now()->toDateString();
 
         $account = $accountId ? GlAccount::find($accountId) : null;
-        $movements = $account ? $reports->accountMovements($account, $from, $to) : ['opening' => 0, 'closing' => 0, 'rows' => []];
+        $movements = $account ? $reports->accountMovements($account, $from, $to, app(BranchContext::class)->seen()) : ['opening' => 0, 'closing' => 0, 'rows' => []];
 
         $links = $sources->resolveMany(collect($movements['rows'])->map(fn ($r) => [$r['source_type'] ?? null, $r['source_id'] ?? null]));
         $movements['rows'] = array_map(function (array $r) use ($links) {

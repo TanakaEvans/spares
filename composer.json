@@ -17,6 +17,7 @@
         "laravel/tinker": "^2.10.1",
         "nwidart/laravel-modules": "^12.0",
         "phpoffice/phpspreadsheet": "^5.10",
+        "stancl/tenancy": "^3.10",
         "tightenco/ziggy": "^2.6"
     },
     "require-dev": {

@@ -11,4 +11,4 @@ The one screen that proves the whole ERP is sound. Every row is an **invariant**
 A red or amber row links to the offending records. Some carry a one-click **Fix** — e.g. "Stock value = Inventory control" offers to post the **opening inventory journal** (DR 1310 / CR Opening Balance Equity), which reconciles stock loaded during migration.
 
 ## Related
-- [Trial Balance](route:finance.reports.trial-balance) · [Stock Levels](route:inventory.stock.index) · [Periods](route:finance.periods.index)
+- [Trial Balance](route:finance.reports.trial-balance) · [Stock on hand](route:inventory.stock.index) · [Periods](route:finance.periods.index)

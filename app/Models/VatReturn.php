@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class VatReturn extends Model
 {
+    use BelongsToCompany;
+
     protected $fillable = [
+        'company_id',
         'reference', 'period_start', 'period_end', 'output_vat', 'input_vat',
         'net_payable', 'status', 'prepared_by', 'submitted_at',
     ];

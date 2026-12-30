@@ -7,6 +7,7 @@ use App\Models\PartCategory;
 use App\Models\PriceList;
 use App\Models\UnitOfMeasure;
 use App\Models\VehicleModel;
+use App\Services\PartWords;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -126,6 +127,7 @@ class CatalogueSeeder extends Seeder
             foreach (array_chunk($priceRows, 1000) as $c) {
                 DB::table('price_list_items')->insert($c);
             }
+            PartWords::keep(range($firstId, $firstId + count($parts) - 1)); // or nobody finds them
             $counters['parts'] += count($parts);
             $counters['xrefs'] += count($xrefRows);
             $counters['fitments'] += count($fitRows);

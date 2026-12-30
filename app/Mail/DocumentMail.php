@@ -2,9 +2,11 @@
 
 namespace App\Mail;
 
+use App\Services\SettingsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -26,7 +28,7 @@ class DocumentMail extends Mailable implements ShouldQueue
         public readonly string $heading,
         public readonly string $bodyText,
         public readonly array $identity,
-        public readonly ?string $pdfBinary = null,
+        public readonly ?string $pdfBase64 = null, // a queued job is stored as text
         public readonly ?string $pdfFilename = null,
     ) {
         $this->onQueue('emails');
@@ -34,7 +36,18 @@ class DocumentMail extends Mailable implements ShouldQueue
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: $this->subjectLine);
+        // Sent from an address that is allowed to send; answers go to the shop.
+        $settings = app(SettingsService::class);
+        $address = $settings->get('comms.email_from_address') ?: config('mail.from.address');
+        $shop = $this->identity['trading_name'] ?? null ?: ($this->identity['name'] ?? null);
+        $name = $settings->get('comms.email_from_name') ?: ($shop ?: config('mail.from.name'));
+        $reply = $this->identity['email'] ?? null;
+
+        return new Envelope(
+            from: new Address($address, $name),
+            replyTo: $reply && filter_var($reply, FILTER_VALIDATE_EMAIL) ? [new Address($reply, (string) $shop)] : [],
+            subject: $this->subjectLine,
+        );
     }
 
     public function content(): Content
@@ -51,12 +64,12 @@ class DocumentMail extends Mailable implements ShouldQueue
 
     public function attachments(): array
     {
-        if ($this->pdfBinary === null) {
+        if ($this->pdfBase64 === null) {
             return [];
         }
 
         return [
-            Attachment::fromData(fn () => $this->pdfBinary, $this->pdfFilename ?? 'document.pdf')
+            Attachment::fromData(fn () => base64_decode($this->pdfBase64), $this->pdfFilename ?? 'document.pdf')
                 ->withMime('application/pdf'),
         ];
     }

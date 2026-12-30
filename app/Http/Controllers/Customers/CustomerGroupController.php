@@ -25,7 +25,7 @@ class CustomerGroupController extends Controller
                     'sortable' => ['name' => 'name', 'created_at' => 'created_at'],
                     'defaultSort' => ['name' => 'asc'],
                 ]
-            )->paginate(25)->withQueryString()
+            )->pages(25)->withQueryString()
                 ->through(fn (CustomerGroup $g) => [
                     'id' => $g->id,
                     'name' => $g->name,

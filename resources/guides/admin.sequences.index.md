@@ -1,6 +1,6 @@
 # About this page
 
-Controls how every document number looks — invoices, quotes, purchase orders, job cards and more. The **preview** column shows exactly what the next number will be.
+Controls how every document number looks — invoices, quotes, orders, job cards and more. The **preview** column shows exactly what the next number will be.
 
 ## How numbering works
 - Format = prefix + optional date + counter, e.g. `INV-20260923-0001`.
@@ -12,4 +12,4 @@ Controls how every document number looks — invoices, quotes, purchase orders, 
 - Change formats **before go-live**; changing the invoice format mid-year confuses filing.
 
 ## Related
-- Documents themselves are configured in [Configuration Centre](route:admin.settings.index).
+- Documents themselves are configured in [Business rules](route:admin.settings.index).

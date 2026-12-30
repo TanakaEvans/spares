@@ -33,7 +33,7 @@ class VehicleModelController extends Controller
                     'sortable' => ['name' => 'name'],
                     'defaultSort' => ['name' => 'asc'],
                 ])
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString(),
             'makes' => VehicleMake::active()->orderBy('name')->get(['id', 'name']),
             'filters' => $this->listFilters($request, ['make_id']),

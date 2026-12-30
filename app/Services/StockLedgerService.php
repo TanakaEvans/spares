@@ -6,22 +6,21 @@ use App\Exceptions\InsufficientStockException;
 use App\Models\Branch;
 use App\Models\StockLedgerEntry;
 use App\Models\StockLevel;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 class StockLedgerService
 {
     public const TYPES_IN = [
-        'PURCHASE_RECEIPT', 'ADJUSTMENT_IN', 'TRANSFER_IN', 'OPENING_BALANCE', 'RETURN_IN',
+        'PURCHASE_RECEIPT', 'ADJUSTMENT_IN', 'TRANSFER_IN', 'OPENING_BALANCE', 'RETURN_IN', 'ASSEMBLY_IN',
     ];
 
     public const TYPES_OUT = [
-        'SALE', 'ADJUSTMENT_OUT', 'TRANSFER_OUT', 'RETURN_OUT', 'JOB_CARD_OUT',
+        'SALE', 'ADJUSTMENT_OUT', 'TRANSFER_OUT', 'RETURN_OUT', 'JOB_CARD_OUT', 'ASSEMBLY_OUT',
     ];
 
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     /**
      * Post a stock movement. The ONLY write path into stock.
@@ -42,6 +41,7 @@ class StockLedgerService
         ?int $referenceId = null,
         ?string $notes = null,
         ?int $userId = null,
+        bool $mayGoBelowZero = false,
     ): StockLedgerEntry {
         $branchId = $branch instanceof Branch ? $branch->id : $branch;
 
@@ -60,7 +60,7 @@ class StockLedgerService
             throw new InvalidArgumentException("Unit cost is required for {$type} movements.");
         }
 
-        return DB::transaction(function () use ($partId, $branchId, $type, $qty, $unitCost, $referenceType, $referenceId, $notes, $userId, $isIn) {
+        return DB::transaction(function () use ($partId, $branchId, $type, $qty, $unitCost, $referenceType, $referenceId, $notes, $userId, $isIn, $mayGoBelowZero) {
             $level = StockLevel::lockForUpdate()
                 ->firstOrCreate(
                     ['part_id' => $partId, 'branch_id' => $branchId],
@@ -81,7 +81,7 @@ class StockLedgerService
             } else {
                 $newOnHand = $onHand - $qty;
 
-                if ($newOnHand < 0 && ! $this->settings->get('inventory.allow_negative_stock', $branchId)) {
+                if ($newOnHand < 0 && ! $mayGoBelowZero && ! $this->settings->get('inventory.allow_negative_stock', $branchId)) {
                     throw new InsufficientStockException($partId, $branchId, $qty, $onHand);
                 }
 
@@ -130,22 +130,15 @@ class StockLedgerService
      * Integrity check: the levels cache must equal the ledger sum.
      * Returns mismatches; empty collection = healthy.
      */
-    public function verifyIntegrity(?int $branchId = null): \Illuminate\Support\Collection
+    public function verifyIntegrity(int|array|null $branchId = null): Collection
     {
-        $levels = StockLevel::when($branchId, fn ($q) => $q->where('branch_id', $branchId))->get();
+        $sums = DB::table('stock_ledger')->when($branchId, fn ($q) => $q->whereIn('branch_id', (array) $branchId))->groupBy('part_id', 'branch_id')->selectRaw('part_id, branch_id, SUM(qty) as n');
 
-        return $levels->map(function (StockLevel $level) {
-            $ledgerSum = (float) StockLedgerEntry::where('part_id', $level->part_id)
-                ->where('branch_id', $level->branch_id)
-                ->sum('qty');
-
-            return abs($ledgerSum - (float) $level->qty_on_hand) < 0.005 ? null : [
-                'part_id' => $level->part_id,
-                'branch_id' => $level->branch_id,
-                'cached' => (float) $level->qty_on_hand,
-                'ledger' => $ledgerSum,
-            ];
-        })->filter()->values();
+        return DB::table('stock_levels as s')->leftJoinSub($sums, 'l', fn ($j) => $j->on('l.part_id', '=', 's.part_id')->on('l.branch_id', '=', 's.branch_id'))
+            ->when($branchId, fn ($q) => $q->whereIn('s.branch_id', (array) $branchId))
+            ->whereRaw('ABS(COALESCE(l.n, 0) - s.qty_on_hand) >= 0.005')->orderBy('s.id')
+            ->get(['s.part_id', 's.branch_id', 's.qty_on_hand', DB::raw('COALESCE(l.n, 0) as n')])
+            ->map(fn ($r) => ['part_id' => (int) $r->part_id, 'branch_id' => (int) $r->branch_id, 'cached' => (float) $r->qty_on_hand, 'ledger' => (float) $r->n]);
     }
 
     private function adjustReservation(int $partId, Branch|int $branch, float $delta): void

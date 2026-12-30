@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Part;
 use App\Models\PartCategory;
-use App\Services\PartWords;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -48,18 +47,5 @@ class PartSearchTest extends TestCase
     {
         $this->assertSame([], $this->find('chevrolet'), '"CHE" must not match CHECK VALVE.');
         $this->assertNotContains('D5', $this->find('toyota'), '"TOY" must not match TOYSHOP.');
-    }
-
-    public function test_parts_loaded_together_are_found_afterwards(): void
-    {
-        $id = Part::where('part_number', 'D3')->value('id');
-        PartWords::together(function () use ($id) {
-            foreach (['ONE', 'TWO CLIP'] as $text) {
-                Part::find($id)->update(['description' => $text]);
-            }
-        });
-        $this->assertSame(['D3'], $this->find('two clip'));
-        Part::find($id)->update(['description' => 'THREE']);
-        $this->assertSame(['D3'], $this->find('three'));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\StockLevel;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Part;
@@ -102,6 +103,19 @@ class SystemHealthTest extends TestCase
         $opening->postOpeningInventory();
         // A second run finds no gap and posts nothing.
         $this->assertNull($opening->postOpeningInventory());
+    }
+
+    public function test_rounding_to_cents_is_not_a_mistake_but_more_is(): void
+    {
+        $opening = app(OpeningBalanceService::class);
+        $opening->postOpeningInventory();
+        $level = StockLevel::where('qty_on_hand', '>', 0)->first();
+        $cent = fn (float $by) => $level->update(['average_cost' => (float) $level->fresh()->average_cost + $by / (float) $level->qty_on_hand]);
+
+        $cent(0.015);
+        $this->assertSame('ok', $this->statuses()['stock_gl']);
+        $cent(1);
+        $this->assertSame('fail', $this->statuses()['stock_gl']);
     }
 
     public function test_overall_summary_reflects_failures(): void

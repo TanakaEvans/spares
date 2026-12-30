@@ -9,6 +9,7 @@ import FormField from '@/Components/FormField';
 import ListToolbar from '@/Components/ListToolbar';
 import StatusBadge from '@/Components/StatusBadge';
 import ConfirmDialog from '@/Components/ConfirmDialog';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function BinsIndex({ bins, branches, filters }) {
@@ -35,51 +36,42 @@ export default function BinsIndex({ bins, branches, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Bin Locations"
+            title="Shelf locations"
             breadcrumbs={[
                 { label: 'Inventory', href: route('modules.show', 'inventory') },
-                { label: 'Bin Locations' },
+                { label: 'Shelf locations' },
             ]}
         >
-            <Head title="Bin Locations" />
+            <Head title="Shelf locations" />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                 <div className="lg:col-span-2 space-y-4">
                     <ListToolbar
                         filters={filters}
                         onFilter={filter}
-                        searchPlaceholder="Bin code…"
+                        searchPlaceholder="Shelf code…"
                         searchClass="w-56"
                     >
-                        <select
-                            aria-label="Filter by branch"
-                            value={filters.branch_id ?? ''}
-                            onChange={(e) => filter({ branch_id: e.target.value })}
-                            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-                        >
-                            <option value="">All branches</option>
-                            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                        </select>
                     </ListToolbar>
                     <DataTable
                         columns={[
-                            { key: 'code', label: 'Bin Code', sortable: 'code', render: (b) => <EntityLink type="bin" id={b.id} label={b.code} mono className="font-semibold" /> },
+                            { key: 'code', label: 'Shelf Code', sortable: 'code', render: (b) => <EntityLink type="bin" id={b.id} label={b.code} mono className="font-semibold" /> },
                             { key: 'branch', label: 'Branch', render: (b) => <EntityLink type="branch" id={b.branch_id} label={b.branch?.name} muted /> },
-                            { key: 'notes', label: 'Notes', render: (b) => <span className="text-slate-400">{b.notes}</span> },
+                            { key: 'notes', label: 'Notes', render: (b) => <span className="text-slate-600">{b.notes}</span> },
                             { key: 'is_active', label: 'Status', render: (b) => <StatusBadge status={b.is_active ? 'active' : 'inactive'} /> },
                             { key: 'actions', label: '', align: 'right', render: (b) => (
                                 <span className="inline-flex gap-1" onClick={(e) => e.stopPropagation()}>
                                     <button
                                         onClick={() => setEditing(b)}
-                                        className="p-1.5 rounded-lg text-slate-400 hover:text-orange-600 hover:bg-orange-50"
-                                        aria-label={`Edit bin ${b.code}`}
+                                        className="p-1.5 rounded-lg text-slate-600 hover:text-orange-600 hover:bg-orange-50"
+                                        aria-label={`Edit shelf ${b.code}`}
                                     >
                                         <Pencil className="w-4 h-4" />
                                     </button>
                                     <button
                                         onClick={() => setDeleting(b)}
-                                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
-                                        aria-label={`Delete bin ${b.code}`}
+                                        className="p-1.5 rounded-lg text-slate-600 hover:text-red-600 hover:bg-red-50"
+                                        aria-label={`Delete shelf ${b.code}`}
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>
@@ -90,19 +82,19 @@ export default function BinsIndex({ bins, branches, filters }) {
                         pagination={bins}
                         sorting={{ filters, onFilter: filter }}
                         rowHref={(b) => route('inventory.bins.show', b.id)}
-                        emptyTitle="No bins yet"
-                        emptyMessage="Map your warehouse: aisle-shelf-bin codes like A-01-01."
+                        emptyTitle="No shelves yet"
+                        emptyMessage="Map your warehouse: shelf codes like A-01-01."
                     />
                 </div>
 
                 <form onSubmit={add} className="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-4">
-                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Add Bin</h2>
+                    <h2 className="text-base font-semibold text-slate-900">Add Shelf</h2>
                     <FormField label="Branch" htmlFor="bin-branch" required error={errors.branch_id}>
-                        <select id="bin-branch" value={data.branch_id} onChange={(e) => setData('branch_id', e.target.value)} className={input}>
+                        <Select id="bin-branch" value={data.branch_id} onChange={(e) => setData('branch_id', e.target.value)} className={input}>
                             {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                        </select>
+                        </Select>
                     </FormField>
-                    <FormField label="Bin code" htmlFor="bin-code" required error={errors.code} help="e.g. A-01-04 (aisle-shelf-bin)">
+                    <FormField label="Shelf code" htmlFor="bin-code" required error={errors.code} help="e.g. A-01-04 (row, shelf, place)">
                         <input id="bin-code" value={data.code} onChange={(e) => setData('code', e.target.value.toUpperCase())} className={`${input} font-mono`} maxLength={30} />
                     </FormField>
                     <FormField label="Notes" htmlFor="bin-notes" error={errors.notes}>
@@ -111,10 +103,10 @@ export default function BinsIndex({ bins, branches, filters }) {
                     <button
                         type="submit"
                         disabled={processing || !data.code}
-                        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40"
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40"
                     >
                         <Plus className="w-4 h-4" />
-                        Add Bin
+                        Add Shelf
                     </button>
                 </form>
             </div>
@@ -123,8 +115,8 @@ export default function BinsIndex({ bins, branches, filters }) {
 
             <ConfirmDialog
                 open={deleting !== null}
-                title={`Delete bin ${deleting?.code}?`}
-                message="Bins with stock history are deactivated instead of deleted — empty bins are removed outright."
+                title={`Delete shelf ${deleting?.code}?`}
+                message="Shelves with stock history are deactivated instead of deleted — empty shelves are removed outright."
                 confirmLabel="Delete"
                 destructive
                 onConfirm={destroyBin}
@@ -151,14 +143,14 @@ function EditBinDialog({ bin, onClose, input }) {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`Edit bin ${bin.code}`}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`Edit shelf ${bin.code}`}>
             <div className="absolute inset-0 bg-slate-900/50" onClick={onClose} />
             <form onSubmit={save} className="relative w-full max-w-md rounded-xl bg-white shadow-xl p-6 space-y-4">
                 <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-slate-900">Edit bin <span className="font-mono">{bin.code}</span></h2>
-                    <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-600" aria-label="Close"><X className="w-5 h-5" /></button>
+                    <h2 className="text-lg font-semibold text-slate-900">Edit shelf <span className="font-mono">{bin.code}</span></h2>
+                    <button type="button" onClick={onClose} className="p-1 text-slate-600 hover:text-slate-600" aria-label="Close"><X className="w-5 h-5" /></button>
                 </div>
-                <FormField label="Bin code" htmlFor="edit-bin-code" required error={errors.code}>
+                <FormField label="Shelf code" htmlFor="edit-bin-code" required error={errors.code}>
                     <input id="edit-bin-code" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className={`${input} font-mono`} maxLength={30} autoFocus />
                 </FormField>
                 <FormField label="Notes" htmlFor="edit-bin-notes" error={errors.notes}>
@@ -166,11 +158,11 @@ function EditBinDialog({ bin, onClose, input }) {
                 </FormField>
                 <label className="flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="rounded border-slate-300 text-orange-600" />
-                    Active — inactive bins can't be picked as putaway destinations
+                    Active — inactive shelves can't be picked as putaway destinations
                 </label>
                 <div className="flex justify-end gap-3 pt-2">
                     <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
-                    <button type="submit" disabled={saving || !form.code} className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">
+                    <button type="submit" disabled={saving || !form.code} className="rounded-lg bg-orange-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40">
                         {saving ? 'Saving…' : 'Save changes'}
                     </button>
                 </div>

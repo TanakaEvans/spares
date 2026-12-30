@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Http\Middleware\HideCost;
+use App\Services\Background;
 use App\Services\DocumentPdfService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -19,12 +21,19 @@ class ListExport
     public static function respond(Request $request, string $filename, string $title, array $headers, iterable $rows): HttpResponse
     {
         if ($request->query('format') === 'pdf') {
+            $rows = $rows instanceof ListRows ? $rows->atMost(ListRows::AT_ONCE) : $rows;
+            [$headers, $rows] = HideCost::columns($headers, $rows);
+
             return app(DocumentPdfService::class)->render('print.list', [
                 'title' => $title,
                 'headers' => $headers,
-                'rows' => collect($rows)->all(),
+                'rows' => is_array($rows) ? $rows : iterator_to_array($rows instanceof \IteratorAggregate ? $rows->getIterator() : $rows, false),
                 'generatedAt' => now()->format('d M Y H:i'),
             ])->stream("{$filename}.pdf");
+        }
+
+        if ($rows instanceof ListRows && $rows->count() > ListRows::AT_ONCE && ($later = app(Background::class)->later($request, $title))) {
+            return $later;
         }
 
         return CsvExport::download($filename, $headers, $rows);

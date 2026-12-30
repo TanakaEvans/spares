@@ -8,6 +8,7 @@ A part's price is taken from the customer's own list → their group's list → 
 ## Watch out
 - Keep the **unpriced parts** count on the default list at zero — those parts are blocked at the till.
 - Supplier **cost** prices are separate; import those from the Suppliers module.
+- **New prices from a later day**: open a list, choose the day, and one part or a percentage for the whole list. Until that day you can take it back.
 
 ## Related
-- [Point of Sale](route:sales.pos) · [Customers](route:customers.index) · [Parts Catalogue](route:inventory.parts.index)
+- [Counter sale](route:sales.pos) · [Customers](route:customers.index) · [Parts Catalogue](route:inventory.parts.index)

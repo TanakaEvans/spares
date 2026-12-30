@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Head, Link, useForm, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
+import Select from '@/Components/Select';
 
-export default function CompanyIndex({ auth, company, employees = [] }) {
+export default function CompanyIndex({ auth, company, employees = [], countries = [] }) {
     const [isEditing, setIsEditing] = useState(!company);
     const { currency } = usePage().props;
 
@@ -18,7 +19,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
         address: company?.address || '',
         city: company?.city || '',
         state: company?.state || '',
-        country: company?.country || 'Zimbabwe',
+        country: company?.country || countries[0],
         postal_code: company?.postal_code || '',
         bank_name: company?.bank_name || '',
         bank_branch_code: company?.bank_branch_code || '',
@@ -30,7 +31,11 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
     const handleSubmit = (e) => {
         e.preventDefault();
         post(route('admin.company.store'), {
-            onSuccess: () => setIsEditing(false),
+            onSuccess: () => {
+                setIsEditing(false);
+                // The <html> tag holds the country's words and number style: read it anew.
+                if (data.country !== company?.country) window.location.reload();
+            },
         });
     };
 
@@ -61,7 +66,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                         {company && !isEditing && (
                             <button
                                 onClick={() => setIsEditing(true)}
-                                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors"
+                                className="px-4 py-2.5 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition-colors"
                             >
                                 Edit Details
                             </button>
@@ -73,8 +78,8 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                         <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
                             <div className="flex items-center gap-6">
                                 <div className="w-24 h-24 bg-gray-200 rounded-lg flex items-center justify-center overflow-hidden">
-                                    {company.logo ? (
-                                        <img src={`/${company.logo}`} alt="Company Logo" className="w-full h-full object-cover" />
+                                    {company.logo_url ? (
+                                        <img src={company.logo_url} alt="Company Logo" className="w-full h-full object-cover" />
                                     ) : (
                                         <span className="text-4xl">🏢</span>
                                     )}
@@ -136,7 +141,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                             {/* Registration Number */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Registration Number
+                                    Registration number
                                 </label>
                                 <input
                                     type="text"
@@ -164,7 +169,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                             {/* VAT Number */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    VAT Registration Number
+                                    VAT registration number
                                 </label>
                                 <input
                                     type="text"
@@ -218,14 +223,14 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                                 />
                             </div>
 
-                            {/* Base currency — captured once in the Configuration Centre (10.12); shown here read-only. */}
+                            {/* Base currency — captured once in the Business rules (10.12); shown here read-only. */}
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Base currency
                                 </label>
                                 <div className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-700 flex items-center justify-between">
                                     <span>{currency?.code} — {currency?.symbol}</span>
-                                    <Link href={route('admin.settings.index')} className="text-xs font-medium text-orange-600 hover:text-orange-700">Configuration Centre →</Link>
+                                    <Link href={route('admin.settings.index')} className="text-xs font-medium text-orange-600 hover:text-orange-700">Business rules →</Link>
                                 </div>
                             </div>
 
@@ -234,7 +239,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Company Head / CEO
                                 </label>
-                                <select
+                                <Select
                                     value={data.head_id}
                                     onChange={(e) => setData('head_id', e.target.value)}
                                     disabled={!isEditing}
@@ -246,7 +251,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                                             {emp.first_name} {emp.last_name} - {emp.job_title || 'No Title'}
                                         </option>
                                     ))}
-                                </select>
+                                </Select>
                                 {employees.length === 0 && (
                                     <p className="mt-1 text-sm text-gray-500">Create employees first to assign a company head.</p>
                                 )}
@@ -300,13 +305,16 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
                                     Country
                                 </label>
-                                <input
-                                    type="text"
+                                <Select
+                                    id="company-country"
                                     value={data.country}
                                     onChange={(e) => setData('country', e.target.value)}
                                     disabled={!isEditing}
-                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100"
-                                />
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg disabled:bg-gray-100"
+                                >
+                                    {[...new Set([...countries, data.country])].map((c) => <option key={c}>{c}</option>)}
+                                </Select>
+                                <p className="mt-1 text-sm text-slate-600">Your VAT rate follows the country.</p>
                             </div>
 
                             {/* Postal Code */}
@@ -385,7 +393,7 @@ export default function CompanyIndex({ auth, company, employees = [] }) {
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="px-6 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
+                                    className="px-6 py-2.5 bg-orange-700 text-white rounded-lg hover:bg-orange-800 transition-colors disabled:opacity-50"
                                 >
                                     {processing ? 'Saving...' : 'Save Company Details'}
                                 </button>

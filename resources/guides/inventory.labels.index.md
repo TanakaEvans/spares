@@ -4,7 +4,7 @@ Print barcode labels so every part on the shelf can be **scanned at the till**. 
 
 ## Fill the batch
 - **From a part** — *Print labels* on a part's page opens here with one label per unit on hand.
-- **From a delivery** — *Print labels* on a goods received note gives one label per unit received. Label stock as it comes in.
+- **From a delivery** — *Print labels* on a delivery gives one label per unit received. Label stock as it comes in.
 - **Everything in stock** — *Add everything in stock* (optionally one category) adds every stocked part, one label per unit. Use this once at go-live to label the whole shop.
 - **Scan or search** — type a part number, OEM number or description. `5*D3117` adds five labels.
 - Change any **Labels** quantity, or *Set all to* **1 each** (shelf-edge labels) or **stock on hand**. A quantity of 0 skips a part.
@@ -27,9 +27,9 @@ The price printed is the **till price incl. VAT** — from the price list, or **
 
 ## Watch out
 - **"Code too long for this label size"** — some long part numbers can't fit bars wide enough for the printer to print cleanly on a small label. Use the A4 sheet or receipt roll for those, or a wider label in settings.
-- If A4 prints sit off the stickers, adjust **margin**, **labels across/down** in Configuration Centre › Labels to match the sheets you buy.
+- If A4 prints sit off the stickers, adjust **margin**, **labels across/down** in Business rules › Labels to match the sheets you buy.
 - Very large runs are split into parts so each PDF opens quickly — print each part in turn.
 - Set the label printer's **resolution (dpi)** in settings; bars are sized to whole printer dots so they scan reliably.
 
 ## Related
-- [Parts](route:inventory.parts.index) · [Stock Levels](route:inventory.stock.index) · [Goods Receiving](route:purchasing.grns.index) · [Point of Sale](route:sales.pos)
+- [Parts](route:inventory.parts.index) · [Stock on hand](route:inventory.stock.index) · [Receive goods](route:purchasing.grns.index) · [Counter sale](route:sales.pos)

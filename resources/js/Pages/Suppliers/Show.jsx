@@ -2,20 +2,24 @@ import { useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Pencil, Plus, Upload } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/suppliers';
+import navConfig from '@/nav/purchasing';
 import FormField from '@/Components/FormField';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
+import { SentList } from '@/Components/SendButton';
+import { useFeatures } from '@/lib/can';
 import RelatedLinks from '@/Components/RelatedLinks';
+import FindRows from '@/Components/FindRows';
 
-const TABS = ['Orders', 'Receipts', 'Invoices', 'Payments', 'Returns', 'Price Lists', 'Contacts'];
+const TABS = ['Orders', 'Receipts', 'Invoices', 'Payments', 'Returns', 'Price Lists', 'Sent', 'Contacts'];
 
-export default function SupplierShow({ supplier }) {
+export default function SupplierShow({ supplier, sends = [] }) {
+    const { has } = useFeatures();
     const [tab, setTab] = useState('Orders');
 
     const groups = [
-        { title: 'Purchase orders', items: supplier.purchase_orders.map((po) => ({ type: 'purchase_order', id: po.id, label: po.po_number, mono: true })) },
+        { title: 'Order to suppliers', items: supplier.purchase_orders.map((po) => ({ type: 'purchase_order', id: po.id, label: po.po_number, mono: true })) },
         { title: 'Goods received', items: supplier.grns.map((g) => ({ type: 'grn', id: g.id, label: g.grn_number, mono: true })) },
         { title: 'Supplier invoices', items: supplier.invoices.map((i) => ({ type: 'supplier_invoice', id: i.id, label: i.supplier_ref, mono: true })) },
         { title: 'Payments', items: supplier.payments.map((p) => ({ type: 'payment', id: p.id, label: p.payment_number, mono: true })) },
@@ -41,9 +45,9 @@ export default function SupplierShow({ supplier }) {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <div className="flex items-center gap-2.5 flex-wrap">
-                                <h1 className="text-2xl font-bold text-slate-900">{supplier.name}</h1>
+                                <h1 className="text-2xl font-semibold text-slate-900">{supplier.name}</h1>
                                 <StatusBadge status={supplier.is_active ? 'active' : 'inactive'} />
-                                <span className="font-mono text-sm text-slate-400">{supplier.supplier_number}</span>
+                                <span className="font-mono text-sm text-slate-600">{supplier.supplier_number}</span>
                                 {supplier.currency && <span className="text-xs rounded bg-slate-100 px-1.5 py-0.5 text-slate-500">{supplier.currency}</span>}
                             </div>
                             <p className="text-sm text-slate-500 mt-1 capitalize">
@@ -54,14 +58,14 @@ export default function SupplierShow({ supplier }) {
                         <div className="flex gap-2">
                             <Link
                                 href={route('purchasing.orders.create', { supplier_id: supplier.id })}
-                                className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                                className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                             >
                                 <Plus className="w-4 h-4" />
-                                New PO
+                                New order
                             </Link>
                             <Link
                                 href={route('suppliers.edit', supplier.id)}
-                                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
                             >
                                 <Pencil className="w-4 h-4" />
                                 Edit
@@ -71,25 +75,25 @@ export default function SupplierShow({ supplier }) {
 
                     <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-slate-100 pt-4 text-sm">
                         <div>
-                            <div className="text-xs text-slate-400 uppercase tracking-wide">AP Balance</div>
+                            <div className="text-xs text-slate-600">We owe them</div>
                             <div className="text-lg font-bold tabular-nums text-slate-800"><MoneyDisplay amount={supplier.ap_balance} /></div>
                         </div>
                         <div>
-                            <div className="text-xs text-slate-400 uppercase tracking-wide">Terms</div>
+                            <div className="text-xs text-slate-600">Terms</div>
                             <div className="text-lg font-bold text-slate-800">Net {supplier.payment_terms_days}</div>
                         </div>
                         <div>
-                            <div className="text-xs text-slate-400 uppercase tracking-wide">Lead Time</div>
+                            <div className="text-xs text-slate-600">Lead Time</div>
                             <div className="text-lg font-bold text-slate-800">{supplier.lead_time_days} days</div>
                         </div>
                         <div>
-                            <div className="text-xs text-slate-400 uppercase tracking-wide">VAT No</div>
+                            <div className="text-xs text-slate-600">VAT No</div>
                             <div className="text-lg font-bold text-slate-800">{supplier.vat_number ?? '—'}</div>
                         </div>
                     </div>
                 </div>
 
-                <div className="flex gap-1 border-b border-slate-200">
+                <div className="flex max-w-full flex-wrap gap-1 border-b border-slate-200">
                     {TABS.map((t) => (
                         <button
                             key={t}
@@ -105,7 +109,7 @@ export default function SupplierShow({ supplier }) {
 
                 {tab === 'Orders' && (
                     <SimpleTable
-                        headers={['PO No', 'Date', 'Status', 'Total']}
+                        headers={['Order no', 'Date', 'Status', 'Total']}
                         rows={supplier.purchase_orders}
                         render={(po) => (
                             <tr key={po.id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => router.visit(route('purchasing.orders.show', po.id))}>
@@ -115,13 +119,13 @@ export default function SupplierShow({ supplier }) {
                                 <td className="px-6 py-2.5 text-right tabular-nums"><MoneyDisplay amount={po.total} /></td>
                             </tr>
                         )}
-                        empty="No purchase orders yet."
+                        empty="No orders yet."
                     />
                 )}
 
                 {tab === 'Receipts' && (
                     <SimpleTable
-                        headers={['GRN No', 'PO', 'Received', 'Status']}
+                        headers={['Received no', 'Order', 'Received', 'Status']}
                         rows={supplier.grns}
                         render={(g) => (
                             <tr key={g.id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => router.visit(route('purchasing.grns.show', g.id))}>
@@ -137,7 +141,7 @@ export default function SupplierShow({ supplier }) {
 
                 {tab === 'Invoices' && (
                     <SimpleTable
-                        headers={['Supplier Ref', 'GRN', 'Date', 'Due', 'Status', 'Total']}
+                        headers={['Supplier Ref', 'Goods received', 'Date', 'Due', 'Status', 'Total']}
                         rows={supplier.invoices}
                         render={(inv) => (
                             <tr key={inv.id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => router.visit(route('purchasing.invoices.show', inv.id))}>
@@ -149,7 +153,7 @@ export default function SupplierShow({ supplier }) {
                                 <td className="px-6 py-2.5 text-right tabular-nums"><MoneyDisplay amount={inv.total} /></td>
                             </tr>
                         )}
-                        empty="No invoices captured yet."
+                        empty="No invoices yet."
                     />
                 )}
 
@@ -176,7 +180,7 @@ export default function SupplierShow({ supplier }) {
                             <tr key={r.id} className="hover:bg-slate-50/60 cursor-pointer" onClick={() => router.visit(route('purchasing.returns.show', r.id))}>
                                 <td className="px-6 py-2.5"><EntityLink type="supplier_return" id={r.id} label={r.return_number} mono className="font-semibold" /></td>
                                 <td className="px-3 py-2.5"><StatusBadge status={r.status} /></td>
-                                <td className="px-6 py-2.5 text-right tabular-nums">{r.credit_total !== null ? <MoneyDisplay amount={r.credit_total} /> : <span className="text-slate-300">—</span>}</td>
+                                <td className="px-6 py-2.5 text-right tabular-nums">{r.credit_total !== null ? <MoneyDisplay amount={r.credit_total} /> : <span className="text-slate-500">—</span>}</td>
                             </tr>
                         )}
                         empty="No returns to this supplier."
@@ -187,7 +191,7 @@ export default function SupplierShow({ supplier }) {
                     <div className="space-y-4">
                         <Link
                             href={route('suppliers.pricelists.import', supplier.id)}
-                            className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                            className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                         >
                             <Upload className="w-4 h-4" />
                             Import Price List
@@ -204,7 +208,7 @@ export default function SupplierShow({ supplier }) {
                                     <td className="px-3 py-2.5 text-right tabular-nums text-amber-600">{pl.unmatched_count}</td>
                                     <td className="px-3 py-2.5"><StatusBadge status={pl.status} /></td>
                                     <td className="px-6 py-2.5 text-right">
-                                        {pl.status === 'pending' && (
+                                        {has('buy.price_updates') ? <Link href={route('suppliers.pricelists.changes', [supplier.id, pl.id])} className="font-medium text-orange-800 underline underline-offset-2">{pl.status === 'pending' ? 'Look at it and use it' : 'See what changed'}</Link> : pl.status === 'pending' && (
                                             <button
                                                 onClick={() => router.post(route('suppliers.pricelists.activate', [supplier.id, pl.id]), {}, { preserveScroll: true })}
                                                 className="text-xs font-semibold text-orange-700 hover:underline"
@@ -220,6 +224,7 @@ export default function SupplierShow({ supplier }) {
                     </div>
                 )}
 
+                {tab === 'Sent' && <div className="p-6">{sends.length ? <SentList title="Sent to them" sends={sends} named /> : <p className="text-base text-slate-700">Nothing sent yet. Press Send on an order.</p>}</div>}
                 {tab === 'Contacts' && <ContactsTab supplier={supplier} />}
 
                 <RelatedLinks groups={groups} />
@@ -232,18 +237,18 @@ function SimpleTable({ headers, rows, render, empty }) {
     return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
             {rows.length === 0 ? (
-                <p className="px-6 py-10 text-center text-sm text-slate-400">{empty}</p>
+                <p className="px-6 py-10 text-center text-sm text-slate-600">{empty}</p>
             ) : (
-                <table className="w-full text-sm">
+                <FindRows><table className="w-full text-sm">
                     <thead>
-                        <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                        <tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                             {headers.map((h, i) => (
                                 <th key={i} className={`px-3 py-3 first:pl-6 last:pr-6 ${['Total', 'Items', 'Matched', 'Unmatched', 'Amount', 'Credited'].includes(h) ? 'text-right' : ''}`}>{h}</th>
                             ))}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-50">{rows.map(render)}</tbody>
-                </table>
+                </table></FindRows>
             )}
         </div>
     );
@@ -280,7 +285,7 @@ function ContactsTab({ supplier }) {
                 }}
                 className="bg-white rounded-xl shadow-sm border border-slate-100 p-5 space-y-3"
             >
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Add Contact</h2>
+                <h2 className="text-base font-semibold text-slate-900">Add Contact</h2>
                 <FormField label="Name" htmlFor="ct-name" required error={errors.name}>
                     <input id="ct-name" value={data.name} onChange={(e) => setData('name', e.target.value)} className={input} />
                 </FormField>
@@ -297,7 +302,7 @@ function ContactsTab({ supplier }) {
                     <input type="checkbox" checked={data.is_primary} onChange={(e) => setData('is_primary', e.target.checked)} className="rounded border-slate-300 text-orange-600" />
                     Primary contact
                 </label>
-                <button type="submit" disabled={processing || !data.name} className="w-full rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">
+                <button type="submit" disabled={processing || !data.name} className="w-full rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40">
                     Add Contact
                 </button>
             </form>

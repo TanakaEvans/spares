@@ -21,7 +21,8 @@ class VerifyController extends Controller
         $sig = (string) $request->query('c', '');
 
         $data = ($token !== '' && $sig !== '') ? $stamp->verify($token, $sig) : null;
-        $company = $identity->for(null)['company_name'] ?? config('app.name');
+        $who = $identity->for(null);
+        $company = $who['trading_name'] ?: $who['name'];
 
         return view('verify.document', [
             'valid' => $data !== null,

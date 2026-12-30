@@ -137,4 +137,33 @@ class ArReceiptFlowTest extends TestCase
         $this->assertEqualsWithDelta(103.50, $row['current'], 0.001);
         $this->assertEqualsWithDelta(103.50, $row['total'], 0.001);
     }
+
+    public function test_a_paid_invoice_is_marked_and_a_wrong_mark_is_put_right(): void
+    {
+        $ar = app(ArReceiptService::class);
+        [$paid, $half, $open] = [$this->accountInvoice(1), $this->accountInvoice(1), $this->accountInvoice(1)]; // 51.75 each
+        $ar->postReceipt($this->customer, $this->branch->id, 'eft', 71.75, [['document_id' => $paid->id, 'amount' => 51.75], ['document_id' => $half->id, 'amount' => 20]]);
+        $marks = fn () => \Illuminate\Support\Facades\DB::table('sales_payments')->orderBy('document_id')->pluck('settled')->map(intval(...))->all();
+        $this->assertSame([1, 0, 0], $marks());
+        $this->assertSame([31.75, 51.75], array_column($ar->openInvoices($this->customer), 'outstanding'));
+        $this->assertSame(2, $ar->openCount());
+        $this->assertSame([$this->customer->id => 83.5], Customer::balances());
+
+        \Illuminate\Support\Facades\DB::table('sales_payments')->where('document_id', $open->id)->update(['settled' => true]); // as if by hand
+        \Illuminate\Support\Facades\DB::table('sales_payments')->where('document_id', $paid->id)->update(['settled' => false]);
+        $this->assertSame(1, \App\Services\OpenInvoices::wrong());
+        $this->assertSame(1, $ar->openCount()); // the paid one is still not owing: the amounts decide
+        $this->assertSame(2, \App\Services\OpenInvoices::check());
+        $this->assertSame([1, 0, 0], $marks());
+    }
+
+    public function test_a_receipt_goes_into_the_bank_account_it_came_to(): void
+    {
+        $gl = app(GlPostingService::class);
+        $second = \App\Models\GlAccount::where('account_code', '1120')->first()->replicate()->fill(['account_code' => '1125', 'name' => 'Second bank account']);
+        $second->save();
+        app(ArReceiptService::class)->postReceipt($this->customer, $this->branch->id, 'eft', 40, [], null, null, null, ['into' => $second->id]);
+        $this->assertEqualsWithDelta(40, $gl->accountBalance('1125'), 0.001);
+        $this->assertEqualsWithDelta(0, $gl->accountBalance('1120'), 0.001);
+    }
 }

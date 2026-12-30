@@ -10,6 +10,9 @@
 
 | Section | File | Description |
 |---------|------|-------------|
+| **Running it for many businesses** | [operations/hosted.md](operations/hosted.md) | Server set-up, releases, backup and restore per business, moving a shop in |
+| **A large customer** | [operations/large-setup.md](operations/large-setup.md), [operations/support-terms.md](operations/support-terms.md) | Several servers, a reading copy, own address, test copy, drills; the agreed service (draft) |
+| **Product plan (proposed)** ★ | [product/README.md](product/README.md) | SparesPro as hosted software (SaaS) for many businesses: architecture, platform console, owner's office, billing, Money centre, kits, Workshop Pro, add-ons, enterprise. Phases 9–18 |
 | **Implementation Plan** | [implementation-plan.md](implementation-plan.md) | Build order (phases) + why; links every tasks file |
 | **Tasks** | [tasks/README.md](tasks/README.md) | Living checklists per module — update as work completes |
 | **Testing Strategy** | [testing-strategy.md](testing-strategy.md) | Definition of done: unit/feature/golden-flow/functional |

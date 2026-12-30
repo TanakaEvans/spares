@@ -4,6 +4,7 @@ import { DatabaseBackup, Download, Clock, HardDrive } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/system-admin';
 import SearchInput from '@/Components/SearchInput';
+import FindRows from '@/Components/FindRows';
 
 export default function Backups({ files, latest, retentionDays, maxAgeHours, method, directory }) {
     const { post, processing } = useForm();
@@ -12,7 +13,7 @@ export default function Backups({ files, latest, retentionDays, maxAgeHours, met
     const shown = search ? files.filter((f) => f.name.toLowerCase().includes(search.toLowerCase())) : files;
 
     return (
-        <ModuleLayout navConfig={navConfig} title="Backup Management" breadcrumbs={[{ label: 'System Administration', href: route('modules.show', 'system-admin') }, { label: 'Backup Management' }]}>
+        <ModuleLayout navConfig={navConfig} title="Backup Management" breadcrumbs={[{ label: 'My business', href: route('modules.show', 'system-admin') }, { label: 'Backup Management' }]}>
             <Head title="Backup Management" />
             <div className="max-w-3xl space-y-4">
                 <div className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-5 py-4 ${stale ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
@@ -27,14 +28,14 @@ export default function Backups({ files, latest, retentionDays, maxAgeHours, met
                             </div>
                         </div>
                     </div>
-                    <button onClick={() => post(route('admin.backups.store'))} disabled={processing} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">
+                    <button onClick={() => post(route('admin.backups.store'))} disabled={processing} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40">
                         <DatabaseBackup className="w-4 h-4" /> {processing ? 'Backing up…' : 'Backup now'}
                     </button>
                 </div>
 
                 <p className="flex items-start gap-2 text-xs text-slate-500">
                     <HardDrive className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                    <span>Dumps are written to <code className="font-mono">{directory}</code>. A backup on the same disk is not a backup: download or sync the newest file to an external drive or cloud folder every day (operations/backup-and-resilience.md).</span>
+                    <span>Dumps are written to <code className="break-all font-mono">{directory}</code>. A backup on the same disk is not a backup: download or sync the newest file to an external drive or cloud folder every day (operations/backup-and-resilience.md).</span>
                 </p>
 
                 {files.length > 5 && (
@@ -49,10 +50,10 @@ export default function Backups({ files, latest, retentionDays, maxAgeHours, met
 
                 <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
                     {shown.length === 0 ? (
-                        <div className="py-10 text-center text-sm text-slate-400"><DatabaseBackup className="w-8 h-8 mx-auto mb-2 text-slate-300" />{files.length === 0 ? 'No backups yet.' : 'No backups match that name.'}</div>
+                        <div className="py-10 text-center text-sm text-slate-600"><DatabaseBackup className="w-8 h-8 mx-auto mb-2 text-slate-500" />{files.length === 0 ? 'No backups yet.' : 'No backups match that name.'}</div>
                     ) : (
-                        <table className="w-full text-sm">
-                            <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100"><th className="px-4 py-2">File</th><th className="px-2 py-2 text-right">Size</th><th className="px-4 py-2 text-right">Created</th><th className="px-4 py-2" /></tr></thead>
+                        <FindRows><table className="w-full text-sm">
+                            <thead><tr className="text-left text-xs text-slate-600 border-b border-slate-100"><th className="px-4 py-2">File</th><th className="px-2 py-2 text-right">Size</th><th className="px-4 py-2 text-right">Created</th><th className="px-4 py-2" /></tr></thead>
                             <tbody className="divide-y divide-slate-50">
                                 {shown.map((f) => (
                                     <tr key={f.name}>
@@ -65,7 +66,7 @@ export default function Backups({ files, latest, retentionDays, maxAgeHours, met
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></FindRows>
                     )}
                 </div>
             </div>

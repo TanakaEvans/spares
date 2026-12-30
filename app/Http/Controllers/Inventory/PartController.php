@@ -11,6 +11,7 @@ use App\Models\JobCard;
 use App\Models\Part;
 use App\Models\PartBrand;
 use App\Models\PartCategory;
+use App\Models\PriceChange;
 use App\Models\PriceListItem;
 use App\Models\SalesDocument;
 use App\Models\StockAdjustment;
@@ -21,11 +22,14 @@ use App\Models\SupplierReturn;
 use App\Models\UnitOfMeasure;
 use App\Models\VehicleMake;
 use App\Services\CarNumbers;
+use App\Services\PartTax;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -33,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 class PartController extends Controller
 {
     use ListQuery, RetiresRecords;
+
     /** Parts catalogue as a CSV or PDF export (honours search/category/status filters). */
     private function partsQuery(Request $request, bool $withSupersession = false): Builder
     {
@@ -42,6 +47,7 @@ class PartController extends Controller
                 ->when($request->string('search')->toString(), fn ($q, $s) => $q->search($s))
                 ->when($request->integer('category_id'), fn ($q, $id) => $q->where('category_id', $id))
                 ->when($request->integer('brand_id'), fn ($q, $id) => $q->where('brand_id', $id))
+                ->when($request->boolean('no_code'), fn ($q) => $q->whereIn('id', app(PartTax::class)->withoutCode()->select('id')))
                 ->when($request->string('status')->toString() === 'active', fn ($q) => $q->where('is_active', true))
                 ->when($request->string('status')->toString() === 'inactive', fn ($q) => $q->where('is_active', false)),
             $request,
@@ -58,8 +64,7 @@ class PartController extends Controller
 
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->partsQuery($request)->limit(5000)->get()
-            ->map(fn (Part $p) => [
+        $rows = new ListRows($this->partsQuery($request), fn (Part $p) => [
                 $p->part_number, $p->oem_number, $p->description,
                 $p->category?->name, $p->brand?->name,
                 $p->is_oem ? 'OEM' : 'Aftermarket',
@@ -75,7 +80,7 @@ class PartController extends Controller
     public function index(Request $request): Response
     {
         $parts = $this->partsQuery($request, true)
-            ->paginate(25)
+            ->pages(25)
             ->withQueryString()
             ->through(fn (Part $p) => [
                 'id' => $p->id,
@@ -100,7 +105,7 @@ class PartController extends Controller
             'categories' => PartCategory::active()->orderBy('sort_order')->get(['id', 'name', 'parent_id']),
             'brands' => PartBrand::active()->orderBy('name')->get(['id', 'name']),
             'numberRead' => app(CarNumbers::class)->read($request->string('search')->toString())['found'],
-            'filters' => $this->listFilters($request, ['category_id', 'brand_id', 'status']),
+            'filters' => $this->listFilters($request, ['category_id', 'brand_id', 'status', 'no_code']),
         ]);
     }
 
@@ -111,7 +116,9 @@ class PartController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $part = Part::create($this->validated($request));
+        $data = $this->validated($request);
+        $part = Part::create($this->columns($data));
+        $this->saveBuyingUnit($part, $data);
 
         return redirect()->route('inventory.parts.show', $part)
             ->with('success', "Part {$part->part_number} created.");
@@ -162,7 +169,11 @@ class PartController extends Controller
             ->where(fn ($q) => $q->whereIn('part_number', $xrefNumbers)->orWhereIn('oem_number', $xrefNumbers))
             ->get(['id', 'part_number', 'oem_number']);
 
+        $changes = fn (string $kind) => PriceChange::where('part_id', $part->id)->where('kind', $kind)->with('priceList:id,name', 'supplier:id,name', 'user:id,name')->latest('id')->limit(30)->get()
+            ->map(fn (PriceChange $c) => ['id' => $c->id, 'at' => $c->created_at->toIso8601String(), 'where' => $c->priceList?->name ?? $c->supplier?->name, 'supplier_id' => $c->supplier_id, 'list_id' => $c->price_list_id, 'old' => $c->old, 'new' => $c->new, 'by' => $c->user?->name])->all();
+
         return Inertia::render('Inventory/Parts/Show', [
+            'priceChanges' => ['price' => $changes('price'), 'supplier' => request()->user()->mayUse('see.cost') ? $changes('cost') : null],
             'part' => [
                 'id' => $part->id,
                 'part_number' => $part->part_number,
@@ -235,18 +246,22 @@ class PartController extends Controller
 
     public function edit(Part $part): Response
     {
+        $buy = $part->buyingUnits()->where('is_buying_default', true)->first();
+
         return Inertia::render('Inventory/Parts/Edit', [
             'part' => $part->only([
                 'id', 'part_number', 'oem_number', 'description', 'short_description',
                 'category_id', 'brand_id', 'unit_id', 'barcode_ean', 'weight_kg',
-                'is_oem', 'is_active', 'is_discontinued', 'notes',
-            ]),
+                'is_oem', 'is_active', 'is_discontinued', 'notes', 'sold_by_measure', 'deposit_amount', 'vat_type', 'hs_code',
+            ]) + ['buy_unit_id' => $buy?->unit_id, 'buy_factor' => $buy ? (float) $buy->factor : null],
         ] + $this->formOptions());
     }
 
     public function update(Request $request, Part $part): RedirectResponse
     {
-        $part->update($this->validated($request, $part));
+        $data = $this->validated($request, $part);
+        $part->update($this->columns($data));
+        $this->saveBuyingUnit($part, $data);
 
         return redirect()->route('inventory.parts.show', $part)
             ->with('success', "Part {$part->part_number} updated.");
@@ -270,7 +285,7 @@ class PartController extends Controller
     {
         $usage = [];
         foreach (self::HISTORY_TABLES as $table => $noun) {
-            $usage[$noun] = \Illuminate\Support\Facades\DB::table($table)->where('part_id', $part->id)->count();
+            $usage[$noun] = DB::table($table)->where('part_id', $part->id)->count();
         }
 
         $onHand = (float) $part->stockLevels()->sum('qty_on_hand');
@@ -288,7 +303,7 @@ class PartController extends Controller
      */
     private function recentMovements(Part $part, int $limit): Collection
     {
-        $entries = StockLedgerEntry::with('branch:id,name')
+        $entries = StockLedgerEntry::seen()->with('branch:id,name')
             ->where('part_id', $part->id)
             ->orderByDesc('id')
             ->limit($limit)
@@ -298,14 +313,14 @@ class PartController extends Controller
             ->filter(fn ($e) => in_array($e->reference_type, $types, true))
             ->pluck('reference_id')->filter()->unique()->values();
 
-        $sales = SalesDocument::whereIn('id', $idsFor([SalesDocument::class]))->get(['id', 'document_number', 'document_type'])->keyBy('id');
-        $grns = GoodsReceivedNote::whereIn('id', $idsFor(['GoodsReceivedNote', GoodsReceivedNote::class]))->get(['id', 'grn_number'])->keyBy('id');
-        $adjustments = StockAdjustment::whereIn('id', $idsFor([StockAdjustment::class]))->get(['id', 'adjustment_number'])->keyBy('id');
-        $transfers = StockTransfer::whereIn('id', $idsFor([StockTransfer::class]))->get(['id', 'transfer_number'])->keyBy('id');
-        $jobs = JobCard::whereIn('id', $idsFor([JobCard::class]))->get(['id', 'job_number'])->keyBy('id');
-        $returns = SupplierReturn::whereIn('id', $idsFor([SupplierReturn::class]))->get(['id', 'return_number'])->keyBy('id');
+        $sales = SalesDocument::reachable()->whereIn('id', $idsFor([SalesDocument::class]))->get(['id', 'document_number', 'document_type'])->keyBy('id');
+        $grns = GoodsReceivedNote::reachable()->whereIn('id', $idsFor(['GoodsReceivedNote', GoodsReceivedNote::class]))->get(['id', 'grn_number'])->keyBy('id');
+        $adjustments = StockAdjustment::reachable()->whereIn('id', $idsFor([StockAdjustment::class]))->get(['id', 'adjustment_number'])->keyBy('id');
+        $transfers = StockTransfer::reachable()->whereIn('id', $idsFor([StockTransfer::class]))->get(['id', 'transfer_number'])->keyBy('id');
+        $jobs = JobCard::reachable()->whereIn('id', $idsFor([JobCard::class]))->get(['id', 'job_number'])->keyBy('id');
+        $returns = SupplierReturn::reachable()->whereIn('id', $idsFor([SupplierReturn::class]))->get(['id', 'return_number'])->keyBy('id');
         // A stock take posts through one adjustment — surface the take too.
-        $takes = StockTake::whereIn('adjustment_id', $adjustments->keys())->get(['id', 'take_number', 'adjustment_id'])->keyBy('adjustment_id');
+        $takes = StockTake::reachable()->whereIn('adjustment_id', $adjustments->keys())->get(['id', 'take_number', 'adjustment_id'])->keyBy('adjustment_id');
 
         $salesType = ['invoice' => 'invoice', 'credit_note' => 'credit_note', 'quotation' => 'quote', 'order' => 'order'];
 
@@ -385,7 +400,32 @@ class PartController extends Controller
             'is_active' => ['sometimes', 'boolean'],
             'is_discontinued' => ['sometimes', 'boolean'],
             'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+            'sold_by_measure' => ['sometimes', 'boolean'],
+            'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'buy_unit_id' => ['nullable', 'required_with:buy_factor', 'exists:units_of_measure,id'],
+            'buy_factor' => ['nullable', 'required_with:buy_unit_id', 'numeric', 'gt:0', 'max:99999'],
+        ] + PartTax::rules(), PartTax::MESSAGES + ['buy_unit_id.required_with' => 'Choose the unit we buy in.', 'buy_factor.required_with' => 'Type how many are in it.']);
+    }
+
+    /** The part's own columns; how we buy it is kept beside it. */
+    private function columns(array $data): array
+    {
+        if (array_key_exists('deposit_amount', $data)) {
+            $data['deposit_amount'] ??= 0;
+        }
+
+        return array_diff_key($data, ['buy_unit_id' => 1, 'buy_factor' => 1]);
+    }
+
+    private function saveBuyingUnit(Part $part, array $data): void
+    {
+        if (! array_key_exists('buy_unit_id', $data)) {
+            return;
+        }
+        $part->buyingUnits()->delete();
+        if ($data['buy_unit_id']) {
+            $part->buyingUnits()->create(['unit_id' => $data['buy_unit_id'], 'factor' => $data['buy_factor'], 'is_buying_default' => true]);
+        }
     }
 
     private function formOptions(): array

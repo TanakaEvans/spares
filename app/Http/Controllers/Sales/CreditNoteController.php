@@ -2,17 +2,27 @@
 
 namespace App\Http\Controllers\Sales;
 
+use App\Services\DocumentPaper;
+use App\Exceptions\ApprovalDeniedException;
+use App\Exceptions\ApprovalNeededException;
 use App\Exceptions\DomainException;
 use App\Http\Controllers\Concerns\ListQuery;
+use App\Fiscal\FiscalDocuments;
+use App\Fiscal\FiscalPaper;
 use App\Http\Controllers\Controller;
 use App\Models\GlJournal;
 use App\Models\SalesDocument;
+use App\Services\BusinessRules;
 use App\Services\DocumentPdfService;
 use App\Services\SalesPostingService;
+use App\Services\SettingsService;
+use App\Services\SupervisorApprovalService;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -24,7 +34,7 @@ class CreditNoteController extends Controller
     private function creditNotesQuery(Request $request): Builder
     {
         return $this->listApply(
-            SalesDocument::query()
+            SalesDocument::seen()
                 ->where('document_type', 'credit_note')
                 ->with('customer:id,name', 'parent:id,document_number'),
             $request,
@@ -43,14 +53,14 @@ class CreditNoteController extends Controller
     /** The filtered credit-note list as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->creditNotesQuery($request)->limit(5000)->get()->map(fn (SalesDocument $d) => [
+        $rows = new ListRows($this->creditNotesQuery($request), fn (SalesDocument $d) => [
             $d->document_number, $d->customer?->name, $d->parent?->document_number,
             $d->document_date?->toDateString(),
             ucwords(str_replace('_', ' ', $d->credit_mode ?? '')),
             number_format((float) $d->total_incl, 2, '.', ''),
         ]);
 
-        return ListExport::respond($request, 'credit-notes', 'Credit Notes',
+        return ListExport::respond($request, 'credit-notes', 'Returns and refunds',
             ['CN No', 'Customer', 'Against', 'Date', 'Settled by', 'Total'], $rows);
     }
 
@@ -58,7 +68,7 @@ class CreditNoteController extends Controller
     {
         return Inertia::render('Sales/CreditNotes/Index', [
             'creditNotes' => $this->creditNotesQuery($request)
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (SalesDocument $d) => [
                     'id' => $d->id,
@@ -72,9 +82,9 @@ class CreditNoteController extends Controller
                     'credit_mode' => $d->credit_mode,
                 ]),
             'stats' => [
-                'month_count' => (int) SalesDocument::query()->where('document_type', 'credit_note')
+                'month_count' => (int) SalesDocument::seen()->where('document_type', 'credit_note')
                     ->whereBetween('document_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->count(),
-                'month_total' => round((float) SalesDocument::query()->where('document_type', 'credit_note')
+                'month_total' => round((float) SalesDocument::seen()->where('document_type', 'credit_note')
                     ->whereBetween('document_date', [now()->startOfMonth()->toDateString(), now()->toDateString()])->sum('total_incl'), 2),
             ],
             'filters' => $this->listFilters($request),
@@ -98,6 +108,7 @@ class CreditNoteController extends Controller
                     ? (float) $invoice->children()->where('document_type', 'credit_note')->sum('total_incl')
                     : 0, 2),
                 'same_day' => $invoice->document_date->isToday(),
+                'too_late' => $this->tooLate($invoice),
                 'payments' => $invoice->payments->map(fn ($p) => [
                     'method' => $p->method,
                     'amount' => (float) $p->amount,
@@ -118,6 +129,14 @@ class CreditNoteController extends Controller
         ]);
     }
 
+    /** Sold longer ago than the shop takes goods back (Settings > Sales). */
+    private function tooLate(SalesDocument $invoice): bool
+    {
+        $days = (int) app(SettingsService::class)->get('sales.return_window_days');
+
+        return $days > 0 && $invoice->document_date->lt(today()->subDays($days));
+    }
+
     public function store(Request $request, SalesDocument $invoice, SalesPostingService $sales): RedirectResponse
     {
         abort_unless($invoice->document_type === 'invoice', 404);
@@ -129,20 +148,41 @@ class CreditNoteController extends Controller
             'lines.*.line_id' => ['required', 'integer'],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
             'lines.*.restock' => ['nullable', 'boolean'],
+            'supervisor_username' => ['nullable', 'string', 'max:150'],
+            'supervisor_password' => ['nullable', 'string', 'max:200'],
         ]);
+        $rules = app(BusinessRules::class);
 
         try {
-            $credit = $sales->postCreditNote(
-                $invoice,
-                array_map(fn ($l) => [
-                    'line_id' => (int) $l['line_id'],
-                    'qty' => (float) $l['qty'],
-                    'restock' => $l['restock'] ?? true,
-                ], $data['lines']),
-                $data['mode'],
-                $data['reason'],
-                $request->user()->id,
-            );
+            $credit = DB::transaction(function () use ($sales, $invoice, $data, $request, $rules) {
+                $credit = $sales->postCreditNote(
+                    $invoice,
+                    array_map(fn ($l) => [
+                        'line_id' => (int) $l['line_id'],
+                        'qty' => (float) $l['qty'],
+                        'restock' => $l['restock'] ?? true,
+                    ], $data['lines']),
+                    $data['mode'],
+                    $data['reason'],
+                    $request->user()->id,
+                );
+                // Only now is the amount known. Without a yes, everything above is undone.
+                $late = $this->tooLate($invoice);
+                $large = $data['mode'] === 'refund_cash' && $rules->over('refund', (float) $credit->total_incl, $invoice->branch_id);
+                if (($late || $large) && ! $rules->passes($request->user(), 'refund', $large ? (float) $credit->total_incl : 0, $invoice->branch_id)) {
+                    if (empty($data['supervisor_username'])) {
+                        throw new ApprovalNeededException('refund', (float) $credit->total_incl, $large ? 'Giving back this much cash needs approval. Ask a supervisor to sign in below.'
+                            : 'These goods were sold too long ago to come back without approval. Ask a supervisor to sign in below.');
+                    }
+                    app(SupervisorApprovalService::class)->approve($data['supervisor_username'], $data['supervisor_password'] ?? null, 'approve.refunds',
+                        $large ? 'sales.cash_refund' : 'sales.late_return', ['credit_note' => $credit->document_number, 'amount' => (float) $credit->total_incl], $request->user()->id,
+                        'refund', $large ? (float) $credit->total_incl : 0, $invoice->branch_id, ($large ? 'Cash back on ' : 'Late return of ').$invoice->document_number);
+                }
+
+                return $credit;
+            });
+        } catch (ApprovalNeededException|ApprovalDeniedException $e) {
+            return back()->withErrors(['supervisor' => $e->userMessage()]);
         } catch (DomainException $e) {
             return back()->withErrors(['credit' => $e->userMessage()]);
         } catch (\InvalidArgumentException $e) {
@@ -150,7 +190,7 @@ class CreditNoteController extends Controller
         }
 
         return redirect()->route('sales.credit-notes.show', $credit)
-            ->with('success', "Credit note {$credit->document_number} posted.");
+            ->with('success', "Return {$credit->document_number} saved.");
     }
 
     public function show(SalesDocument $creditNote): Response
@@ -187,12 +227,10 @@ class CreditNoteController extends Controller
         ]);
     }
 
-    public function print(SalesDocument $creditNote, DocumentPdfService $pdf): HttpResponse
+    public function print(SalesDocument $creditNote, DocumentPaper $paper): HttpResponse
     {
         abort_unless($creditNote->document_type === 'credit_note', 404);
-        $creditNote->load('customer', 'branch', 'lines.part', 'parent');
 
-        return $pdf->render('print.sales-credit-note', ['creditNote' => $creditNote], $creditNote->branch_id)
-            ->stream("{$creditNote->document_number}.pdf");
+        return $paper->pdf('credit', $creditNote)->stream("{$creditNote->document_number}.pdf");
     }
 }

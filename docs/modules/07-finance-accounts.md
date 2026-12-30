@@ -16,6 +16,12 @@
 | 7.6 | [VAT Management](#76-vat-management) | VAT returns, input/output tax |
 | 7.7 | [Financial Reporting](#77-financial-reporting) | P&L, balance sheet, trial balance |
 | 7.8 | [Period Management](#78-period-management) | Open/close financial periods |
+| 7.9 | [Expenses and bills](07-finance-accounts/7.9-expenses-and-bills.md) | Rent, wages, fuel; bills to pay later; bills that repeat |
+| 7.10 | [Money today and Who owes us](07-finance-accounts/7.10-money-today.md) | The owner's five questions; reminders and promises |
+| 7.11 | [Cash handling](07-finance-accounts/7.11-cash-handling.md) | Till, petty cash, banking the takings, the owner's money |
+| 7.12 | [For the accountant](07-finance-accounts/7.12-for-the-accountant.md) | The month in one file, journals for Sage, Pastel and Xero, a role that only looks |
+| 7.14 | [Departments, budgets, things we own, end of the year](07-finance-accounts/7.14-finance-depth.md) | Result by department, budget and real, write-offs by themselves, entries that repeat, closing a year, pack for the auditor |
+| 7.13 | [Cashier shifts](07-finance-accounts/7.13-cashier-shifts.md) | Who had which drawer, what was over or short |
 
 ---
 
@@ -290,43 +296,7 @@ Bulk payment processing:
 
 ## 7.5 Cash & Bank Management
 
-### `bank_accounts`
-| Column | Type | Notes |
-|--------|------|-------|
-| id | bigint PK | |
-| name | varchar(100) | "Main Cheque Account" |
-| bank_name | varchar(100) | |
-| account_number | varchar(30) | |
-| branch_code | varchar(20) | |
-| currency_id | bigint FK | |
-| gl_account_id | bigint FK | Linked GL account |
-| is_active | boolean | |
-| opening_balance | decimal(15,2) | |
-| current_balance | decimal(15,2) | From GL |
-
-### Bank Reconciliation
-```
-Import bank statement (CSV/OFX) → 
-Auto-match transactions to GL entries → 
-Manually match unmatched items → 
-Mark cleared → 
-Print reconciliation report
-```
-
-### `bank_statement_lines`
-| Column | Type | Notes |
-|--------|------|-------|
-| id | bigint PK | |
-| bank_account_id | bigint FK | |
-| statement_date | date | |
-| description | varchar(255) | |
-| reference | varchar(100) | |
-| debit | decimal(15,2) | |
-| credit | decimal(15,2) | |
-| balance | decimal(15,2) | |
-| is_reconciled | boolean | |
-| gl_journal_line_id | bigint FK | Matched GL entry |
-| imported_at | timestamp | |
+The statement of the bank beside our books: loading it from a file, finding the matches, writing down what was missing, and finishing a period. Fields and rules: [7.5](07-finance-accounts/7.5-cash-bank-management.md).
 
 ---
 

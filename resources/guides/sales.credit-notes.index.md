@@ -1,6 +1,6 @@
 # About this page
 
-Customer returns and refunds. A credit note is always raised **against a posted invoice**, so quantities can never exceed what was sold.
+Customer returns and refunds. A return is always raised **against a posted invoice**, so quantities can never exceed what was sold.
 
 ## How it works
 - Choose the invoice lines and quantities to credit (capped at the remaining creditable qty).
@@ -8,4 +8,4 @@ Customer returns and refunds. A credit note is always raised **against a posted 
 - VAT reverses at each line's **original rate**; refund as **cash** or **to the account**.
 
 ## Related
-- [Tax Invoices](route:sales.invoices.index) · [Point of Sale](route:sales.pos)
+- [Tax Invoices](route:sales.invoices.index) · [Counter sale](route:sales.pos)

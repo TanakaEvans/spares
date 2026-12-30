@@ -44,6 +44,9 @@ APP_DEBUG=false
 DEBUGBAR_ENABLED=false
 APP_URL=https://erp.mokone.co.za        # the real HTTPS address (QR verification uses it)
 
+SETUP_COMPANY_COUNTRY="South Africa"    # or Zimbabwe (the default); read once, by the first migrate --seed
+# APP_TIMEZONE=Africa/Harare             # the clock of the shop; the default is right for both countries
+
 DB_CONNECTION=mysql
 DB_DATABASE=sparespro
 DB_USERNAME=sparespro
@@ -60,12 +63,25 @@ MAIL_FROM_ADDRESS="no-reply@mokone.co.za"
 MYSQLDUMP_PATH="C:/xampp/mysql/bin/mysqldump.exe"   # Windows example; omit on Linux if on PATH
 ```
 
-Then cache the config: `php artisan config:cache route:cache`.
+Then cache the config: `php artisan config:cache route:cache`, and restart PHP.
 
 ## 4. Web server
 
 - Point the document root at `public/`. HTTPS only (Let's Encrypt or the host's cert) — the document-verification QR codes and sessions depend on it.
 - Grant the web user write access to `storage/` and `bootstrap/cache/`.
+
+- **Keep the program in memory, or every click takes about a second.** In the `php.ini` of the web server:
+
+  ```ini
+  opcache.enable=1
+  opcache.validate_timestamps=0      ; do not look at 1 150 files again at every click
+  opcache.enable_file_override=1
+  opcache.memory_consumption=256
+  opcache.max_accelerated_files=30000
+  ```
+
+  PHP then sees new program files only after a restart: **restart PHP (or the web server) after every update.** The System check says so when this is not set.
+- A single PC or a demonstration on Windows: `scripts\serve-fast.cmd 8002`, never `php artisan serve`. Do not run the program from a OneDrive, Dropbox or other synchronised folder.
 
 ## 5. The two background processes (do not skip)
 
@@ -79,17 +95,17 @@ Then cache the config: `php artisan config:cache route:cache`.
 - **Linux cron:** `* * * * * cd /path/to/sparespro && php artisan schedule:run >> /dev/null 2>&1`
 - **Windows Task Scheduler:** a task triggered **every 1 minute** running `php artisan schedule:run` in the project folder.
 
-System Health's "Scheduler is running" and "Queue healthy" checks confirm both are alive. The scheduler drives: nightly backup (22:00), nightly health check (06:00), weekly failed-job prune, and the per-minute heartbeat.
+System Health's "Scheduler is running" and "Queue healthy" checks confirm both are alive. The scheduler drives: nightly backup (22:00), nightly health check (06:00), the totals of the books per day (03:30, `speed:work`), stock health (04:00), weekly failed-job prune, and the per-minute heartbeat. The queue worker also makes long lists, statements and price updates: without it people see *Do it now and wait*.
 
 ## 6. Backups (see backup-and-resilience.md)
 
 - The nightly job writes a gzipped dump to `storage/app/backups` and prunes older than `backup.retention_days` (Configuration Centre › Operations).
-- **A backup on the same disk is not a backup.** Set up a daily off-site copy: sync `storage/app/backups` to an external drive or cloud folder (robocopy / rclone / a cloud agent). Admin › Backup Management lets you take and download one on demand.
+- **A backup on the same disk is not a backup.** Easiest: set `PLATFORM_BACKUP_DIR` to a second disk or a folder that a cloud service copies, and `PLATFORM_BACKUP_KEY` (from `platform:backup-key`; keep a copy of it elsewhere, without it the copies are useless). Every backup then also lands there, encrypted, and so do photos, signatures and slips (folder `files`, each file once). After a new installation `php artisan backup:files-back` brings those back. Or sync `storage/app/backups`, `storage/app/private` and `storage/app/public` to an external drive or cloud folder (robocopy / rclone / a cloud agent). Admin › Backup Management lets you take and download one on demand.
 - **Drill the restore once before go-live:** create a scratch database, `gunzip` the newest dump into it, point a copy of `.env` at it, and confirm the app boots and the trial balance matches.
 
 ## 7. Go-live day checklist
 
-1. `git pull` / deploy the release; `composer install --no-dev`, `npm run build`, `php artisan migrate --force`, `php artisan config:cache route:cache`.
+1. `git pull` / deploy the release; `composer install --no-dev`, `npm run build`, `php artisan app:update` (makes a backup, then changes the database and adds new permissions), `php artisan config:cache route:cache`.
 2. Capture **opening balances** per [data-migration.md](data-migration.md): load parts + opening stock through Data Upload, enter opening customer/supplier balances, post the opening trial balance; then use System Health's one-click fix to post opening inventory to the GL.
 3. Enter **Company** VAT number, registration number and banking (they print on every invoice).
 4. **Change the admin password** (first login forces it) and create real staff users with the right roles; review each role's permissions under Roles.
@@ -111,12 +127,20 @@ Checks environment (production, debug off, app key, HTTPS URL), queue/mail confi
 ```bash
 php artisan down
 git pull && composer install --no-dev --optimize-autoloader && npm run build
-php artisan migrate --force
-php artisan config:cache route:cache
+php artisan app:update               # backup, database changes, new permissions; puts the data back after a fault
+php artisan config:cache && php artisan route:cache
 php artisan queue:restart            # so workers pick up new code
 php artisan up
 php artisan app:preflight
 ```
+
+`app:update` closes the shop while it works (unless it is down already). A till that is set up for it goes on selling without internet meanwhile.
+
+### In-shop edition
+
+- **Licence** (optional): put `LICENCE_PUBLIC_KEY` in `.env`; the owner loads the file under My business › More › Licence. Without the key nothing is asked. We make the keys once with `licence:make --new-key` and sign with `licence:make "Name" --until=2027-12-31`; the private key never goes to a shop.
+- **Move to our server:** `app:pack shop.zip` there, `businesses:adopt shop.zip "Name" address "Owner" email` here.
+- **Move to a shop's own PC:** `app:pack shop.zip --business=address` here, `app:unpack shop.zip` in a new, empty installation there. Both compare every figure and undo the move when one differs. Nobody may sell between packing and unpacking.
 
 ## 10. Rollback
 

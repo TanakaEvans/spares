@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\VehicleRef;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
-use App\Models\Part;
 use App\Models\PartFitment;
 use App\Models\VehicleMake;
 use App\Models\VehicleModel;
 use App\Models\VehicleVariant;
+use App\Services\BranchContext;
 use App\Services\CarNumbers;
-use App\Services\PosTerminalService;
-use App\Services\SettingsService;
+use App\Services\KitService;
+use App\Services\PartsForCar;
+use App\Services\PricingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,80 +22,42 @@ class FitmentLookupController extends Controller
     /**
      * "What fits this car?" — the counter's killer feature (Module 8.4).
      * Cascading make → model → variant (+ year), or the type-a-vehicle box.
-     * Each part is presented exactly as the till sees it (PosTerminalService):
-     * selling price, branch stock, bin and supersession.
+     * One page at a time, each part as the till sees it (PartsForCar). While somebody
+     * searches or turns the page only `results`, `summary` and `filters` are asked for.
      */
-    public function __invoke(Request $request, PosTerminalService $till, SettingsService $settings): Response
+    public function __invoke(Request $request, PartsForCar $parts, KitService $kits): Response
     {
         $makeId = $request->integer('make_id') ?: null;
         $modelId = $request->integer('model_id') ?: null;
         $variantId = $request->integer('variant_id') ?: null;
         $year = $request->integer('year') ?: null;
 
-        $results = null;
-        $branch = Branch::where('is_main_branch', true)->first() ?? Branch::first();
-
-        if ($makeId) {
-            $fitments = PartFitment::forVehicle($makeId, $modelId, $variantId, $year)
-                ->with('make:id,name', 'model:id,name')
-                ->get();
-            // Which model(s) each part's matching fitment names — null model = whole make.
-            $fitsByPart = $fitments->groupBy('part_id')->map(fn ($g) => $g
-                ->map(fn (PartFitment $f) => [
-                    'model_id' => $f->model_id,
-                    'label' => trim(($f->make?->name ?? '').' '.($f->model?->name ?? 'all models')),
-                    'years' => trim(($f->year_from ?? '').'–'.($f->year_to ?? ''), '–') ?: null,
-                    'engine_code' => $f->engine_code,
-                    'confirmed' => (bool) $f->confirmed,
-                ])
-                ->unique(fn ($f) => $f['model_id'].'|'.$f['years'].'|'.$f['engine_code'])
-                ->values());
-
-            $parts = Part::with(['category:id,name', 'brand:id,name', 'stockLevels:id,part_id,qty_on_hand,qty_reserved', 'supersededBy.newPart:id,part_number'])
-                ->whereIn('id', $fitments->pluck('part_id')->unique())
-                ->where('is_active', true)
-                ->orderBy('description')
-                ->limit(1500)
-                ->get();
-
-            $byId = $parts->keyBy('id');
-            // No branch yet (fresh install): still list what fits, just without till pricing/stock.
-            $rows = $branch
-                ? $till->present($parts, $branch, null)
-                : $parts->map(fn (Part $p) => [
-                    'id' => $p->id, 'part_number' => $p->part_number, 'description' => $p->description,
-                    'oem_number' => $p->oem_number, 'category' => $p->category?->name, 'price' => 0.0, 'priced' => false,
-                    'on_hand' => 0.0, 'available' => 0.0, 'reorder_point' => 0.0, 'bin' => null,
-                    'superseded_by' => $p->supersededBy?->newPart?->part_number, 'discontinued' => (bool) $p->is_discontinued,
-                ]);
-
-            $results = $rows->map(function (array $row) use ($byId, $fitsByPart) {
-                $p = $byId[$row['id']];
-
-                return $row + [
-                    'category_id' => $p->category_id,
-                    'brand_id' => $p->brand_id,
-                    'brand' => $p->brand?->name,
-                    'is_oem' => (bool) $p->is_oem,
-                    'all_branches' => round((float) $p->stockLevels->sum(fn ($l) => (float) $l->qty_on_hand - (float) $l->qty_reserved), 2),
-                    'fits' => $fitsByPart->get($p->id, collect())->values(),
-                ];
-            })->values();
-        }
+        $branch = app(BranchContext::class)->currentOrNull();
+        $filters = [
+            'q' => mb_substr(trim((string) $request->query('q', '')), 0, 100),
+            'category' => $request->filled('category') ? $request->integer('category') : null,
+            'in_stock' => $request->boolean('in_stock'),
+            'sort' => in_array($request->query('sort'), ['description', 'price', 'stock'], true) ? $request->query('sort') : 'category',
+        ];
+        $found = $makeId
+            ? $parts->page(['make' => $makeId, 'model' => $modelId, 'variant' => $variantId, 'year' => $year], $filters, $branch, max(1, $request->integer('page', 1)))
+            : ['results' => null, 'summary' => null];
 
         return Inertia::render('VehicleRef/Fitment/Index', [
-            'makes' => VehicleMake::active()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
-            'models' => $makeId
+            'makes' => fn () => VehicleMake::active()->orderBy('sort_order')->orderBy('name')->get(['id', 'name']),
+            'models' => fn () => $makeId
                 ? VehicleModel::where('make_id', $makeId)->where('is_active', true)->orderBy('name')->get(['id', 'name', 'year_from', 'year_to'])
                 : [],
-            'variants' => $modelId
+            'variants' => fn () => $modelId
                 ? VehicleVariant::where('model_id', $modelId)->orderBy('name')->get(['id', 'name', 'engine_code', 'year_from', 'year_to'])
                 : [],
             'selection' => ['make_id' => $makeId, 'model_id' => $modelId, 'variant_id' => $variantId, 'year' => $year],
-            'vehicleLabel' => $this->label($makeId, $modelId, $variantId, $year),
-            'results' => $results,
+            'vehicleLabel' => fn () => $this->label($makeId, $modelId, $variantId, $year),
+            'filters' => $filters,
+            ...$found,
+            'kits' => fn () => $makeId && $branch ? $kits->cards($kits->forCar($branch->id, $makeId, $modelId, $variantId, $year), $branch->id, null) : [],
             'branch' => $branch?->only(['id', 'name']),
-            'vatRate' => (float) $settings->get('tax.vat_rate_default'),
+            'vatRate' => app(PricingService::class)->vatRate(),
         ]);
     }
 

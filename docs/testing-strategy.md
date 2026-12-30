@@ -69,6 +69,10 @@ Each tasks file lists 2–4 concrete scenarios per sub-module ("sell last unit f
 | Pre-go-live | Phase 7 | Full regression: all golden flows + hardware checklist + migration integrity checks + backup restore drill |
 | Post-deploy smoke | Every production deploy | Script: login, POS loads, one draft sale created & voided, print test, integrity check green |
 
+**Both ways.** The suite must pass normally and with `TENANCY_TESTS=1` (one shop among many). `tests/Feature/Platform/TenancyIsolationTest` opens every named screen in two shops and fails if one shows the other's data; a new screen is covered by itself.
+
+**Tests never touch real storage.** `tests/bootstrap.php` gives every test run a throwaway storage folder; an earlier test deleted live backups.
+
 ## 5. Test data
 
 - Factories for every model (required with the model in tasks files).

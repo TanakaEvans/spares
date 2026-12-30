@@ -40,6 +40,10 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+        // Our own console. Different table, address and sessions from every shop.
+        // People of a customer, on the trade portal. They never become a user of the shop.
+        'portal' => ['driver' => 'session', 'provider' => 'portal_users'],
+        'platform' => ['driver' => 'session', 'provider' => 'platform_users'],
     ],
 
     /*
@@ -64,6 +68,8 @@ return [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
+        'portal_users' => ['driver' => 'eloquent', 'model' => App\Models\PortalUser::class],
+        'platform_users' => ['driver' => 'eloquent', 'model' => App\Platform\Models\PlatformUser::class],
 
         // 'users' => [
         //     'driver' => 'database',

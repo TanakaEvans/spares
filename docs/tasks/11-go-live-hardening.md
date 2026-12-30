@@ -71,10 +71,30 @@
 
 ## 8.9 Deferred depth (post go-live, from audit §5)
 
-- [ ] Per-user active branch switching (till trades on the main branch)
+- [x] Per-user active branch switching — done 2026-12-22 (Phase 12)
 - [ ] ABC analysis + dead-stock report
 - [ ] Shift locking (Z-read) and VAT-inclusive till display
 - [ ] Landed-cost allocation onto AVCO for import shipments
 - [ ] Workshop job-card print template; promised-time alerts
 - [ ] Monthly statement email run; bank statement CSV import
 - [ ] Report-level CSV/PDF export; scheduled report runner on the new scheduler
+
+## 8.10 Easier for staff who are new to computers
+
+- [x] Ten modules joined into seven on a top bar; sub-module pages and cards removed; one numbered menu per module; plain names — done 2026-12-22
+- [x] Each role starts on its own work; Home has task buttons and a "Waiting for you" list — done 2026-12-22
+- [x] Part search accepts misspellings and short car names (`config/search_synonyms.php`) — done 2026-12-22
+- [x] Receiving stays order-only; the empty state and guide say so and point to Load from Excel for opening stock — done 2026-12-22
+- [x] Fixed on the way: Supplier scorecard crashed (missing import); VAT return opened blank — done 2026-12-22
+- [x] Larger, darker text on list and form screens — done 2026-12-22
+- [x] Add a customer from the till, and a car from a new job card, without leaving the screen — done 2026-12-22
+- [x] Shorter forms: everyday fields first, the rest folded away — done 2026-12-22
+- [x] A "what's next" button after each posted document — done 2026-12-22
+- [x] Plain words inside the screens (GRN, PO, credit note), matching the menu — done 2026-12-22
+- [x] Unsaved-changes warning on full-page forms — done 2026-12-22
+- [x] Over-receipt approval should need a supervisor's login, not only a tick — done 2026-12-22
+- [x] Workshop invoice panel should read the VAT rate from settings (`Pages/Workshop/Jobs/Show.jsx`) — done 2026-12-22
+- [x] Shorter steps: order placed without a confirm step; goods and invoice together; quote paid in one step; part taken from stock when added to a job; stock moved in one step; payments settle the oldest invoices first (`ShortFlowsTest`) — done 2026-12-22
+- [ ] Watch two or three staff do a sale, an order and a job, and fix where they stop
+- [x] Deleted the unused `Pages/AuthenticationManagement/Dashboard.jsx` (student/teacher screen from an old template) — done 2026-12-22
+- [x] Deleted the rest of the old school template: `Modules/AuthenticationManagement/` (never registered) and the unused `resources/views/auth/{login,simple-login}.blade.php` — done 2026-12-22

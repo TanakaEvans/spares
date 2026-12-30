@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Finance;
 use App\Exceptions\DomainException;
 use App\Http\Controllers\Concerns\ListQuery;
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
 use App\Models\GlAccount;
 use App\Models\GlJournal;
+use App\Services\BranchContext;
+use App\Services\Departments;
 use App\Services\GlPostingService;
 use App\Services\JournalSourceResolver;
 use App\Support\ListExport;
+use App\Support\ListRows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,7 @@ class JournalController extends Controller
     private function journalsQuery(Request $request): Builder
     {
         return $this->listApply(
-            GlJournal::with('branch:id,name')
+            GlJournal::seen()->with('branch:id,name')
                 ->when($request->string('type')->toString(), fn ($q, $t) => $q->where('journal_type', $t)),
             $request,
             [
@@ -43,7 +45,7 @@ class JournalController extends Controller
     /** The filtered journal register as CSV or branded PDF (same filters as the grid). */
     public function export(Request $request): HttpResponse
     {
-        $rows = $this->journalsQuery($request)->limit(5000)->get()->map(fn (GlJournal $j) => [
+        $rows = new ListRows($this->journalsQuery($request), fn (GlJournal $j) => [
             $j->journal_number, $j->journal_date->toDateString(),
             ucwords(str_replace('_', ' ', $j->journal_type)),
             $j->description, $j->reference ?? '—',
@@ -58,7 +60,7 @@ class JournalController extends Controller
     public function index(Request $request, JournalSourceResolver $sources): Response
     {
         $journals = $this->journalsQuery($request)
-            ->paginate(25)
+            ->pages(25)
             ->withQueryString();
 
         $links = $sources->resolveMany($journals->getCollection());
@@ -84,7 +86,8 @@ class JournalController extends Controller
         return Inertia::render('Finance/Journals/Create', [
             'accounts' => GlAccount::active()->where('allow_direct_posting', true)
                 ->orderBy('account_code')->get(['id', 'account_code', 'name']),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
+            'branches' => app(BranchContext::class)->choices(),
+            'departments' => app(Departments::class)->choices(),
         ]);
     }
 
@@ -99,6 +102,7 @@ class JournalController extends Controller
             'lines.*.account' => ['required', 'exists:gl_accounts,account_code'],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.department' => ['nullable', 'exists:departments,id'],
             'lines.*.description' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -112,6 +116,7 @@ class JournalController extends Controller
                     'debit' => (float) ($l['debit'] ?? 0),
                     'credit' => (float) ($l['credit'] ?? 0),
                     'description' => $l['description'] ?? null,
+                    'department' => $l['department'] ?? null,
                 ], $data['lines']),
                 reference: $data['reference'] ?? null,
                 branch: $data['branch_id'] ?? null,
@@ -125,12 +130,12 @@ class JournalController extends Controller
         }
 
         return redirect()->route('finance.journals.show', $journal)
-            ->with('success', "Journal {$journal->journal_number} posted.");
+            ->with('success', "Journal {$journal->journal_number} saved.");
     }
 
     public function show(GlJournal $journal, JournalSourceResolver $sources): Response
     {
-        $journal->load('lines.account:id,account_code,name', 'branch:id,name', 'postedBy:id,name', 'reversingJournal:id,journal_number', 'reversalOf:id,journal_number');
+        $journal->load('lines.account:id,account_code,name', 'lines.department:id,name', 'branch:id,name', 'postedBy:id,name', 'reversingJournal:id,journal_number', 'reversalOf:id,journal_number');
 
         return Inertia::render('Finance/Journals/Show', [
             'journal' => [
@@ -154,6 +159,7 @@ class JournalController extends Controller
                     'account_code' => $l->account?->account_code,
                     'account_name' => $l->account?->name,
                     'description' => $l->description,
+                    'department' => $l->department?->name,
                     'debit' => (float) $l->debit,
                     'credit' => (float) $l->credit,
                 ]),

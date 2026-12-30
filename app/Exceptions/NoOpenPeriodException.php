@@ -11,7 +11,7 @@ class NoOpenPeriodException extends DomainException
 
     public function userMessage(): string
     {
-        return "No financial period exists for {$this->date}. Create the period under Finance › Periods before posting.";
+        return "No financial period exists for {$this->date}. Create the period under Money › Close the month before posting.";
     }
 
     public function context(): array

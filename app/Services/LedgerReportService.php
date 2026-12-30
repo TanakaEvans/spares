@@ -3,38 +3,66 @@
 namespace App\Services;
 
 use App\Models\GlAccount;
+use App\Models\GlYear;
+use App\Support\Books;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Read-only financial reporting over the posted ledger (Modules 7.2/7.7).
- * Never caches balances — every figure is derived from gl_journal_lines at
- * query time, so the reports can't drift from the books.
+ * Every figure comes from the lines, or from their totals per day (BookTotals),
+ * which System check proves to be the same.
  */
 class LedgerReportService
 {
+    private const MOST_LINES = 2000;
+
+    public function __construct(private readonly BookTotals $totals) {}
+
     /**
      * Debit/credit totals per account between two dates (inclusive), excluding
      * voided/reversed journals. Returns [account_id => ['debit'=>, 'credit'=>]].
+     *
+     * @param  list<int>|null  $accounts
      */
-    public function balancesByAccount(?string $from, string $to, ?int $branchId = null): array
+    public function balancesByAccount(?string $from, string $to, int|array|null $branchId = null, ?array $accounts = null): array
     {
-        $rows = DB::table('gl_journal_lines as l')
-            ->join('gl_journals as j', 'j.id', '=', 'l.journal_id')
-            ->where('j.status', 'posted')
-            ->whereDate('j.journal_date', '<=', $to)
-            ->when($from, fn ($q) => $q->whereDate('j.journal_date', '>=', $from))
-            ->when($branchId, fn ($q) => $q->where('j.branch_id', $branchId))
-            ->groupBy('l.account_id')
-            ->selectRaw('l.account_id, SUM(l.debit) as debit, SUM(l.credit) as credit')
-            ->get();
+        return array_map(fn ($s) => ['debit' => $s['debit'], 'credit' => $s['credit']], $this->totals->sums($from, $to, $branchId, $accounts));
+    }
 
-        $out = [];
-        foreach ($rows as $r) {
-            $out[$r->account_id] = ['debit' => (float) $r->debit, 'credit' => (float) $r->credit];
+    /**
+     * Balances at the end of a day. Income and costs begin at nothing in each financial year;
+     * the result of the years before is in retained earnings. So a year needs no closing entries.
+     *
+     * @return array<int, array{debit:float,credit:float}>
+     */
+    private function balancesAt(string $to, int|array|null $branchId): array
+    {
+        $balances = $this->balancesByAccount(null, $to, $branchId);
+        $start = $this->yearStart($to, $branchId);
+        $results = GlAccount::whereIn('type', ['revenue', 'expense'])->pluck('id')->all();
+        $before = $start ? $this->balancesByAccount(null, $start->copy()->subDay()->toDateString(), $branchId, $results) : [];
+        if ($before === []) {
+            return $balances;
         }
+        $net = 0.0;
+        foreach ($before as $id => $sum) {
+            $balances[$id] = ['debit' => round($balances[$id]['debit'] - $sum['debit'], 2), 'credit' => round($balances[$id]['credit'] - $sum['credit'], 2)];
+            $net += $sum['credit'] - $sum['debit'];
+        }
+        $retained = GlAccount::where('account_code', Books::RETAINED)->value('id');
+        $balances[$retained] ??= ['debit' => 0.0, 'credit' => 0.0];
+        $balances[$retained][$net >= 0 ? 'credit' : 'debit'] += round(abs($net), 2);
 
-        return $out;
+        return $balances;
+    }
+
+    /** The first day of the financial year that this day is in. */
+    public function yearStart(string $day, int|array|null $branchId): ?Carbon
+    {
+        $company = $branchId ? app(Companies::class)->idOf((int) (((array) $branchId)[0])) : null;
+
+        return GlYear::ofCompany($company)->untilDay('start_date', $day)->orderByDesc('start_date')->first()?->start_date?->copy();
     }
 
     /** Signed balance in the account's natural direction (positive = normal side). */
@@ -58,9 +86,9 @@ class LedgerReportService
     }
 
     /** Trial balance as at $to: every account with a movement, debit/credit columns. */
-    public function trialBalance(string $to, ?int $branchId = null): array
+    public function trialBalance(string $to, int|array|null $branchId = null): array
     {
-        $balances = $this->balancesByAccount(null, $to, $branchId);
+        $balances = $this->balancesAt($to, $branchId);
         $accounts = GlAccount::orderBy('account_code')->get();
 
         $rows = [];
@@ -99,7 +127,7 @@ class LedgerReportService
     }
 
     /** Income statement for a date range: revenue − expenses = net profit. */
-    public function incomeStatement(string $from, string $to, ?int $branchId = null): array
+    public function incomeStatement(string $from, string $to, int|array|null $branchId = null): array
     {
         $balances = $this->balancesByAccount($from, $to, $branchId);
         $accounts = GlAccount::whereIn('type', ['revenue', 'expense'])->orderBy('account_code')->get();
@@ -140,10 +168,10 @@ class LedgerReportService
         ];
     }
 
-    /** Balance sheet as at $to. Retained earnings absorbs the YTD P&L movement. */
-    public function balanceSheet(string $to, ?int $branchId = null): array
+    /** Balance sheet as at $to. The result of this financial year stands on its own line. */
+    public function balanceSheet(string $to, int|array|null $branchId = null): array
     {
-        $balances = $this->balancesByAccount(null, $to, $branchId);
+        $balances = $this->balancesAt($to, $branchId);
         $accounts = GlAccount::orderBy('account_code')->get()->keyBy('id');
 
         $assets = [];
@@ -200,34 +228,34 @@ class LedgerReportService
      * Ledger enquiry: every posted line on an account in a date range with a
      * running balance. Opening balance is the natural balance before $from.
      */
-    public function accountMovements(GlAccount $account, string $from, string $to, ?int $branchId = null): array
+    public function accountMovements(GlAccount $account, string $from, string $to, int|array|null $branchId = null): array
     {
         $opening = 0.0;
-        $priorRows = DB::table('gl_journal_lines as l')
-            ->join('gl_journals as j', 'j.id', '=', 'l.journal_id')
-            ->where('j.status', 'posted')
-            ->where('l.account_id', $account->id)
-            ->whereDate('j.journal_date', '<', $from)
-            ->when($branchId, fn ($q) => $q->where('j.branch_id', $branchId))
-            ->selectRaw('COALESCE(SUM(l.debit),0) d, COALESCE(SUM(l.credit),0) c')
-            ->first();
-        $opening = $this->naturalBalance($account, (float) $priorRows->d, (float) $priorRows->c);
+        $prior = $this->totals->sums(null, Carbon::parse($from)->subDay()->toDateString(), $branchId, [$account->id])[$account->id] ?? ['debit' => 0.0, 'credit' => 0.0];
+        $opening = $this->naturalBalance($account, $prior['debit'], $prior['credit']);
 
         $lines = DB::table('gl_journal_lines as l')
             ->join('gl_journals as j', 'j.id', '=', 'l.journal_id')
-            ->where('j.status', 'posted')
+            ->whereIn('j.status', ['posted', 'reversed']) // a reversed journal and its reversal cancel out only when both count
             ->where('l.account_id', $account->id)
-            ->whereDate('j.journal_date', '>=', $from)
-            ->whereDate('j.journal_date', '<=', $to)
-            ->when($branchId, fn ($q) => $q->where('j.branch_id', $branchId))
-            ->orderBy('j.journal_date')->orderBy('j.id')->orderBy('l.id')
+            ->fromDay('j.journal_date', $from)
+            ->untilDay('j.journal_date', $to)
+            ->tap(fn ($q) => Companies::within($q, 'j.branch_id', $branchId))
+            ->orderByDesc('j.journal_date')->orderByDesc('j.id')->orderByDesc('l.id')->limit(self::MOST_LINES + 1)
             ->get(['j.id as journal_id', 'j.journal_number', 'j.journal_date', 'j.description as jdesc', 'j.reference',
                 'j.source_type', 'j.source_id', 'l.description', 'l.debit', 'l.credit']);
 
         $running = $opening;
         $sign = $account->normal_balance === 'debit' ? 1 : -1;
+        // Nobody reads a hundred thousand lines: the last ones, and what the balance was before them.
+        if ($more = $lines->count() > self::MOST_LINES) {
+            $lines = $lines->take(self::MOST_LINES);
+            $all = $this->totals->sums(null, $to, $branchId, [$account->id])[$account->id];
+            $running = round($this->naturalBalance($account, $all['debit'], $all['credit']) - $sign * $lines->sum(fn ($l) => (float) $l->debit - (float) $l->credit), 2);
+        }
+        $before = $running;
         $rows = [];
-        foreach ($lines as $l) {
+        foreach ($lines->reverse() as $l) {
             $running = round($running + $sign * ((float) $l->debit - (float) $l->credit), 2);
             $rows[] = [
                 'journal_id' => (int) $l->journal_id,
@@ -246,6 +274,7 @@ class LedgerReportService
         return [
             'opening' => round($opening, 2),
             'closing' => round($running, 2),
+            'before' => $more ? $before : null, // lines were left out: the balance where these begin
             'rows' => $rows,
         ];
     }

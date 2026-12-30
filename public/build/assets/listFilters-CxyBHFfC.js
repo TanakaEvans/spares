@@ -1,0 +1,1 @@
+import{r as n}from"./index-kgr6u-pR.js";function u(t,r){return function(i={}){n.get(route(t),Object.fromEntries(Object.entries({...r,...i}).filter(([,e])=>e!==""&&e!=null)),{preserveState:!0,replace:!0})}}function c(t,r){return t.sort!==r?{sort:r,dir:"asc"}:t.dir==="asc"?{sort:r,dir:"desc"}:{sort:"",dir:""}}export{c as n,u};

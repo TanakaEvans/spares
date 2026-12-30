@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
 use App\Models\PaymentAllocation;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
+use App\Support\Books;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,8 +23,7 @@ class ApPaymentService
     public function __construct(
         private readonly GlPostingService $gl,
         private readonly NumberSequenceService $sequences,
-    ) {
-    }
+    ) {}
 
     public function invoiceOutstanding(int $invoiceId): float
     {
@@ -32,11 +33,24 @@ class ApPaymentService
         return round($total - $allocated, 2);
     }
 
-    /** Open (unpaid) posted supplier invoices, oldest first. */
-    public function openInvoices(Supplier $supplier): array
+    public function billOutstanding(int $expenseId): float
+    {
+        $bill = Expense::where('paid_from', 'later')->where('status', '!=', 'cancelled')->find($expenseId);
+
+        return $bill ? round((float) $bill->total - $bill->paidAmount(), 2) : 0.0;
+    }
+
+    /**
+     * What we still have to pay this supplier, oldest first: their invoices for
+     * goods and bills (expenses not paid at once). `kind` says which.
+     *
+     * @param  list<int>|null  $branches  of one company; null: everything
+     */
+    public function openInvoices(Supplier $supplier, ?array $branches = null): array
     {
         $invoices = SupplierInvoice::where('supplier_id', $supplier->id)
             ->where('status', 'posted')
+            ->when($branches, fn ($q) => $q->where(fn ($x) => $x->whereHas('grn', fn ($g) => $g->whereIn('branch_id', $branches))->when(in_array(Companies::NO_BRANCH, $branches, true), fn ($n) => $n->orWhereNull('grn_id'))))
             ->orderBy('invoice_date')->orderBy('id')
             ->get(['id', 'invoice_number', 'supplier_ref', 'invoice_date', 'due_date', 'total']);
 
@@ -47,6 +61,8 @@ class ApPaymentService
                 continue;
             }
             $rows[] = [
+                'key' => "invoice-{$inv->id}",
+                'kind' => 'invoice',
                 'id' => $inv->id,
                 'invoice_number' => $inv->invoice_number,
                 'supplier_ref' => $inv->supplier_ref,
@@ -56,12 +72,25 @@ class ApPaymentService
                 'outstanding' => $outstanding,
             ];
         }
+        foreach (Expense::where('supplier_id', $supplier->id)->where('status', 'unpaid')->when($branches, fn ($q) => $q->whereIn('branch_id', $branches))->with('kind')->orderBy('expense_date')->orderBy('id')->get() as $bill) {
+            $rows[] = [
+                'key' => "bill-{$bill->id}",
+                'kind' => 'bill',
+                'id' => $bill->id,
+                'invoice_number' => $bill->expense_number,
+                'supplier_ref' => $bill->reference ?: $bill->kind?->plain(),
+                'invoice_date' => $bill->expense_date->toDateString(),
+                'due_date' => $bill->due_date?->toDateString(),
+                'total' => (float) $bill->total,
+                'outstanding' => $this->billOutstanding($bill->id),
+            ];
+        }
 
-        return $rows;
+        return collect($rows)->sortBy(fn ($r) => [$r['invoice_date'], $r['id']])->values()->all();
     }
 
     /**
-     * @param array $allocations [['supplier_invoice_id'=>, 'amount'=>], …]
+     * @param  array  $allocations  [['supplier_invoice_id'=>, 'amount'=>] or ['expense_id'=>, 'amount'=>], …]
      */
     public function postPayment(
         Supplier $supplier,
@@ -73,26 +102,40 @@ class ApPaymentService
         ?string $date = null,
         ?int $userId = null,
         ?string $batchRef = null,
+        array $paidWith = [],
     ): SupplierPayment {
         if ($amount <= 0) {
             throw new InvalidArgumentException('Payment amount must be positive.');
         }
-        if (! in_array($method, ['eft', 'cash', 'cheque', 'bank_transfer'], true)) {
+        if (! in_array($method, ['eft', 'cash', 'cheque', 'bank_transfer', 'card'], true)) {
             throw new InvalidArgumentException('Invalid payment method.');
         }
+        [$paid] = app(PayWayService::class)->read([['method' => $method, 'amount' => $amount, 'reference' => $reference] + $paidWith], $branchId, true);
+        $method = empty($paidWith['way']) ? $method : $paid['method'];
 
         $allocTotal = round(array_sum(array_map(fn ($a) => (float) $a['amount'], $allocations)), 2);
         if ($allocTotal > $amount + 0.009) {
             throw new InvalidArgumentException('Allocations exceed the payment amount.');
         }
+        $branches = app(Companies::class)->around($branchId);
         foreach ($allocations as $a) {
-            $outstanding = $this->invoiceOutstanding((int) $a['supplier_invoice_id']);
+            $bill = $a['expense_id'] ?? null;
+            $at = $branches === null ? null : ($bill ? Expense::whereKey($bill)->value('branch_id') : SupplierInvoice::find($a['supplier_invoice_id'])?->grn?->branch_id ?? Companies::NO_BRANCH);
+            if ($branches !== null && ! in_array((int) $at, $branches, true)) {
+                throw new InvalidArgumentException('One of these invoices is of another company. Money of one company cannot pay it.');
+            }
+            $theirs = $bill ? Expense::whereKey($bill)->where('supplier_id', $supplier->id)->exists()
+                : SupplierInvoice::whereKey($a['supplier_invoice_id'])->where('supplier_id', $supplier->id)->exists();
+            if (! $theirs) {
+                throw new InvalidArgumentException('One of these invoices belongs to another supplier.');
+            }
+            $outstanding = $bill ? $this->billOutstanding((int) $bill) : $this->invoiceOutstanding((int) $a['supplier_invoice_id']);
             if ((float) $a['amount'] > $outstanding + 0.009) {
                 throw new InvalidArgumentException("Allocation exceeds invoice outstanding {$outstanding}.");
             }
         }
 
-        return DB::transaction(function () use ($supplier, $branchId, $method, $amount, $allocations, $allocTotal, $reference, $date, $userId, $batchRef) {
+        return DB::transaction(function () use ($paid, $paidWith, $supplier, $branchId, $method, $amount, $allocations, $allocTotal, $reference, $date, $userId, $batchRef) {
             $payment = SupplierPayment::create([
                 'payment_number' => $this->sequences->next('payment', $branchId),
                 'supplier_id' => $supplier->id,
@@ -105,26 +148,36 @@ class ApPaymentService
                 'batch_ref' => $batchRef,
                 'paid_by' => $userId,
                 'posted_at' => now(),
+                'pay_way_id' => $paid['pay_way_id'], 'currency' => $paid['currency'], 'exchange_rate' => $paid['exchange_rate'], 'amount_fc' => $paid['amount_fc'],
             ]);
 
             foreach ($allocations as $a) {
                 if ((float) $a['amount'] <= 0) {
                     continue;
                 }
+                $bill = $a['expense_id'] ?? null;
                 $payment->allocations()->create([
-                    'supplier_invoice_id' => $a['supplier_invoice_id'],
+                    'supplier_invoice_id' => $bill ? null : $a['supplier_invoice_id'],
+                    'payable_type' => $bill ? Expense::class : SupplierInvoice::class,
+                    'payable_id' => $bill ?? $a['supplier_invoice_id'],
                     'amount' => $a['amount'],
                 ]);
+                if ($bill && $this->billOutstanding((int) $bill) <= 0.005) {
+                    Expense::whereKey($bill)->update(['status' => 'settled']);
+                }
             }
 
-            $bankAccount = $method === 'cash' ? '1110' : '1120';
+            $bankAccount = $paidWith['into'] ?? $paid['account'] ?? ($method === 'cash' ? Books::TILL : Books::BANK);
+            if ($paid['currency']) {
+                app(CashPlaces::class)->assertEnough($bankAccount, $branchId, $paid['amount_fc']);
+            }
             $journal = $this->gl->post(
                 journalType: 'payment',
                 date: $payment->payment_date,
                 description: "Payment {$payment->payment_number} — {$supplier->name}",
                 lines: [
-                    ['account' => '2110', 'debit' => $amount, 'credit' => 0, 'description' => 'Creditors settlement'],
-                    ['account' => $bankAccount, 'debit' => 0, 'credit' => $amount, 'description' => ucfirst($method).' paid'],
+                    ['account' => Books::CREDITORS, 'debit' => $amount, 'credit' => 0, 'description' => 'Creditors settlement'],
+                    ['account' => $bankAccount, 'debit' => 0, 'credit' => $amount, 'fc' => $paid['amount_fc'], 'description' => ucfirst($method).' paid'],
                 ],
                 reference: $payment->payment_number,
                 sourceType: SupplierPayment::class,
@@ -145,34 +198,28 @@ class ApPaymentService
      * payment per supplier, under a shared batch reference.
      *
      * @param  int[]  $invoiceIds
+     * @param  int[]  $billIds
      * @return array{batch_ref:string, payments:SupplierPayment[]}
      */
-    public function runBatch(array $invoiceIds, int $branchId, string $method = 'eft', ?int $userId = null): array
+    public function runBatch(array $invoiceIds, int $branchId, string $method = 'eft', ?int $userId = null, array $billIds = []): array
     {
-        if ($invoiceIds === []) {
+        if ($invoiceIds === [] && $billIds === []) {
             throw new InvalidArgumentException('Select at least one invoice to pay.');
         }
 
         $batchRef = 'RUN-'.now()->format('Ymd').'-'.Str::upper(Str::random(4));
 
-        $invoices = SupplierInvoice::whereIn('id', $invoiceIds)
-            ->where('status', 'posted')
-            ->get()
-            ->groupBy('supplier_id');
+        $chosen = SupplierInvoice::whereIn('id', $invoiceIds)->where('status', 'posted')->get()
+            ->map(fn ($i) => ['supplier' => $i->supplier_id, 'line' => ['supplier_invoice_id' => $i->id, 'amount' => $this->invoiceOutstanding($i->id)]])->toBase()
+            ->concat(Expense::whereIn('id', $billIds)->where('status', 'unpaid')->get()
+                ->map(fn ($b) => ['supplier' => $b->supplier_id, 'line' => ['expense_id' => $b->id, 'amount' => $this->billOutstanding($b->id)]])->toBase())
+            ->filter(fn ($c) => $c['line']['amount'] > 0.005)->groupBy('supplier');
 
         $payments = [];
-        foreach ($invoices as $supplierId => $group) {
+        foreach ($chosen as $supplierId => $group) {
             $supplier = Supplier::find($supplierId);
-            $allocations = [];
-            $total = 0.0;
-            foreach ($group as $inv) {
-                $outstanding = $this->invoiceOutstanding($inv->id);
-                if ($outstanding <= 0.005) {
-                    continue;
-                }
-                $allocations[] = ['supplier_invoice_id' => $inv->id, 'amount' => $outstanding];
-                $total += $outstanding;
-            }
+            $allocations = $group->pluck('line')->all();
+            $total = (float) $group->sum('line.amount');
             if ($total <= 0.005) {
                 continue;
             }
@@ -190,16 +237,16 @@ class ApPaymentService
     {
         $as = Carbon::parse($asOf);
         $suppliers = Supplier::orderBy('name')->get(['id', 'name', 'supplier_number']);
+        $open = app(WeOweService::class)->items()->groupBy('supplier_id');
 
         $rows = [];
         $totals = ['current' => 0.0, 'b30' => 0.0, 'b60' => 0.0, 'b90' => 0.0, 'total' => 0.0];
 
         foreach ($suppliers as $supplier) {
             $buckets = ['current' => 0.0, 'b30' => 0.0, 'b60' => 0.0, 'b90' => 0.0];
-            foreach ($this->openInvoices($supplier) as $inv) {
-                $due = $inv['due_date'] ?? $inv['invoice_date'];
-                $daysOverdue = Carbon::parse($due)->diffInDays($as, false);
-                $amt = $inv['outstanding'];
+            foreach ($open[$supplier->id] ?? [] as $inv) {
+                $daysOverdue = Carbon::parse($inv['due'])->diffInDays($as, false);
+                $amt = $inv['owing'];
                 if ($daysOverdue <= 0) {
                     $buckets['current'] += $amt;
                 } elseif ($daysOverdue <= 30) {

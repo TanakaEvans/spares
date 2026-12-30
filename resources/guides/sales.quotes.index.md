@@ -1,12 +1,12 @@
 # About this page
 
-Formal quotations with an expiry date. A quote reserves nothing and posts nothing — it's a priced offer.
+Prices you promised to customers. A quote does not keep any parts aside.
 
-## Lifecycle
-Open → **Convert to Order** (reserves stock) → fulfil to an invoice. Expired quotes can't convert; re-quote at current prices.
+## Steps
+1. Make the quote and print it.
+2. When the customer says yes, open it and press **Take payment**, or **Keep the parts aside** if they will pay later.
 
-## Watch out
-- On convert, any line whose current price differs is flagged — keep the quoted prices or **reprice**.
+A quote past its last day cannot be used. Make a new one at today's prices.
 
 ## Related
-- [Sales Orders](route:sales.orders.index) · [Point of Sale](route:sales.pos) · [Price Lists](route:sales.price-lists.index)
+- [Customer orders](route:sales.orders.index) · [Counter sale](route:sales.pos)

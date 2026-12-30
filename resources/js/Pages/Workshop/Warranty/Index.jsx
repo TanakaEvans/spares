@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
 import navConfig from '@/nav/workshop';
@@ -7,27 +7,29 @@ import ListToolbar from '@/Components/ListToolbar';
 import MoneyDisplay from '@/Components/MoneyDisplay';
 import StatusBadge from '@/Components/StatusBadge';
 import EntityLink from '@/Components/EntityLink';
+import ClaimForm from '@/Components/Workshop/ClaimForm';
+import Select from '@/Components/Select';
+import { useCan } from '@/lib/can';
 import { useListFilter } from '@/lib/listFilters';
 
 const NEXT = { draft: 'submitted', submitted: 'acknowledged', acknowledged: 'approved', approved: 'credited' };
 
 const STATUS_PILLS = [
     { key: '', label: 'All' },
-    { key: 'draft', label: 'Draft' },
-    { key: 'submitted', label: 'Submitted' },
+    { key: 'draft', label: 'Not sent yet' },
+    { key: 'submitted', label: 'Sent' },
     { key: 'acknowledged', label: 'Acknowledged' },
     { key: 'approved', label: 'Approved' },
     { key: 'credited', label: 'Credited' },
     { key: 'rejected', label: 'Rejected' },
 ];
 
-export default function WarrantyIndex({ claims, suppliers, jobs, filters = {} }) {
-    const { data, setData, post, processing, reset } = useForm({ supplier_id: '', job_card_id: '', fault: '', claim_amount: '' });
+export default function WarrantyIndex({ claims, suppliers, start, filters = {} }) {
+    const { can } = useCan();
     const filter = useListFilter('workshop.warranty.index', filters);
-    const input = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
     return (
-        <ModuleLayout navConfig={navConfig} title="Warranty Claims" breadcrumbs={[{ label: 'Workshop', href: route('modules.show', 'workshop') }, { label: 'Warranty Claims' }]}>
-            <Head title="Warranty Claims" />
+        <ModuleLayout navConfig={navConfig} title="Warranty claims" breadcrumbs={[{ label: 'Workshop', href: route('modules.show', 'workshop') }, { label: 'Warranty claims' }]}>
+            <Head title="Warranty claims" />
             <ListToolbar
                 filters={filters}
                 onFilter={filter}
@@ -35,16 +37,16 @@ export default function WarrantyIndex({ claims, suppliers, jobs, filters = {} })
                 searchClass="w-64"
                 dateRange
             >
-                <select aria-label="Status" value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                <Select aria-label="Status" value={filters.status ?? ''} onChange={(e) => filter({ status: e.target.value })} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     {STATUS_PILLS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-                </select>
+                </Select>
             </ListToolbar>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-4">
                 <div className="lg:col-span-2">
                     <DataTable
                         columns={[
                             { key: 'claim_number', label: 'Claim', sortable: 'claim_number', render: (c) => (
-                                <div><EntityLink type="warranty_claim" id={c.id} label={c.claim_number} mono className="font-semibold" /><span className="block font-sans text-xs text-slate-400 truncate max-w-[14rem]">{c.fault}</span></div>
+                                <div><EntityLink type="warranty_claim" id={c.id} label={c.claim_number} mono className="font-semibold" /><span className="block font-sans text-xs text-slate-600 truncate max-w-[14rem]">{c.fault}</span></div>
                             ) },
                             { key: 'supplier', label: 'Supplier', render: (c) => <EntityLink type="supplier" id={c.supplier_id} label={c.supplier} /> },
                             { key: 'job', label: 'Job', render: (c) => <EntityLink type="job" id={c.job_card_id} label={c.job_number} mono muted /> },
@@ -68,14 +70,7 @@ export default function WarrantyIndex({ claims, suppliers, jobs, filters = {} })
                         emptyIcon={ShieldCheck}
                     />
                 </div>
-                <form onSubmit={(e) => { e.preventDefault(); post(route('workshop.warranty.store'), { onSuccess: () => reset() }); }} className="rounded-xl border border-slate-100 bg-white p-5 space-y-3 h-fit">
-                    <h2 className="text-sm font-semibold text-slate-700">Raise a claim</h2>
-                    <select value={data.supplier_id} onChange={(e) => setData('supplier_id', e.target.value)} className={input}><option value="">Supplier…</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-                    <select value={data.job_card_id} onChange={(e) => setData('job_card_id', e.target.value)} className={input}><option value="">Job (optional)…</option>{jobs.map((j) => <option key={j.id} value={j.id}>{j.job_number}</option>)}</select>
-                    <textarea value={data.fault} onChange={(e) => setData('fault', e.target.value)} rows={3} placeholder="Fault / reason" className={input} />
-                    <input type="number" step="0.01" value={data.claim_amount} onChange={(e) => setData('claim_amount', e.target.value)} placeholder="Claim amount" className={input} />
-                    <button type="submit" disabled={processing || !data.fault || !data.claim_amount} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40">Raise claim</button>
-                </form>
+                {can('workshop.warranty.store') && <ClaimForm suppliers={suppliers} start={start} find={filters.find} />}
             </div>
         </ModuleLayout>
     );

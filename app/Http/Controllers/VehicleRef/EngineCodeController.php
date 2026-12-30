@@ -38,7 +38,7 @@ class EngineCodeController extends Controller
                     'sortable' => ['code' => 'code', 'capacity_cc' => 'capacity_cc', 'fuel_type' => 'fuel_type'],
                     'defaultSort' => ['code' => 'asc'],
                 ])
-                ->paginate(25)
+                ->pages(25)
                 ->withQueryString()
                 ->through(fn (EngineCode $e) => $this->row($e) + [
                     // Where this engine is used — variants carrying the code, and parts fitted to it.

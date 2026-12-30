@@ -1,130 +1,51 @@
 # Navigation & Layout Model
 
-> The three-level shell: Dashboard (module cards) → Module workspace (module sidebar) → Page. Extends the existing `AppLayout` / `AdminLayout` pattern in `resources/js/Layouts/`.
+> Two levels only: **the module bar across the top**, and **the current module's menu on the left**. There are no module pages, no sub-module cards and no sub-module sidebars (all removed 2026-12-22 after staff reported the system was hard to use).
 
 ---
 
-## Level 1 — Dashboard (module cards)
+## §1 The module bar and Home
 
-`resources/js/Pages/Dashboard.jsx`, wrapped in `AppLayout` (header-only shell). Replaces the current school-management cards.
+Each module is an icon tile and a name, with a thin line between neighbours and a thicker bar between groups: Home, daily work (Sell, Buy, Stock, Workshop), Money and Reports, My business. The open module is a dark folder tab joined to the menu below. Under 1360px the name sits below the icon.
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  SparesPro   [branch: Harare Main ▾]        [🔔] [user ▾]    │
-├──────────────────────────────────────────────────────────────┤
-│   Good morning, Tanaka — Tuesday 22 Sep                       │
-│   ┌─ Today's sales ─┐ ┌─ Open jobs ─┐ ┌─ Low stock ─┐        │  ← 3 mini-KPIs
-│                                                               │
-│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │
-│   │ 📦        │ │ 🛒        │ │ 🏭        │ │ 🔧        │      │
-│   │ Inventory │ │ Sales &  │ │ Purchas- │ │ Workshop │        │
-│   │ Mgmt     │ │ POS      │ │ ing      │ │          │        │
-│   └──────────┘ └──────────┘ └──────────┘ └──────────┘        │
-│   ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐        │
-│   │ 👥 Cust- │ │ 🚚 Supp- │ │ 💰 Fin-  │ │ 🚗 Veh.  │        │
-│   │ omers    │ │ liers    │ │ ance     │ │ Reference│        │
-│   └──────────┘ └──────────┘ └──────────┘ └──────────┘        │
-│   ┌──────────┐ ┌──────────┐                                   │
-│   │ 📊 Rep-  │ │ ⚙️ System │                                   │
-│   │ orts     │ │ Admin    │                                   │
-│   └──────────┘ └──────────┘                                   │
-└──────────────────────────────────────────────────────────────┘
-```
+`resources/js/Components/ModuleBar.jsx`, on every signed-in screen: Home, then the modules the user has work in, then search, guide, notifications and log out.
 
-- Grid: `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4` (same as current).
-- Card: Lucide icon (not emoji in the real UI), title, one-line description, `Active` / `Coming Soon` badge — same card component as today.
-- **Cards are permission-filtered**: a user only sees modules containing at least one route their role grants (from `system_modules` / `system_routes`).
-- Card order = `system_modules.order`; icons from `system_modules.icon` (Lucide name).
+| Module | Key | Holds (joined from) | Opens on |
+|--------|-----|---------------------|----------|
+| Sell | `sales` | Sales & POS + Customers | Counter sale |
+| Buy | `purchasing` | Purchasing + Suppliers | What to order |
+| Stock | `inventory` | Inventory + Vehicle Reference | Parts |
+| Workshop | `workshop` | Workshop | Workshop Dashboard |
+| Money | `finance` | Finance & Accounts | Money received |
+| Reports | `reports` | Reports & Analytics | Business today |
+| My business | `system-admin` | System Administration (called Settings until Phase 12) | Overview |
 
-| # | Card | Lucide icon | Route |
-|---|------|-------------|-------|
-| 1 | Inventory Management | `package` | `inventory.index` |
-| 2 | Sales & POS | `shopping-cart` | `sales.pos` |
-| 3 | Purchasing | `factory` | `purchasing.index` |
-| 4 | Workshop | `wrench` | `workshop.jobs.index` |
-| 5 | Customers | `users` | `customers.index` |
-| 6 | Suppliers | `truck` | `suppliers.index` |
-| 7 | Finance & Accounts | `banknote` | `finance.index` |
-| 8 | Vehicle Reference | `car` | `vehicle-ref.fitment` |
-| 9 | Reports & Analytics | `bar-chart-3` | `reports.dashboard` |
-| 10 | System Administration | `settings` | `auth.users.index` (existing) |
+- A module opens on the first screen the user may see (`homeRoute` in `resources/js/nav/index.js`; `config/navigation.php` on the server). `/modules/{key}` only redirects there; the old keys `customers`, `suppliers` and `vehicle-reference` still work.
+- A module is hidden when the user has none of its screens, or only screens already in another visible menu.
+- **Landing after sign-in** is per role (`config/navigation.php` › `landing`), switched by the setting `general.start_on_own_work`. Roles without a landing get Home.
+- **Home** (`Pages/Dashboard.jsx`, `HomeService`) shows the role's everyday tasks as large buttons and *Waiting for you*: counts of work the user can act on. Everything is permission-filtered. Home has its own small menu (`nav/home.js`), which is not one of the seven.
 
----
+## §2 The module menu
 
-## Level 2 — Module workspace (module sidebar)
+`ModuleLayout` renders the module's config from `resources/js/nav/{module}.js`:
 
-Entering a module (its landing page included) renders the shared `ModuleLayout` — fixed dark `bg-slate-900` sidebar + top bar — driven by that module's nav config in `resources/js/nav/{module}.js` (registry: `resources/js/nav/index.js`).
-
-### §2 The stable-menu rule (revised 2026-10-25 after user feedback)
-
-Users reported the sidebar "constantly changing": the original Level-3 design swapped the whole module menu for a per-sub-module menu on every hop, and the module landing had no sidebar at all. Replaced by one rule — **the menu is identical on every page of a module; nothing is ever swapped in or out.**
-
-```
-┌──────────────────────────┐
-│ [▣] Inventory Mgmt   ⇅   │ ← module switcher (click → any module / Dashboard)
-│ [🔍 Search…     Ctrl K]  │ ← opens the command palette
-│ ⊞ Overview               │ ← module landing (sub-module cards)
-│ CATALOGUE              ▾ │ ← collapsible section, state remembered
-│ ▍Parts                   │ ← active = longest route-prefix match
-│     + New Part           │ ← permanent quick action (children)
-│   Categories             │
-│ STOCK                  ▾ │
-│   Stock Levels …         │
-│ ──────────────────────── │
-│ RELATED ⇄                │ ← cross-module jumps for the current item only,
-│   Fitment Lookup         │   always at the bottom so nothing above moves
-│ ──────────────────────── │
-│ ⌂ Dashboard · « Collapse · ⎋ Logout │
-└──────────────────────────┘
-```
-
-Config shape (content only):
 ```js
 export default {
   moduleKey, moduleLabel, moduleIcon,
-  sections: [{ section, items: [{
-    label, route, icon,
-    match?,     // route-name prefix that makes it active (default: route minus ".index")
-    children?,  // quick actions always shown under the item
-    related?,   // cross-module jumps, shown at the bottom while this item is active (max 4)
-  }] }],
+  action?,   // { label, route }: the button at the top for the most common task
+  home?,     // the screen the module opens on (default: the first item)
+  sections: [{ title, setup?, items: [{ label, route, icon, hint, match?, bare? }] }],
 };
 ```
 
-Behaviour:
-- **Active item** = the longest matching route-name prefix (`inventory.stock-takes.show` → Stock Takes, never Stock Levels; `customers.groups.*` beats the `customers` catch-all). A child (e.g. *New Part*) highlights instead of its parent while you are on it.
-- **Sections** collapse and remember it per module (`localStorage nav.closed.{module}`); the section holding the current page can't be collapsed.
-- **Scroll position** of the sidebar survives navigation (`sessionStorage`), and the active item is scrolled into view if needed.
-- **Icon rail**: `[` (or the Collapse button) shrinks the sidebar to icons, remembered across sessions — for POS/receiving users who want width.
-- **Hover prefetch** on every item (Inertia `prefetch="hover"`, 30 s cache) — pages arrive before the click.
-- **Cross-module screens never appear as menu items** — only under *Related ⇄*, because following them changes the menu to the other module's.
-- Permission-filtered; empty sections are omitted.
-- `NavigationCoverageTest` enforces: every menu route exists, every screen is reachable from a menu (exceptions listed with reasons), every module has a registered config.
-
-```
-┌────────┬─────────────────────────────────────────────────────┐
-│ 📦     │  Inventory › Parts            [search]  [🔔] [user] │ ← top bar
-│ INVEN- ├─────────────────────────────────────────────────────┤
-│ TORY   │                                                     │
-│        │                 (page content)                      │
-│ Parts  │                                                     │
-│ Stock  │                                                     │
-│ Bins   │                                                     │
-│ Takes  │                                                     │
-│ Reorder│                                                     │
-│ Fitment│                                                     │
-│ ────── │                                                     │
-│ ⌂ Home │  ← always: back to dashboard                        │
-└────────┴─────────────────────────────────────────────────────┘
-```
-
 Rules:
-- Sidebar sections = the module's sub-modules, in doc order. Active item = accent-coloured left border + `bg-primary-light`.
-- ~~Level 3 context switch~~ — **retired 2026-10-25** (see §2). The per-sub-module designs in [sidebars/](sidebars/README.md) remain the source for each item's quick actions (`children`) and cross-module jumps (`related`), but they no longer replace the module menu.
-- Sidebar items are permission-filtered like the cards.
-- Bottom of every sidebar: **Dashboard**, **Collapse** and **Logout**.
-- Top bar: breadcrumb (`Module › Sub-module › Record`), notifications, page guide, user.
-- Nav configs live in `resources/js/nav/{module}.js` — the sidebar component is shared, the config is not.
+- **Items stand in sections, named after the work** ([product/17](../product/17-inner-menus.md)): daily work first, set-up (`setup: true`) last and folded. A section can be folded; what the user chose is remembered, and the section of the open screen is always open. There is no *More*.
+- **Queue entries show how many wait**: `MenuCounts` (shared as `navCounts`) counts what waits for a person — approvals, alerts, online orders, the workshop queues — and the sidebar shows the number on the entry, only to somebody who may open the screen. The grouping, order and names of 2026-12-23 were decided in [module-map/PLAN.md](module-map/PLAN.md).
+- **The menu is identical on every screen of a module**, and holds nothing from outside it. Only a few screens sit in two menus, because two kinds of staff need them: `finance.receipts.index`, `finance.reports.income-statement`, `finance.shifts.index`, `imports.index`, `inventory.reorder.index`, `vehicle-ref.fitment`, `workshop.parts.index`. They keep the menu the user came from.
+- **Plain names.** The menu name is the page heading, the breadcrumb and the browser title; `ModuleLayout` writes all of them, so a list page must not add its own `<h1>`. `hint` is the one sentence under the heading. `bare: true` is for screens that draw their own header (the till).
+- Create screens are not menu items; they are the button on their list page.
+- Active item = the longest matching route-name prefix.
+- `NavigationCoverageTest` enforces: menu routes exist, no orphan screens, `config/navigation.php` and `config/search_pages.php` match the menus, and only the agreed screens are in two menus. `RoleHomeTest` opens every menu screen.
 
 ---
 
@@ -150,8 +71,8 @@ Shared conventions:
 ## URL structure
 
 ```
-/dashboard                          Level 1
-/inventory                          module landing → redirects to parts index
+/dashboard                          Home
+/modules/{key}                      redirect to the module's first screen
 /inventory/parts                    list
 /inventory/parts/create             form
 /inventory/parts/{part}             detail
@@ -161,3 +82,7 @@ Shared conventions:
 ```
 
 Route names follow `module.resource.action` throughout (Ziggy exposes them to React) — this exact name is also the permission key in `system_routes`.
+
+## Switched-off screens
+
+Menus hold every screen. `can(route)` (`resources/js/lib/can.js`) leaves out what the user may not open **and** what the business has switched off, so nav files need nothing extra. A module with no screens left disappears from the top bar. Gate buttons to other modules with `can()` too.

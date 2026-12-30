@@ -41,7 +41,7 @@ export default function MakeDialog({ editor }) {
             {editor.isEdit && (
                 <label className="flex items-center gap-2 text-sm text-slate-700">
                     <input type="checkbox" checked={form.data.is_active} onChange={(e) => form.setData('is_active', e.target.checked)} className="rounded border-slate-300 text-orange-600" />
-                    Active — inactive makes are hidden from the fitment picker and new records
+                    Active — inactive makes are hidden from the car list and new records
                 </label>
             )}
         </RecordDialog>

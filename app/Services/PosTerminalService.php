@@ -8,6 +8,7 @@ use App\Models\Part;
 use App\Models\PartCategory;
 use App\Models\SalesDocument;
 use App\Models\StockLevel;
+use App\Support\Keep;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  */
 class PosTerminalService
 {
-    public function __construct(private readonly PricingService $pricing) {}
+    public function __construct(private readonly PricingService $pricing, private readonly PartTax $tax) {}
 
     /** Free-text / exact / category search, in-stock parts first. */
     public function lookup(Branch $branch, ?Customer $customer, string $q = '', bool $exact = false, ?int $categoryId = null, int $limit = 20, ?array $read = null): Collection
@@ -35,12 +36,27 @@ class PosTerminalService
                 $ids = $ids->merge(PartCategory::whereIn('parent_id', $ids)->pluck('id'))->unique();
                 $query->whereIn('category_id', $ids);
             }
-            if ($q !== '') {
-                Part::narrow($query, $read ?? app(CarNumbers::class)->read($q));
+            // The words are looked up when asked for: mostly the parts that lie here fill the list already.
+            $read ??= $q !== '' ? app(CarNumbers::class)->read($q) : null;
+            $asked = null;
+            $matches = function () use ($query, $read, &$asked) {
+                $asked ??= $read ? Part::narrow(clone $query, $read) : $query;
+
+                return clone $asked;
+            };
+            // What lies here first. Two questions, because sorting every match of a common word takes long.
+            $lies = fn ($q) => $q->from('stock_levels as sl')->whereColumn('sl.part_id', 'parts.id')->where('sl.branch_id', $branch->id)->where('sl.qty_on_hand', '>', 0);
+            $some = $read && ! $read['fits'] && ! isset($read['engines']) && ! $categoryId ? PartWords::here($read['asked'], $branch->id) : null;
+            $here = $some ? (clone $query)->whereIntegerInRaw('id', $some['ids']) : $matches()->whereExists($lies);
+            $found = $here->orderBy('part_number')->limit($limit)->get();
+            if ($found->count() < $limit && $some && ! $some['all']) {
+                $found = $matches()->whereExists($lies)->orderBy('part_number')->limit($limit)->get(); // too many of those few are not sold any more
             }
-            $query->orderByRaw('(SELECT CASE WHEN COALESCE(MAX(sl.qty_on_hand), 0) > 0 THEN 0 ELSE 1 END FROM stock_levels sl WHERE sl.part_id = parts.id AND sl.branch_id = ?)', [$branch->id])
-                ->orderBy('part_number')
-                ->limit($limit);
+            if ($found->count() < $limit) {
+                $found = $found->concat($matches()->whereNotExists($lies)->orderBy('part_number')->limit($limit - $found->count())->get());
+            }
+
+            return $this->present($found, $branch, $customer);
         }
 
         return $this->present($query->get(), $branch, $customer);
@@ -53,8 +69,14 @@ class PosTerminalService
             ->where('branch_id', $branch->id)->whereIn('part_id', $parts->pluck('id'))
             ->get()->keyBy('part_id');
 
-        return $parts->map(function (Part $p) use ($levels, $customer, $branch) {
-            $priceInfo = $this->pricing->resolve($p, $customer, $branch->id);
+        $deposits = app(FeatureService::class)->enabled('sales.cores');
+
+        $tax = $this->tax->many($parts->pluck('id')->all());
+
+        $prices = $this->pricing->many($parts->pluck('id')->all(), $customer, $branch->id);
+
+        return $parts->map(function (Part $p) use ($levels, $prices, $deposits, $tax) {
+            $priceInfo = $prices[$p->id];
             $priced = $priceInfo['price'] !== null;
             $level = $levels->get($p->id);
 
@@ -66,7 +88,9 @@ class PosTerminalService
                 'category' => $p->category?->name,
                 'price' => round($priceInfo['price'] ?? 0, 2),
                 'priced' => $priced,
-                'price_source' => $priceInfo['source'], // list | auto | none
+                'price_source' => $priceInfo['source'], // list | rule | auto | special | none
+                'special' => $priceInfo['special'] ?? null,
+                'was' => isset($priceInfo['was']) ? round($priceInfo['was'], 2) : null,
                 'cost' => round($priceInfo['cost'], 2),
                 'on_hand' => (float) ($level->qty_on_hand ?? 0),
                 'available' => $level ? round($level->qty_available, 2) : 0.0,
@@ -74,6 +98,9 @@ class PosTerminalService
                 'bin' => $level?->binLocation?->code,
                 'superseded_by' => $p->supersededBy?->newPart?->part_number,
                 'discontinued' => (bool) $p->is_discontinued,
+                'vat_type' => $tax[$p->id]['vat_type'],
+                'by_measure' => (bool) $p->sold_by_measure,
+                'deposit' => $deposits ? (float) $p->deposit_amount : 0.0,
             ];
         })->values();
     }
@@ -81,12 +108,12 @@ class PosTerminalService
     /** Best sellers at this branch over the last N days — the idle screen's quick tiles. */
     public function topSellers(Branch $branch, int $days = 30, int $limit = 12): Collection
     {
-        $ids = DB::table('sales_document_lines as l')
+        $ids = collect(Keep::ifSlow("till.best.{$branch->id}.{$days}.{$limit}", 600, fn () => DB::table('sales_document_lines as l')
             ->join('sales_documents as d', 'd.id', '=', 'l.document_id')
             ->where('d.document_type', 'invoice')->where('d.branch_id', $branch->id)
             ->where('d.document_date', '>=', now()->subDays($days)->toDateString())
             ->groupBy('l.part_id')->orderByRaw('SUM(l.qty) DESC')->limit($limit)
-            ->pluck('l.part_id');
+            ->pluck('l.part_id')->all()));
 
         if ($ids->isEmpty()) {
             return collect();
@@ -100,7 +127,7 @@ class PosTerminalService
     /** Top-level categories that actually hold active parts, with counts (sub-trees rolled up). */
     public function categories(): Collection
     {
-        $counts = Part::active()->groupBy('category_id')->selectRaw('category_id, COUNT(*) n')->pluck('n', 'category_id');
+        $counts = Keep::ifSlow('till.categories', 600, fn () => Part::active()->groupBy('category_id')->selectRaw('category_id, COUNT(*) n')->pluck('n', 'category_id')->all());
         $all = PartCategory::where('is_active', true)->get(['id', 'name', 'parent_id', 'sort_order']);
         $byId = $all->keyBy('id');
         $root = function ($c) use ($byId) {
@@ -126,7 +153,7 @@ class PosTerminalService
     public function todayFor(int $userId, Branch $branch): array
     {
         $row = SalesDocument::where('document_type', 'invoice')->where('branch_id', $branch->id)
-            ->where('salesperson_id', $userId)->whereDate('document_date', now()->toDateString())
+            ->where('salesperson_id', $userId)->onDay('document_date', now()->toDateString())
             ->selectRaw('COUNT(*) n, COALESCE(SUM(total_incl), 0) total')->first();
 
         return ['count' => (int) $row->n, 'total' => round((float) $row->total, 2)];
@@ -135,7 +162,7 @@ class PosTerminalService
     /** What the till shows the moment a sale posts. */
     public function completedSummary(SalesDocument $invoice): array
     {
-        $invoice->loadMissing('payments', 'customer:id,name', 'lines:id,document_id');
+        $invoice->loadMissing('payments.way', 'customer:id,name', 'lines:id,document_id');
 
         return [
             'id' => $invoice->id,
@@ -143,8 +170,9 @@ class PosTerminalService
             'total' => (float) $invoice->total_incl,
             'customer' => $invoice->customer?->name,
             'lines' => $invoice->lines->count(),
-            'change' => round((float) $invoice->payments->sum('change_given'), 2),
-            'methods' => $invoice->payments->map(fn ($p) => ['method' => $p->method, 'amount' => (float) $p->amount])->values()->all(),
+            'changes' => $invoice->payments->map->change()->filter()->values()->all(),
+            'deposits' => (float) $invoice->deposits_total,
+            'methods' => $invoice->payments->map->forPage()->values()->all(),
         ];
     }
 }

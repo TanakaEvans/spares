@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,10 +10,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class GlJournal extends Model
 {
+    use BelongsToBranch;
+
     protected $fillable = [
         'journal_number', 'journal_type', 'period_id', 'branch_id', 'journal_date',
         'description', 'reference', 'source_type', 'source_id', 'status',
-        'posted_by', 'posted_at', 'reversed_by', 'reversing_journal_id',
+        'posted_by', 'posted_at', 'reversed_by', 'reversing_journal_id', 'till_shift_id',
     ];
 
     protected $casts = [

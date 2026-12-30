@@ -1,7 +1,10 @@
+import { Fragment } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import EmptyState from '@/Components/EmptyState';
+import FindRows from '@/Components/FindRows';
 import { nextSort } from '@/lib/listFilters';
+import { place } from '@/lib/local';
 
 /**
  * The one table (component-standards §5).
@@ -11,6 +14,7 @@ import { nextSort } from '@/lib/listFilters';
  *   paginator itself as `rows.data` + `pagination`.
  * sorting: { filters, onFilter } from useListFilter — renders clickable headers
  *   for columns carrying `sortable` (the server's sort-key whitelist).
+ * A long table with neither is here as a whole: it gets its own search box.
  */
 export default function DataTable({
     columns,
@@ -26,48 +30,50 @@ export default function DataTable({
 }) {
     if (!rows || rows.length === 0) {
         return (
-            <div className="bg-white rounded-xl shadow-sm border border-slate-100">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200">
                 <EmptyState title={emptyTitle} message={emptyMessage} action={emptyAction} icon={emptyIcon} />
             </div>
         );
     }
 
+    const Find = pagination || sorting ? Fragment : FindRows;
+
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-x-auto">
-            <table className="w-full text-sm">
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+            <Find><table className="w-full text-sm">
                 <thead>
-                    <tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100 sticky top-0 bg-white">
+                    <tr className="text-left">
                         {columns.map((col) => (
                             <th
                                 key={col.key}
-                                className={`px-4 py-3 first:pl-6 last:pr-6 ${col.align === 'right' ? 'text-right' : ''} ${col.className ?? ''}`}
+                                className={`whitespace-nowrap px-4 py-3 first:pl-6 last:pr-6 ${col.align === 'right' ? 'text-right' : ''} ${col.className ?? ''}`}
                             >
                                 {col.sortable && sorting ? (
                                     <button
                                         type="button"
                                         onClick={() => sorting.onFilter(nextSort(sorting.filters, col.sortable))}
-                                        className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-600 ${
+                                        className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-orange-700 ${
                                             sorting.filters.sort === col.sortable ? 'text-orange-600' : ''
                                         }`}
                                     >
                                         {col.label}
                                         {sorting.filters.sort === col.sortable
-                                            ? (sorting.filters.dir === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)
-                                            : <ArrowUpDown className="w-3 h-3 opacity-30" />}
+                                            ? (sorting.filters.dir === 'asc' ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />)
+                                            : <ArrowUpDown className="w-3.5 h-3.5 text-slate-500" />}
                                     </button>
                                 ) : col.label}
                             </th>
                         ))}
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-slate-100">
                     {rows.map((row, i) => {
                         const href = rowHref?.(row);
                         return (
                             <tr
                                 key={row.id ?? i}
                                 onClick={href ? () => router.visit(href) : undefined}
-                                className={`${href ? 'cursor-pointer hover:bg-slate-50/70' : 'hover:bg-slate-50/40'} ${rowClassName?.(row) ?? ''}`}
+                                className={`${href ? 'cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
                             >
                                 {columns.map((col) => (
                                     <td
@@ -83,12 +89,12 @@ export default function DataTable({
                         );
                     })}
                 </tbody>
-            </table>
+            </table></Find>
 
             {pagination && pagination.last_page > 1 && (
-                <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3 text-sm text-slate-500">
-                    <span>
-                        {pagination.from}–{pagination.to} of {pagination.total}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-6 py-3 text-sm text-slate-700">
+                    <span className="tabular-nums">
+                        Showing {pagination.from}–{pagination.to} of {pagination.more ? `more than ${pagination.total.toLocaleString(place())}. Search, or choose dates, to see older ones` : pagination.total}
                     </span>
                     <div className="flex gap-1">
                         {pagination.links?.map((link, i) =>
@@ -98,17 +104,17 @@ export default function DataTable({
                                     href={link.url}
                                     preserveState
                                     preserveScroll
-                                    className={`px-2.5 py-1 rounded-md ${
+                                    className={`inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border px-3 ${
                                         link.active
-                                            ? 'bg-orange-600 text-white font-semibold'
-                                            : 'hover:bg-slate-100 text-slate-600'
+                                            ? 'border-orange-700 bg-orange-700 text-white font-medium'
+                                            : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
                                     }`}
                                     dangerouslySetInnerHTML={{ __html: link.label }}
                                 />
                             ) : (
                                 <span
                                     key={i}
-                                    className="px-2.5 py-1 text-slate-300"
+                                    className="inline-flex min-h-10 min-w-10 items-center justify-center px-3 text-slate-500"
                                     dangerouslySetInnerHTML={{ __html: link.label }}
                                 />
                             )

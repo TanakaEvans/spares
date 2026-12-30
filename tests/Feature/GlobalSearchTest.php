@@ -30,7 +30,32 @@ class GlobalSearchTest extends TestCase
         $labels = collect($response->json('groups'))
             ->firstWhere('group', 'Pages')['items'] ?? [];
 
-        $this->assertContains('Currencies & Rates', array_column($labels, 'label'));
+        $this->assertContains('Currencies & Payment Methods', array_column($labels, 'label'));
+    }
+
+    public function test_a_screen_is_still_found_by_its_old_name(): void
+    {
+        $names = [
+            'credit notes' => 'Sales Returns & Refunds', 'sales transactions' => 'Past Sales', 'sales quotations' => 'Quotations', 'customer receipts' => 'Money Received', 'low stock & reorder' => 'What to Order',
+            'supplier product references' => 'Who Supplies What', 'workshop work board' => 'Work Board', 'financial dashboard' => 'Money Today', 'business overview' => 'Business Today', 'owner overview' => 'Branches & Approvals',
+        ];
+
+        foreach ($names as $old => $new) {
+            $response = $this->actingAs($this->admin)->getJson('/search?q='.urlencode($old));
+            $pages = collect($response->json('groups'))->firstWhere('group', 'Pages')['items'] ?? [];
+            $this->assertContains($new, array_column($pages, 'label'), "\"{$old}\" does not find {$new}.");
+        }
+    }
+
+    public function test_pages_the_user_may_not_open_are_not_offered(): void
+    {
+        $role = Role::create(['name' => 'Cashier', 'description' => 'Till']);
+        $cashier = User::factory()->create(['password_changed_at' => now()]);
+        $cashier->roles()->attach($role->id);
+
+        $response = $this->actingAs($cashier)->getJson('/search?q=currencies');
+
+        $this->assertNull(collect($response->json('groups'))->firstWhere('group', 'Pages'));
     }
 
     public function test_superuser_finds_users(): void

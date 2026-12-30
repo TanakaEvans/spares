@@ -42,3 +42,62 @@
 | **Variance** | Counted minus system quantity in a stock take (or cost difference in matching) |
 | **X-read / Z-read** | Mid-shift till summary / end-of-day till close-out |
 | **ZWG** | Zimbabwe Gold — Zimbabwean currency alongside USD ([multi-currency.md](operations/multi-currency.md)) |
+
+## What the screens call it
+
+Screens use plain words. Docs, code and printed tax documents keep the formal term.
+
+| Formal term | On screen |
+|---|---|
+| Purchase order (PO) | Order to a supplier |
+| GRN | Receive goods / goods received |
+| Return to supplier (RMA) | Send goods back |
+| Sales order | Customer order |
+| Credit note | Return or refund |
+| Receipt (AR) | Money received |
+| Stock adjustment | Correct a quantity |
+| Stock take | Count stock |
+| Stock transfer | Move between branches |
+| Bin | Shelf |
+| Reorder report | What to order |
+| Technician | Mechanic |
+| Vehicle, registration | Car, number plate |
+| Supersession | Replaced part number |
+| Cross-reference | Matching part number |
+| Post | Save |
+| Suspend / recall | Hold / held sales |
+
+## Money
+
+| Term | Meaning |
+|------|---------|
+| Bill | An expense not paid yet. It counts in what we owe |
+| Kind of expense | Rent, wages, fuel. An account of the books with a plain name |
+| Promise to pay | What a late customer said they will pay, and when |
+| Owner's money | Drawings (taken out) and loan (put in, or paid from their own pocket) |
+| Petty cash | The small tin for small things |
+| Takings | Cash in the till that goes to the bank |
+
+## Kits and trade basics
+
+| Term | Meaning |
+|------|---------|
+| Service kit | Parts sold together under one name |
+| Packed kit | A kit put in a box beforehand, with its own part number |
+| Exchange deposit | Money held until the customer brings the old unit. In the trade: core charge |
+| Ordered for a customer (special order) | A part we do not have, ordered in with a deposit |
+| Asked for (lost sale) | What a customer wanted and we could not sell |
+| Buying unit | How the supplier sells it: drum, box. Stock is kept in the selling unit |
+
+## Many businesses
+
+| Term | Meaning |
+|------|---------|
+| Platform | SparesPro as we run it for all customers |
+| Business (tenant) | One customer of ours, with its own web address, database and files |
+| Branch | A shop or store of one business |
+| Console | Our own screens for managing businesses |
+| Central database | The register of businesses. Never holds a shop's data |
+| Wave | The group in which a business gets a new release |
+| Type of business | Spares shop, spares shop and workshop, or workshop. Decides which switches start on |
+| Switch (feature switch) | One line on *What we do*. Off = its screens are hidden, nothing is deleted |

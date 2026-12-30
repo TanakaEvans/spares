@@ -7,21 +7,21 @@ import MoneyDisplay from '@/Components/MoneyDisplay';
 import ListToolbar from '@/Components/ListToolbar';
 import StatChips from '@/Components/StatChips';
 import EntityLink from '@/Components/EntityLink';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function SupplierCreditsIndex({ credits, stats, filters }) {
     const filter = useListFilter('purchasing.supplier-credits.index', filters);
     return (
-        <ModuleLayout navConfig={navConfig} title="Supplier Credit Notes"
-            breadcrumbs={[{ label: 'Purchasing', href: route('modules.show', 'purchasing') }, { label: 'Supplier Credit Notes' }]}>
-            <Head title="Supplier Credit Notes" />
+        <ModuleLayout navConfig={navConfig} title="Supplier credits"
+            breadcrumbs={[{ label: 'Purchasing', href: route('modules.show', 'purchasing') }, { label: 'Supplier credits' }]}>
+            <Head title="Supplier credits" />
             <div className="space-y-4">
                 <p className="text-sm text-slate-500">Credits received from suppliers against returns — each one reduced Accounts Payable.</p>
                 <StatChips
                     items={[
-                        { label: 'Credit notes', value: stats.count },
-                        { label: 'Recovered from suppliers', value: `R${fmt(stats.total)}` },
+                        { label: 'Returns', value: stats.count },
+                        { label: 'Recovered from suppliers', value: `${money(stats.total)}` },
                     ]}
                 />
                 <ListToolbar
@@ -44,7 +44,7 @@ export default function SupplierCreditsIndex({ credits, stats, filters }) {
                     pagination={credits}
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(c) => route('purchasing.returns.show', c.id)}
-                    emptyTitle="No supplier credit notes"
+                    emptyTitle="No supplier credits"
                     emptyMessage="Credits appear here once a return to supplier is credited."
                     emptyIcon={FileMinus}
                 />

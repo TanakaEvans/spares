@@ -26,7 +26,7 @@
         .code { margin-top: 16px; padding: 12px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; text-align: center; }
         .code span { font-family: ui-monospace, monospace; font-size: 16px; letter-spacing: .08em; font-weight: 700; color: #0f172a; }
         .code small { display: block; color: #64748b; font-size: 11px; margin-top: 2px; }
-        .foot { padding: 14px 20px 20px; font-size: 11px; color: #94a3b8; text-align: center; }
+        .foot { padding: 14px 20px 20px; font-size: 12px; color: #475569; text-align: center; }
     </style>
 </head>
 <body>

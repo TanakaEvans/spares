@@ -29,7 +29,7 @@ class PageGuideTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.settings.index'))
             ->assertInertia(fn ($page) => $page
-                ->where('pageGuide', fn ($v) => str_contains($v, 'Configuration Centre'))
+                ->where('pageGuide', fn ($v) => str_contains($v, 'Everything you can choose'))
             );
     }
 

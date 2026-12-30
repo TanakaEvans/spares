@@ -1,0 +1,1 @@
+import{j as s}from"./client-B7PO7Skk.js";import{M as t}from"./ModuleLayout-Cjr7BKMa.js";import{n as a}from"./ModuleBar-C_jVKbTS.js";function u({children:m,title:o="System Administration",breadcrumbs:r}){return s.jsx(t,{navConfig:a,title:o,breadcrumbs:r??[{label:"System Administration",href:route("modules.show","system-admin")},{label:o}],children:m})}export{u as A};

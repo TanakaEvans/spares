@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
+use App\Services\BranchContext;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,7 +13,7 @@ class DashboardController extends Controller
 {
     public function index(Request $request, ReportService $reports): Response
     {
-        $branchId = $request->integer('branch_id') ?: null;
+        $branchId = app(BranchContext::class)->seen($request);
         $from = now()->startOfMonth()->toDateString();
         $to = now()->toDateString();
 
@@ -23,8 +23,8 @@ class DashboardController extends Controller
             'arAgeing' => $reports->arAgeingProfile(),
             'topParts' => $reports->topPartsByValue($from, $to, 8, $branchId),
             'salesByCategory' => $reports->salesByCategory($from, $to, $branchId),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
-            'filters' => ['branch_id' => $branchId],
+            'branches' => app(BranchContext::class)->choices(),
+            'filters' => ['branch_id' => is_int($branchId) ? $branchId : null],
         ]);
     }
 }

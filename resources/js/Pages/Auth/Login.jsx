@@ -3,15 +3,15 @@ import { useEffect, useState } from 'react';
 import { Wrench, Mail, Lock, Eye, EyeOff, ArrowRight, AlertTriangle, Boxes, ShoppingCart, ShieldCheck } from 'lucide-react';
 
 const FEATURES = [
-    { icon: Boxes, title: 'Parts & stock', text: 'Multi-branch inventory, AVCO costing, live reorder.' },
-    { icon: ShoppingCart, title: 'Sell & procure', text: 'POS, quotes, purchasing and 3-way matched invoices.' },
-    { icon: ShieldCheck, title: 'Books that reconcile', text: 'Double-entry ledger, workshop and reports in one place.' },
+    { icon: Boxes, title: 'Parts & stock', text: 'Stock for every branch, and what to order next.' },
+    { icon: ShoppingCart, title: 'Sell and buy', text: 'Counter sales, quotes, and orders to suppliers.' },
+    { icon: ShieldCheck, title: 'Books that always balance', text: 'Accounts, workshop and reports in one place.' },
 ];
 
-export default function Login({ status }) {
+export default function Login({ status, workAccount }) {
     const { flash = {}, company } = usePage().props;
     const brand = (company?.trading_name || company?.name || 'SparesPro').toUpperCase();
-    const logo = company?.logo ? `/${company.logo.replace(/^\/+/, '')}` : null;
+    const logo = company?.logo_url || null;
     const { data, setData, post, processing, errors, reset } = useForm({
         login: '',
         password: '',
@@ -19,14 +19,14 @@ export default function Login({ status }) {
     });
     const [showPassword, setShowPassword] = useState(false);
 
-    useEffect(() => () => reset('password'), []);
+    useEffect(() => { sessionStorage.removeItem('till.user'); return () => reset('password'); }, []); // logged out: the offline till asks for a PIN
 
     const submit = (e) => {
         e.preventDefault();
         post('/login');
     };
 
-    const field = 'w-full rounded-lg border border-slate-300 bg-white py-3 pl-11 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/30 focus:outline-none transition';
+    const field = 'w-full rounded-lg border border-slate-300 bg-white py-3 pl-11 pr-3 text-sm text-slate-900';
 
     return (
         <div className="min-h-screen flex bg-white">
@@ -42,7 +42,7 @@ export default function Login({ status }) {
                         {logo ? (
                             <img src={logo} alt={brand} className="h-14 w-14 rounded-xl object-cover ring-1 ring-white/15 shadow-lg shadow-black/40" />
                         ) : (
-                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-600 shadow-lg shadow-orange-900/40">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-700 shadow-lg shadow-orange-900/40">
                                 <Wrench className="h-6 w-6 text-white" />
                             </div>
                         )}
@@ -50,8 +50,8 @@ export default function Login({ status }) {
                     </div>
 
                     <div className="max-w-md">
-                        <h1 className="text-4xl font-bold leading-tight">The complete motor-spares ERP</h1>
-                        <p className="mt-4 text-base leading-relaxed text-slate-300">
+                        <h1 className="text-4xl font-semibold leading-tight">The complete motor-spares ERP</h1>
+                        <p className="mt-4 text-base leading-relaxed text-slate-200">
                             Parts, stock, sales, workshop and accounts — everything your spares business runs on, in one system.
                         </p>
                         <div className="mt-10 space-y-5">
@@ -62,16 +62,16 @@ export default function Login({ status }) {
                                     </div>
                                     <div>
                                         <div className="text-sm font-semibold text-white">{f.title}</div>
-                                        <div className="text-sm text-slate-400">{f.text}</div>
+                                        <div className="text-sm text-slate-300">{f.text}</div>
                                     </div>
                                 </div>
                             ))}
                         </div>
                     </div>
 
-                    <div className="flex gap-3 text-xs text-slate-400">
+                    <div className="flex gap-3 text-xs text-slate-300">
                         <span>© {new Date().getFullYear()} {company?.trading_name || company?.name || 'SparesPro'}</span>
-                        <span>•</span><span>Bochum, Limpopo</span>
+                        {company?.city && <><span>•</span><span>{company.city}</span></>}
                         <span>•</span><span>Powered by SparesPro</span>
                     </div>
                 </div>
@@ -84,14 +84,14 @@ export default function Login({ status }) {
                         {logo ? (
                             <img src={logo} alt={brand} className="h-12 w-12 rounded-xl object-cover ring-1 ring-slate-200" />
                         ) : (
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-600">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-700">
                                 <Wrench className="h-5 w-5 text-white" />
                             </div>
                         )}
                         <span className="text-lg font-bold tracking-widest text-slate-900">{brand}</span>
                     </div>
 
-                    <h2 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h2>
+                    <h2 className="text-2xl font-semibold tracking-tight text-slate-900">Welcome back</h2>
                     <p className="mt-1.5 text-sm text-slate-500">Sign in to continue to your workspace.</p>
 
                     {status && (
@@ -108,7 +108,7 @@ export default function Login({ status }) {
                         <div>
                             <label htmlFor="login" className="mb-1.5 block text-sm font-medium text-slate-700">Username or email</label>
                             <div className="relative">
-                                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
                                 <input
                                     id="login" name="login" type="text" autoFocus autoComplete="username"
                                     value={data.login}
@@ -123,7 +123,7 @@ export default function Login({ status }) {
                         <div>
                             <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-700">Password</label>
                             <div className="relative">
-                                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600" />
                                 <input
                                     id="password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password"
                                     value={data.password}
@@ -135,7 +135,7 @@ export default function Login({ status }) {
                                     type="button"
                                     onClick={() => setShowPassword((v) => !v)}
                                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-600"
                                 >
                                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                                 </button>
@@ -156,11 +156,13 @@ export default function Login({ status }) {
                         <button
                             type="submit"
                             disabled={processing}
-                            className="flex w-full items-center justify-center gap-2 rounded-lg bg-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50"
+                            className="flex w-full items-center justify-center gap-2 rounded-lg bg-orange-700 px-4 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-orange-800 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 disabled:opacity-50"
                         >
                             {processing ? 'Signing in…' : <>Sign in <ArrowRight className="h-4 w-4" /></>}
                         </button>
                     </form>
+
+                    {workAccount && <a href={route('login.work')} className="mt-4 flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-900 hover:bg-slate-50">Sign in with {workAccount}</a>}
 
                     <p className="mt-8 text-center text-sm text-slate-500">
                         Trouble signing in? Contact your system administrator.

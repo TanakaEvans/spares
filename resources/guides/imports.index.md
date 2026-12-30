@@ -1,6 +1,6 @@
 # About this page
 
-Data Upload is where you load the business's real records from a spreadsheet instead of typing them one by one. Download a template, fill it in Excel, upload the file, check the columns, done.
+Load from Excel is where you load the business's real records from a spreadsheet instead of typing them one by one. Download a template, fill it in Excel, upload the file, check the columns, done.
 
 ## The steps
 1. **Parts & Stock** — one row per part: number, description, cost, selling price, quantity on hand, bin, and supplier. This single sheet creates the parts, prices them on the Retail list, loads opening stock, places it in bins and links each part's preferred supplier.
@@ -17,4 +17,4 @@ Data Upload is where you load the business's real records from a spreadsheet ins
 - Every upload is logged under *Recent uploads* with who did it and which rows were skipped.
 
 ## Related
-- [Stock Levels](route:inventory.stock.index) · [Parts](route:inventory.parts.index) · [Suppliers](route:suppliers.index) · [Customers](route:customers.index) · [System Health](route:admin.health)
+- [Stock on hand](route:inventory.stock.index) · [Parts](route:inventory.parts.index) · [Suppliers](route:suppliers.index) · [Customers](route:customers.index) · [System check](route:admin.health)

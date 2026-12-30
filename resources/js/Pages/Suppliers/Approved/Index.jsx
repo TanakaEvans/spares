@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { BadgeCheck, Star } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/suppliers';
+import navConfig from '@/nav/purchasing';
 import DataTable from '@/Components/DataTable';
 import ListToolbar from '@/Components/ListToolbar';
 import EntityLink from '@/Components/EntityLink';
@@ -10,9 +10,9 @@ import { useListFilter } from '@/lib/listFilters';
 export default function ApprovedIndex({ rows, filters }) {
     const filter = useListFilter('suppliers.approved.index', filters);
     return (
-        <ModuleLayout navConfig={navConfig} title="Approved Suppliers"
-            breadcrumbs={[{ label: 'Suppliers', href: route('modules.show', 'suppliers') }, { label: 'Approved Supplier List' }]}>
-            <Head title="Approved Suppliers" />
+        <ModuleLayout navConfig={navConfig} title="Preferred suppliers"
+            breadcrumbs={[{ label: 'Suppliers', href: route('modules.show', 'suppliers') }, { label: 'Preferred suppliers' }]}>
+            <Head title="Preferred suppliers" />
             <div className="space-y-4">
                 <ListToolbar
                     filters={filters}
@@ -38,7 +38,7 @@ export default function ApprovedIndex({ rows, filters }) {
                     pagination={rows}
                     sorting={{ filters, onFilter: filter }}
                     emptyTitle="No approved suppliers"
-                    emptyMessage="Approve suppliers per part from the reorder report's preferred-supplier control."
+                    emptyMessage="Approve suppliers per part from the What to order's preferred-supplier control."
                     emptyIcon={BadgeCheck}
                 />
             </div>

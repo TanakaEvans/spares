@@ -1,9 +1,11 @@
+import { useCallback } from 'react';
 import { usePage } from '@inertiajs/react';
 
 /**
- * Permission helpers for the UI. The server shares `auth.routes` — the route
- * names the user may open (`['*']` for Superuser). Screens hide what the user
- * may not do; the server still enforces (EnforceRoutePermission).
+ * Permission helpers for the UI. The server shares `auth.routes`: the route
+ * names the user may open (`['*']` for Superuser), and `features`: what this
+ * business uses. Screens hide what the user may not do and what is switched
+ * off; the server still enforces both.
  */
 export function canWith(routes, routeName) {
     if (!routeName) return true;
@@ -11,32 +13,24 @@ export function canWith(routes, routeName) {
     return routes.includes(routeName);
 }
 
-export function canAnyWith(routes, prefixes) {
-    if (!routes) return false;
-    if (routes.includes('*')) return true;
-    return routes.some((r) => prefixes.some((p) => r.startsWith(p)));
+export function useCan() {
+    const { auth, hosted, features } = usePage().props;
+    const routes = auth?.routes;
+    const can = useCallback(
+        (routeName) => !hosted?.hidden.includes(routeName) && !features?.hidden.includes(routeName) && canWith(routes, routeName),
+        [routes, hosted, features],
+    );
+    return { can, routes: routes ?? ['*'] };
 }
 
-/** Prefixes that make a module card visible. */
-export const MODULE_PREFIXES = {
-    inventory: ['inventory.'],
-    sales: ['sales.'],
-    purchasing: ['purchasing.'],
-    workshop: ['workshop.'],
-    customers: ['customers.'],
-    suppliers: ['suppliers.'],
-    finance: ['finance.'],
-    'vehicle-reference': ['vehicle-ref.'],
-    reports: ['reports.'],
-    'system-admin': ['admin.', 'auth.', 'imports.', 'system.'],
-};
+/** has('workshop'): does this business use it? (config/features.php) */
+export function useFeatures() {
+    const { features } = usePage().props;
+    return { has: useCallback((key) => !features || features.on.includes(key), [features]) };
+}
 
-export function useCan() {
-    const { auth } = usePage().props;
-    const routes = auth?.routes ?? ['*'];
-    return {
-        can: (routeName) => canWith(routes, routeName),
-        canModule: (moduleKey) => canAnyWith(routes, MODULE_PREFIXES[moduleKey] ?? [`${moduleKey}.`]),
-        routes,
-    };
+/** VAT lines: shown to a VAT-registered business, and on older documents that have VAT. */
+export function VatOnly({ amount = 0, children }) {
+    const { has } = useFeatures();
+    return has('money.vat') || Number(amount) !== 0 ? children : null;
 }

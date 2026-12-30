@@ -32,7 +32,7 @@ export default function WarrantyShow({ claim }) {
         <ModuleLayout navConfig={navConfig} title={claim.claim_number}
             breadcrumbs={[
                 { label: 'Workshop', href: route('modules.show', 'workshop') },
-                { label: 'Warranty Claims', href: route('workshop.warranty.index') },
+                { label: 'Warranty claims', href: route('workshop.warranty.index') },
                 { label: claim.claim_number },
             ]}>
             <Head title={claim.claim_number} />
@@ -44,7 +44,7 @@ export default function WarrantyShow({ claim }) {
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-50 text-orange-600"><ShieldCheck className="h-5 w-5" /></div>
                             <div className="flex-1">
                                 <div className="flex flex-wrap items-center gap-3">
-                                    <h1 className="text-xl font-bold text-slate-900 font-mono">{claim.claim_number}</h1>
+                                    <h1 className="text-xl font-semibold text-slate-900 font-mono">{claim.claim_number}</h1>
                                     <StatusBadge status={BADGE(claim.status)} label={claim.status} />
                                 </div>
                                 <p className="mt-1 text-sm text-slate-500">
@@ -56,47 +56,47 @@ export default function WarrantyShow({ claim }) {
 
                         <dl className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Supplier</dt>
+                                <dt className="text-xs text-slate-600">Supplier</dt>
                                 <dd className="mt-1"><EntityLink type="supplier" id={claim.supplier_id} label={claim.supplier ?? '—'} /></dd>
                             </div>
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Part</dt>
+                                <dt className="text-xs text-slate-600">Part</dt>
                                 <dd className="mt-1">
                                     <EntityLink type="part" id={claim.part_id} label={claim.part_number ?? '—'} mono className="font-semibold" />
                                     {claim.part_description && <span className="ml-2 text-slate-500">{claim.part_description}</span>}
                                 </dd>
                             </div>
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Job card</dt>
+                                <dt className="text-xs text-slate-600">Job card</dt>
                                 <dd className="mt-1 flex items-center gap-2">
                                     <EntityLink type="job" id={claim.job_card_id} label={claim.job_number ?? '—'} mono className="font-semibold" />
                                     {claim.job_status && <StatusBadge status={claim.job_status} />}
                                 </dd>
                             </div>
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Customer · Vehicle</dt>
+                                <dt className="text-xs text-slate-600">Customer · Car</dt>
                                 <dd className="mt-1">
                                     <EntityLink type="customer" id={claim.customer_id} label={claim.customer ?? '—'} />
                                     {claim.vehicle && <> · <EntityLink type="vehicle" id={claim.vehicle_id} label={claim.vehicle} mono /></>}
                                 </dd>
                             </div>
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Claim amount</dt>
+                                <dt className="text-xs text-slate-600">Claim amount</dt>
                                 <dd className="mt-1 font-semibold tabular-nums text-slate-800"><MoneyDisplay amount={claim.claim_amount} /></dd>
                             </div>
                             <div>
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Credited</dt>
-                                <dd className={`mt-1 font-semibold tabular-nums ${claim.credit_amount > 0 ? 'text-emerald-600' : 'text-slate-400'}`}>
+                                <dt className="text-xs text-slate-600">Credited</dt>
+                                <dd className={`mt-1 font-semibold tabular-nums ${claim.credit_amount > 0 ? 'text-emerald-600' : 'text-slate-600'}`}>
                                     {claim.credit_amount > 0 ? <MoneyDisplay amount={claim.credit_amount} /> : '—'}
                                 </dd>
                             </div>
                             <div className="sm:col-span-2">
-                                <dt className="text-xs uppercase tracking-wide text-slate-400">Fault</dt>
+                                <dt className="text-xs text-slate-600">Fault</dt>
                                 <dd className="mt-1 whitespace-pre-line text-slate-700">{claim.fault || '—'}</dd>
                             </div>
                             {claim.supplier_ref && (
                                 <div>
-                                    <dt className="text-xs uppercase tracking-wide text-slate-400">Supplier reference</dt>
+                                    <dt className="text-xs text-slate-600">Supplier reference</dt>
                                     <dd className="mt-1 font-mono text-slate-700">{claim.supplier_ref}</dd>
                                 </div>
                             )}
@@ -113,7 +113,7 @@ export default function WarrantyShow({ claim }) {
                             { title: 'Supplier', items: claim.supplier_id ? [{ type: 'supplier', id: claim.supplier_id, label: claim.supplier }] : [] },
                             { title: 'Part', items: claim.part_id ? [{ type: 'part', id: claim.part_id, label: claim.part_number, mono: true }] : [] },
                             { title: 'Customer', items: claim.customer_id ? [{ type: 'customer', id: claim.customer_id, label: claim.customer }] : [] },
-                            { title: 'Vehicle', items: claim.vehicle_id ? [{ type: 'vehicle', id: claim.vehicle_id, label: claim.vehicle, mono: true }] : [] },
+                            { title: 'Car', items: claim.vehicle_id ? [{ type: 'vehicle', id: claim.vehicle_id, label: claim.vehicle, mono: true }] : [] },
                             { title: 'Invoice', items: claim.invoice_id ? [{ type: 'invoice', id: claim.invoice_id, label: claim.invoice_number, mono: true }] : [] },
                         ]}
                     />
@@ -121,7 +121,7 @@ export default function WarrantyShow({ claim }) {
 
                 <div className="space-y-4">
                     <div className="rounded-xl border border-slate-100 bg-white p-5 space-y-3">
-                        <h2 className="text-sm font-semibold text-slate-700">Progress claim</h2>
+                        <h2 className="text-base font-semibold text-slate-900">Progress claim</h2>
                         {closed ? (
                             <p className="text-sm text-slate-500">This claim is {claim.status}. No further transitions are available.</p>
                         ) : (
@@ -137,7 +137,7 @@ export default function WarrantyShow({ claim }) {
                                     </div>
                                 )}
                                 {next && (
-                                    <button onClick={() => transition(next)} disabled={processing} className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-40 capitalize">
+                                    <button onClick={() => transition(next)} disabled={processing} className="w-full rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-40 capitalize">
                                         {processing ? 'Saving…' : `Mark ${next}`}
                                     </button>
                                 )}

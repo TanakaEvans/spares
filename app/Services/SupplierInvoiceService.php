@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GoodsReceivedNote;
 use App\Models\SupplierInvoice;
+use App\Support\Books;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -20,6 +21,15 @@ class SupplierInvoiceService
     ) {
     }
 
+    public function allowedDifference(float $valueReceived): float
+    {
+        $pct = (float) $this->settings->get('purchasing.invoice_match_tolerance_pct');
+
+        $least = (float) $this->settings->get('purchasing.invoice_match_min_amount');
+
+        return round(max($valueReceived * $pct / 100, $least), 2);
+    }
+
     public function capture(
         GoodsReceivedNote $grn,
         string $supplierRef,
@@ -29,19 +39,20 @@ class SupplierInvoiceService
         ?int $userId = null,
     ): SupplierInvoice {
         if ($grn->status !== 'posted') {
-            throw new InvalidArgumentException('Only posted GRNs can be invoiced.');
+            throw new InvalidArgumentException('Only posted goods received can be invoiced.');
         }
 
         if (SupplierInvoice::where('grn_id', $grn->id)->whereIn('status', ['matched', 'posted'])->exists()) {
-            throw new InvalidArgumentException("GRN {$grn->grn_number} already has a matched invoice.");
+            throw new InvalidArgumentException("Goods received {$grn->grn_number} already has a matched invoice.");
         }
 
+        if (! app(FeatureService::class)->enabled('money.vat')) {
+            [$subtotal, $vatAmount] = [round($subtotal + $vatAmount, 2), 0.0]; // cannot be claimed back: part of the cost
+        }
         $total = round($subtotal + $vatAmount, 2);
         $grnValue = $grn->acceptedValue();
 
-        // Tolerance: max(configured %, $10 absolute) per Module 3.4.
-        $tolerancePct = (float) $this->settings->get('purchasing.invoice_match_tolerance_pct');
-        $allowedVariance = max($grnValue * $tolerancePct / 100, 10.0);
+        $allowedVariance = $this->allowedDifference($grnValue);
         $variance = abs($subtotal - $grnValue);
         $withinTolerance = $variance <= $allowedVariance;
 
@@ -58,7 +69,7 @@ class SupplierInvoiceService
                 'total' => $total,
                 'status' => $withinTolerance ? 'matched' : 'disputed',
                 'dispute_reason' => $withinTolerance ? null : sprintf(
-                    'Invoice subtotal %.2f differs from GRN value %.2f by %.2f — beyond tolerance.',
+                    'The invoice says %.2f but the goods received are worth %.2f, a difference of %.2f.',
                     $subtotal, $grnValue, $variance
                 ),
             ]);
@@ -80,12 +91,12 @@ class SupplierInvoiceService
 
         return DB::transaction(function () use ($invoice, $userId) {
             $lines = [
-                ['account' => '2120', 'debit' => (float) $invoice->subtotal, 'credit' => 0, 'description' => 'Clear GRN accrual'],
+                ['account' => Books::RECEIVED_NOT_INVOICED, 'debit' => (float) $invoice->subtotal, 'credit' => 0, 'description' => 'Clear GRN accrual'],
             ];
             if ((float) $invoice->vat_amount > 0) {
-                $lines[] = ['account' => '2220', 'debit' => (float) $invoice->vat_amount, 'credit' => 0, 'description' => 'VAT input'];
+                $lines[] = ['account' => Books::VAT_INPUT, 'debit' => (float) $invoice->vat_amount, 'credit' => 0, 'description' => 'VAT input'];
             }
-            $lines[] = ['account' => '2110', 'debit' => 0, 'credit' => (float) $invoice->total, 'description' => 'Trade creditor'];
+            $lines[] = ['account' => Books::CREDITORS, 'debit' => 0, 'credit' => (float) $invoice->total, 'description' => 'Trade creditor'];
 
             $journal = $this->gl->post(
                 journalType: 'purchase',

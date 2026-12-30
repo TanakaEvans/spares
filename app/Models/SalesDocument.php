@@ -2,20 +2,23 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToBranch;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class SalesDocument extends Model
 {
+    use BelongsToBranch;
     use HasFactory;
 
     protected $fillable = [
         'document_number', 'document_type', 'status', 'customer_id', 'branch_id',
         'salesperson_id', 'discount_approved_by', 'document_date', 'expiry_date', 'parent_id',
-        'subtotal_excl', 'discount_amount', 'vat_amount', 'total_incl',
-        'gl_journal_id', 'credit_mode', 'reason', 'notes', 'posted_at',
+        'subtotal_excl', 'discount_amount', 'vat_amount', 'deposits_total', 'total_incl',
+        'gl_journal_id', 'credit_mode', 'reason', 'notes', 'posted_at', 'sale_key', 'vehicle_id', 'order_number', 'currency', 'exchange_rate', 'portal_user_id', 'from_portal',
     ];
 
     protected $casts = [
@@ -24,9 +27,16 @@ class SalesDocument extends Model
         'subtotal_excl' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'vat_amount' => 'decimal:2',
+        'deposits_total' => 'decimal:2',
         'total_incl' => 'decimal:2',
         'posted_at' => 'datetime',
+        'from_portal' => 'boolean',
     ];
+
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(CustomerVehicle::class, 'vehicle_id')->withTrashed();
+    }
 
     public function customer(): BelongsTo
     {
@@ -57,6 +67,17 @@ class SalesDocument extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SalesPayment::class, 'document_id');
+    }
+
+    /** Exchange deposits taken with this invoice. */
+    public function exchangeDeposits(): HasMany
+    {
+        return $this->hasMany(ExchangeDeposit::class, 'invoice_id');
+    }
+
+    public function special(): HasOne
+    {
+        return $this->hasOne(SpecialOrder::class, 'order_id');
     }
 
     public function parent(): BelongsTo

@@ -3,6 +3,7 @@ import { Head, useForm, router } from '@inertiajs/react';
 import { useState } from 'react';
 import DataTable from '@/Components/DataTable';
 import ListToolbar from '@/Components/ListToolbar';
+import Select from '@/Components/Select';
 import { useListFilter } from '@/lib/listFilters';
 import { Layers, Pencil, Trash2 } from 'lucide-react';
 
@@ -67,12 +68,11 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
             <div className="space-y-6">
                 <div className="flex justify-between items-center">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Sections Management</h1>
                         <p className="text-gray-600">Manage organizational sections within departments.</p>
                     </div>
                     <button
                         onClick={openCreateModal}
-                        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
+                        className="bg-orange-700 hover:bg-orange-800 text-white px-4 py-2 rounded-lg transition-colors flex items-center gap-2"
                     >
                         + Add New Section
                     </button>
@@ -100,7 +100,7 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
                                 </div>
                                 <span className="text-sm text-gray-700">{s.head.first_name} {s.head.last_name}</span>
                             </div>
-                        ) : <span className="text-gray-400 text-sm">--</span> },
+                        ) : <span className="text-gray-600 text-sm">--</span> },
                         { key: 'actions', label: '', align: 'right', render: (s) => (
                             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                 <button onClick={() => openEditModal(s)} className="text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-colors" title="Edit">
@@ -129,7 +129,7 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
                             <h3 className="text-lg font-semibold text-gray-900">
                                 {editingSection ? 'Edit Section' : 'Add New Section'}
                             </h3>
-                            <button onClick={closeModal} className="text-gray-400 hover:text-gray-600">✕</button>
+                            <button onClick={closeModal} className="text-gray-600 hover:text-gray-600">✕</button>
                         </div>
                         <form onSubmit={submit} className="p-6 space-y-4">
                             <div>
@@ -138,7 +138,7 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
                                     type="text"
                                     value={data.name}
                                     onChange={e => setData('name', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
                                     required
                                 />
                                 {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
@@ -146,32 +146,32 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Department *</label>
-                                <select
+                                <Select
                                     value={data.department_id}
                                     onChange={e => setData('department_id', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
                                     required
                                 >
                                     <option value="">Select Department</option>
                                     {departments.map(dept => (
                                         <option key={dept.id} value={dept.id}>{dept.name}</option>
                                     ))}
-                                </select>
+                                </Select>
                                 {errors.department_id && <p className="text-red-500 text-xs mt-1">{errors.department_id}</p>}
                             </div>
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">Head of Section (Optional)</label>
-                                <select
+                                <Select
                                     value={data.head_id}
                                     onChange={e => setData('head_id', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
                                 >
                                     <option value="">Select Head</option>
                                     {employees.map(emp => (
                                         <option key={emp.id} value={emp.id}>{emp.first_name} {emp.last_name}</option>
                                     ))}
-                                </select>
+                                </Select>
                                 {errors.head_id && <p className="text-red-500 text-xs mt-1">{errors.head_id}</p>}
                             </div>
 
@@ -180,7 +180,7 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
                                 <textarea
                                     value={data.description}
                                     onChange={e => setData('description', e.target.value)}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 outline-none"
                                     rows="3"
                                 />
                             </div>
@@ -196,7 +196,7 @@ export default function SectionsIndex({ auth, sections, departments, employees, 
                                 <button
                                     type="submit"
                                     disabled={processing}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition-colors disabled:opacity-50"
+                                    className="bg-orange-700 hover:bg-orange-800 text-white px-6 py-2 rounded-lg transition-colors disabled:opacity-50"
                                 >
                                     {processing ? 'Saving...' : 'Save Section'}
                                 </button>

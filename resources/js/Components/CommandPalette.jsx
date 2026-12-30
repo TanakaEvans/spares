@@ -137,7 +137,7 @@ export default function CommandPalette() {
             <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
             <div className="relative w-full max-w-xl rounded-xl bg-white shadow-2xl overflow-hidden">
                 <div className="flex items-center gap-3 border-b border-slate-100 px-4">
-                    <Search className="w-4.5 h-4.5 text-slate-400" style={{ width: 18, height: 18 }} />
+                    <Search className="w-4.5 h-4.5 text-slate-600" style={{ width: 18, height: 18 }} />
                     <input
                         ref={inputRef}
                         value={query}
@@ -147,13 +147,13 @@ export default function CommandPalette() {
                         className="flex-1 py-3.5 text-sm outline-none placeholder:text-slate-400"
                         aria-label="Search"
                     />
-                    <kbd className="text-[10px] text-slate-300">Esc</kbd>
+                    <kbd className="text-xs text-slate-500">Esc</kbd>
                 </div>
 
                 <div className="max-h-[50vh] overflow-y-auto py-2">
                     {recents.length > 0 && !query.trim() && (
                         <>
-                            <div className="px-4 pt-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            <div className="px-4 pt-1 pb-1.5 text-xs font-semibold text-slate-600">
                                 Recent
                             </div>
                             {recents.slice(0, 5).map((r) => {
@@ -168,7 +168,7 @@ export default function CommandPalette() {
                                             highlight === idx ? 'bg-orange-50 text-orange-800' : 'text-slate-600'
                                         }`}
                                     >
-                                        <Clock className="w-4 h-4 text-slate-300" />
+                                        <Clock className="w-4 h-4 text-slate-500" />
                                         {r.label}
                                     </button>
                                 );
@@ -178,7 +178,7 @@ export default function CommandPalette() {
 
                     {groups.map((group) => (
                         <div key={group.group}>
-                            <div className="px-4 pt-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            <div className="px-4 pt-2 pb-1.5 text-xs font-semibold text-slate-600">
                                 {group.group}
                             </div>
                             {group.items.map((item) => {
@@ -194,9 +194,9 @@ export default function CommandPalette() {
                                             highlight === idx ? 'bg-orange-50 text-orange-800' : 'text-slate-700'
                                         }`}
                                     >
-                                        <Icon className="w-4 h-4 text-slate-300 shrink-0" />
+                                        <Icon className="w-4 h-4 text-slate-500 shrink-0" />
                                         <span className="flex-1 truncate">{item.label}</span>
-                                        {item.hint && <span className="text-xs text-slate-400">{item.hint}</span>}
+                                        {item.hint && <span className="text-xs text-slate-600">{item.hint}</span>}
                                         {highlight === idx && <CornerDownLeft className="w-3.5 h-3.5 text-orange-400" />}
                                     </button>
                                 );
@@ -205,18 +205,18 @@ export default function CommandPalette() {
                     ))}
 
                     {query.trim() && groups.length === 0 && (
-                        <p className="px-4 py-6 text-center text-sm text-slate-400">
+                        <p className="px-4 py-6 text-center text-sm text-slate-600">
                             Nothing matches "{query}" yet.
                         </p>
                     )}
                     {!query.trim() && recents.length === 0 && (
-                        <p className="px-4 py-6 text-center text-sm text-slate-400">
+                        <p className="px-4 py-6 text-center text-sm text-slate-600">
                             Type to search pages and settings. Parts, customers and documents join as their modules go live.
                         </p>
                     )}
                 </div>
 
-                <div className="border-t border-slate-100 px-4 py-2 text-[10px] text-slate-400 flex gap-4">
+                <div className="border-t border-slate-100 px-4 py-2 text-xs text-slate-600 flex gap-4">
                     <span>↑↓ navigate</span>
                     <span>Enter open</span>
                     <span>Ctrl+Enter new tab</span>

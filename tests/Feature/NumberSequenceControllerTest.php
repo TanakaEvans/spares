@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\NumberSequence;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\NumberSequenceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ class NumberSequenceControllerTest extends TestCase
         $this->admin = User::factory()->create(['password_changed_at' => now()]);
         $this->admin->roles()->attach($role->id);
 
-        (new \Database\Seeders\NumberSequenceSeeder)->run();
+        (new NumberSequenceSeeder)->run();
     }
 
     public function test_page_renders_with_seeded_sequences_and_previews(): void
@@ -32,7 +33,7 @@ class NumberSequenceControllerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('Admin/Sequences/Index')
-                ->has('sequences', 20)
+                ->has('sequences', 24)
                 ->where('sequences.0.preview', fn ($v) => str_contains($v, '-'))
             );
     }

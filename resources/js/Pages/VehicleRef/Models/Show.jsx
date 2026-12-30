@@ -1,12 +1,13 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Car, PackageSearch, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import ModuleLayout from '@/Layouts/ModuleLayout';
-import navConfig from '@/nav/vehicle-reference';
+import navConfig from '@/nav/inventory';
 import DataTable from '@/Components/DataTable';
 import EntityLink from '@/Components/EntityLink';
 import RelatedLinks from '@/Components/RelatedLinks';
 import RowActions from '@/Components/RowActions';
 import StatusBadge from '@/Components/StatusBadge';
+import FindRows from '@/Components/FindRows';
 import { useDeleteRecord, useRecordEditor } from '@/lib/records';
 import { BLANK_MODEL, BLANK_VARIANT, ModelDialog, VariantDialog, modelValues, variantValues } from './ModelDialogs';
 
@@ -20,7 +21,7 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
             navConfig={navConfig}
             title={`${model.make?.name} ${model.name}`}
             breadcrumbs={[
-                { label: 'Vehicle Reference', href: route('modules.show', 'vehicle-reference') },
+                { label: 'Cars', href: route('modules.show', 'vehicle-reference') },
                 { label: 'Models & Variants', href: route('vehicle-ref.models.index') },
                 { label: `${model.make?.name} ${model.name}` },
             ]}
@@ -43,7 +44,7 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
                             </div>
                             <div>
                                 <div className="flex items-center gap-2">
-                                    <h1 className="text-2xl font-bold text-slate-900">
+                                    <h1 className="text-2xl font-semibold text-slate-900">
                                         <EntityLink type="make" id={model.make_id} label={model.make?.name} className="text-slate-900" title="Open this make" /> {model.name}
                                     </h1>
                                     {!model.is_active && <StatusBadge status="inactive" />}
@@ -56,15 +57,15 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
                         <div className="flex flex-wrap gap-2">
                             <Link
                                 href={route('vehicle-ref.fitment', { make_id: model.make_id, model_id: model.id })}
-                                className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                                className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800"
                             >
                                 <Search className="w-4 h-4" /> Parts that fit
                             </Link>
-                            <button onClick={() => modelEditor.open(model, modelValues(model))} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            <button onClick={() => modelEditor.open(model, modelValues(model))} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                                 <Pencil className="w-4 h-4" /> Edit
                             </button>
                             <button
-                                onClick={() => confirmDelete({ url: route('vehicle-ref.models.destroy', model.id), label: `${model.make?.name} ${model.name}`, message: 'Its variants go with it. If parts or customer vehicles still reference it, it is deactivated instead.' })}
+                                onClick={() => confirmDelete({ url: route('vehicle-ref.models.destroy', model.id), label: `${model.make?.name} ${model.name}`, message: 'Its variants go with it. If parts or customer cars still reference it, it is deactivated instead.' })}
                                 className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
                             >
                                 <Trash2 className="w-4 h-4" /> Delete
@@ -75,7 +76,7 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
 
                 <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                        <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Variants ({model.variants.length})</h2>
+                        <h2 className="text-base font-semibold text-slate-900">Variants ({model.variants.length})</h2>
                         <button onClick={() => variantEditor.open()} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                             <Plus className="w-4 h-4" /> Add variant
                         </button>
@@ -96,7 +97,7 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
                                         { label: 'Parts that fit', icon: Search, href: route('vehicle-ref.fitment', { make_id: model.make_id, model_id: model.id, variant_id: v.id }) },
                                         {
                                             label: 'Delete', icon: Trash2, destructive: true,
-                                            disabled: variantUsage[v.id] ? `${variantUsage[v.id]} part fitment(s) name this variant.` : false,
+                                            disabled: variantUsage[v.id] ? `${variantUsage[v.id]} part(s) name this variant.` : false,
                                             onSelect: () => confirmDelete({ url: route('vehicle-ref.models.variants.destroy', [model.id, v.id]), label: `variant ${v.name}`, message: 'Nothing references this variant; it will be removed.' }),
                                         },
                                     ]} />
@@ -112,20 +113,20 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
 
                 <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
                     <div className="flex items-center justify-between px-6 pt-4 pb-2 border-b border-slate-50">
-                        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
                             <PackageSearch className="w-4 h-4" />
                             Parts that fit ({fittingPartsTotal})
                         </h2>
                         {fittingPartsTotal > fittingParts.length && (
                             <Link href={route('vehicle-ref.fitment', { make_id: model.make_id, model_id: model.id })} className="text-xs font-medium text-orange-700 hover:underline">
-                                Full fitment lookup
+                                See all parts for a car
                             </Link>
                         )}
                     </div>
                     {fittingParts.length === 0 ? (
-                        <p className="px-6 py-8 text-center text-sm text-slate-400">No fitments recorded for this model yet — add them on each part's Fitments tab.</p>
+                        <p className="px-6 py-8 text-center text-sm text-slate-600">No parts recorded for this model yet — add them on each part's Cars it fits tab.</p>
                     ) : (
-                        <table className="w-full text-sm">
+                        <FindRows><table className="w-full text-sm">
                             <tbody className="divide-y divide-slate-50">
                                 {fittingParts.map((p) => (
                                     <tr key={p.id} className="hover:bg-slate-50/70">
@@ -137,12 +138,12 @@ export default function ModelShow({ model, fittingParts = [], fittingPartsTotal 
                                         <td className="px-6 py-2.5 w-32 text-right tabular-nums">
                                             {p.qty_available > 0
                                                 ? <span className="text-green-700 font-semibold">{p.qty_available} in stock</span>
-                                                : <span className="text-slate-400">out of stock</span>}
+                                                : <span className="text-slate-600">out of stock</span>}
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
-                        </table>
+                        </table></FindRows>
                     )}
                 </div>
 

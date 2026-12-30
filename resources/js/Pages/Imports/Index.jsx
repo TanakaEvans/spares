@@ -10,9 +10,9 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
     const reconciled = Math.abs(opening.gap) < 0.01;
 
     return (
-        <ModuleLayout navConfig={navConfig} title="Data Upload"
-            breadcrumbs={[{ label: 'System Administration', href: route('modules.show', 'system-admin') }, { label: 'Data Upload' }]}>
-            <Head title="Data Upload" />
+        <ModuleLayout navConfig={navConfig} title="Load from Excel"
+            breadcrumbs={[{ label: 'My business', href: route('modules.show', 'system-admin') }, { label: 'Load from Excel' }]}>
+            <Head title="Load from Excel" />
 
             <div className="space-y-6 max-w-6xl">
                 <div className="rounded-xl border border-orange-100 bg-orange-50 px-5 py-4">
@@ -30,11 +30,11 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
                         return (
                             <div key={s.entity} className="rounded-xl border border-slate-100 bg-white p-5 flex flex-col">
                                 <div className="flex items-start gap-3">
-                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-600 text-white">
+                                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-700 text-white">
                                         <Icon className="h-5 w-5" />
                                     </div>
                                     <div className="min-w-0 flex-1">
-                                        <div className="text-xs font-medium uppercase tracking-wide text-slate-400">Step {i + 1}</div>
+                                        <div className="text-xs font-medium text-slate-600">Step {i + 1}</div>
                                         <h3 className="text-base font-semibold text-slate-900">{s.label}</h3>
                                         <p className="mt-1 text-sm text-slate-500">{s.blurb}</p>
                                     </div>
@@ -46,11 +46,11 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
                                 </div>
                                 <div className="mt-4 flex flex-wrap gap-2">
                                     <a href={route('imports.template', s.entity)}
-                                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                                        className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
                                         <Download className="h-4 w-4" /> Download template
                                     </a>
                                     <Link href={route('imports.show', s.entity)}
-                                        className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                                        className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-3.5 py-2.5 text-sm font-medium text-white hover:bg-orange-800">
                                         <Upload className="h-4 w-4" /> Upload {s.label}
                                     </Link>
                                 </div>
@@ -63,7 +63,7 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
                     <div className="flex items-start gap-3">
                         {reconciled ? <CheckCircle2 className="mt-0.5 h-5 w-5 text-emerald-600" /> : <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />}
                         <div className="flex-1">
-                            <h3 className="text-sm font-semibold text-slate-900">Opening stock in the books — {branch.name}</h3>
+                            <h3 className="text-base font-semibold text-slate-900">Opening stock in the books — {branch.name}</h3>
                             <p className="mt-1 text-sm text-slate-600">
                                 Stock on the shelf is worth <strong><MoneyDisplay amount={opening.stock_value} /></strong>; the Inventory account in the ledger shows <strong><MoneyDisplay amount={opening.gl_inventory} /></strong>.
                                 {reconciled
@@ -73,8 +73,8 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
                             {!reconciled && (
                                 <button
                                     onClick={() => router.post(route('admin.health.post-opening-stock'))}
-                                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
-                                    Post opening stock to the books (<MoneyDisplay amount={Math.abs(opening.gap)} />) <ArrowRight className="h-4 w-4" />
+                                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
+                                    Add opening stock to the books (<MoneyDisplay amount={Math.abs(opening.gap)} />) <ArrowRight className="h-4 w-4" />
                                 </button>
                             )}
                         </div>
@@ -83,13 +83,13 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
 
                 <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
                     <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 text-sm font-semibold text-slate-700">
-                        <History className="h-4 w-4 text-slate-400" /> Recent uploads
+                        <History className="h-4 w-4 text-slate-600" /> Recent uploads
                     </div>
                     {recent.length === 0 ? (
-                        <p className="px-4 py-6 text-sm text-slate-400">No uploads yet.</p>
+                        <p className="px-4 py-6 text-sm text-slate-600">No uploads yet.</p>
                     ) : (
                         <table className="w-full text-sm">
-                            <thead><tr className="text-left text-xs uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                            <thead><tr className="text-left text-xs text-slate-600 border-b border-slate-100">
                                 <th className="px-4 py-2">What</th><th className="px-2 py-2">File</th><th className="px-2 py-2">By</th>
                                 <th className="px-2 py-2 text-right">Created</th><th className="px-2 py-2 text-right">Updated</th><th className="px-2 py-2 text-right">Skipped</th><th className="px-4 py-2">When</th>
                             </tr></thead>
@@ -101,8 +101,8 @@ export default function ImportsIndex({ steps, opening, branch, recent }) {
                                         <td className="px-2 py-2 text-slate-500">{r.user ?? '—'}</td>
                                         <td className="px-2 py-2 text-right tabular-nums text-emerald-700">{r.created}</td>
                                         <td className="px-2 py-2 text-right tabular-nums text-slate-700">{r.updated}</td>
-                                        <td className={`px-2 py-2 text-right tabular-nums ${r.errors > 0 ? 'text-red-600 font-medium' : 'text-slate-400'}`}>{r.skipped}{r.errors > 0 && ` (${r.errors} errors)`}</td>
-                                        <td className="px-4 py-2 text-slate-400">{r.at}</td>
+                                        <td className={`px-2 py-2 text-right tabular-nums ${r.errors > 0 ? 'text-red-600 font-medium' : 'text-slate-600'}`}>{r.skipped}{r.errors > 0 && ` (${r.errors} errors)`}</td>
+                                        <td className="px-4 py-2 text-slate-600">{r.at}</td>
                                     </tr>
                                 ))}
                             </tbody>

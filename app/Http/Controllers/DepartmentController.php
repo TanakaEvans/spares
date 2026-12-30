@@ -12,6 +12,7 @@ use Inertia\Inertia;
 class DepartmentController extends Controller
 {
     use ListQuery;
+
     public function index(Request $request)
     {
         $departments = $this->listApply(
@@ -22,7 +23,7 @@ class DepartmentController extends Controller
                 'sortable' => ['name' => 'name', 'created_at' => 'created_at'],
                 'defaultSort' => ['name' => 'asc'],
             ]
-        )->paginate(10)->withQueryString();
+        )->pages(10)->withQueryString();
 
         return Inertia::render('Admin/Departments/Index', [
             'departments' => $departments,
@@ -52,6 +53,7 @@ class DepartmentController extends Controller
             'description' => 'nullable|string',
             'head_id' => 'nullable|exists:employees,id',
             'status' => 'required|in:active,inactive',
+            'work' => 'nullable|in:counter,workshop',
         ]);
 
         Department::create($validated);
@@ -62,11 +64,7 @@ class DepartmentController extends Controller
 
     public function show(Department $department)
     {
-        $department->load(['branch.company', 'employees']);
-
-        return Inertia::render('Admin/Departments/Show', [
-            'department' => $department,
-        ]);
+        return redirect()->route('admin.departments.edit', $department);
     }
 
     public function edit(Department $department)
@@ -93,6 +91,7 @@ class DepartmentController extends Controller
             'description' => 'nullable|string',
             'head_id' => 'nullable|exists:employees,id',
             'status' => 'required|in:active,inactive',
+            'work' => 'nullable|in:counter,workshop',
         ]);
 
         $department->update($validated);

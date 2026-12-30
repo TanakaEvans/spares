@@ -10,10 +10,10 @@ class SupplierPriceList extends Model
 {
     protected $fillable = [
         'supplier_id', 'name', 'effective_date', 'currency_id', 'status',
-        'imported_by', 'matched_count', 'unmatched_count', 'notes',
+        'imported_by', 'matched_count', 'unmatched_count', 'notes', 'replaces_id', 'used_at', 'skipped_count', 'double_count',
     ];
 
-    protected $casts = ['effective_date' => 'date'];
+    protected $casts = ['effective_date' => 'date', 'used_at' => 'datetime'];
 
     public function supplier(): BelongsTo
     {

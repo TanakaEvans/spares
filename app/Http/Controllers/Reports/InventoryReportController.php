@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Reports;
 
 use App\Http\Controllers\Controller;
-use App\Models\Branch;
+use App\Services\BranchContext;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,15 +13,16 @@ class InventoryReportController extends Controller
 {
     public function index(Request $request, ReportService $reports): Response
     {
-        $branchId = $request->integer('branch_id') ?: null;
+        $branchId = app(BranchContext::class)->seen($request);
         $filter = $request->string('filter')->toString() ?: null;
 
         return Inertia::render('Reports/Inventory/Index', [
             'stockValue' => $reports->stockValue($branchId),
             'onHand' => $reports->stockOnHand($branchId, $filter),
             'ageing' => $reports->stockAgeing($branchId),
-            'branches' => Branch::where('status', 'active')->get(['id', 'name']),
-            'filters' => ['branch_id' => $branchId, 'filter' => $filter],
+            'notMoving' => $reports->notMoving($branchId),
+            'branches' => app(BranchContext::class)->choices(),
+            'filters' => ['branch_id' => is_int($branchId) ? $branchId : null, 'filter' => $filter],
         ]);
     }
 }

@@ -16,6 +16,7 @@ class Department extends Model
         'description',
         'status',
         'head_id',
+        'work',
     ];
 
     public function branch()

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
-import * as Icons from 'lucide-react';
+import Icons from '@/lib/guideIcons';
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
 import AppLayout from '@/Layouts/AppLayout';
 
@@ -50,8 +50,8 @@ export default function GuideShow({ auth, section, content, prev, next, toc }) {
                     <div className="flex items-center gap-3 mb-5">
                         <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${section.color} text-white`}><Icon className="w-6 h-6" /></div>
                         <div>
-                            <div className="text-xs uppercase tracking-wide text-slate-400">User Guide</div>
-                            <h1 className="text-2xl font-bold text-slate-900">{section.name}</h1>
+                            <div className="text-xs text-slate-600">User Guide</div>
+                            <h1 className="text-2xl font-semibold text-slate-900">{section.name}</h1>
                         </div>
                     </div>
 
@@ -60,9 +60,9 @@ export default function GuideShow({ auth, section, content, prev, next, toc }) {
 
                     <div className="mt-6 flex items-center justify-between gap-3">
                         {prev
-                            ? <Link href={route('guide.show', prev.code)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><ArrowLeft className="w-4 h-4" /> {prev.name}</Link>
+                            ? <Link href={route('guide.show', prev.code)} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"><ArrowLeft className="w-4 h-4" /> {prev.name}</Link>
                             : <span />}
-                        {next && <Link href={route('guide.show', next.code)} className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">{next.name} <ArrowRight className="w-4 h-4" /></Link>}
+                        {next && <Link href={route('guide.show', next.code)} className="inline-flex items-center gap-2 rounded-lg bg-orange-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-800">{next.name} <ArrowRight className="w-4 h-4" /></Link>}
                     </div>
                 </div>
             </div>
@@ -76,10 +76,10 @@ export default function GuideShow({ auth, section, content, prev, next, toc }) {
                 .guide-prose p { margin: .5rem 0; }
                 .guide-prose ol { counter-reset: step; margin: .5rem 0 .9rem; padding: 0; list-style: none; }
                 .guide-prose ol > li { counter-increment: step; position: relative; padding-left: 2.1rem; margin: .45rem 0; }
-                .guide-prose ol > li::before { content: counter(step); position: absolute; left: 0; top: .05rem; width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #ea580c; color: #fff; font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+                .guide-prose ol > li::before { content: counter(step); position: absolute; left: 0; top: .05rem; width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #c2410c; color: #fff; font-size: .75rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
                 .guide-prose ul { margin: .4rem 0 .9rem; padding-left: 1.2rem; list-style: disc; }
                 .guide-prose ul li { margin: .3rem 0; }
-                .guide-prose a { color: #ea580c; text-decoration: underline; text-underline-offset: 2px; }
+                .guide-prose a { color: #c2410c; text-decoration: underline; text-underline-offset: 2px; }
                 .guide-prose strong { color: #0f172a; }
                 .guide-prose code { background: #f1f5f9; border-radius: 4px; padding: .1rem .35rem; font-size: .85em; }
                 .guide-prose blockquote { border-left: 3px solid #fdba74; background: #fff7ed; padding: .6rem .9rem; border-radius: 0 8px 8px 0; margin: .9rem 0; color: #9a3412; }

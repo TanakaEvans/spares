@@ -7,16 +7,16 @@ import EntityLink from '@/Components/EntityLink';
 function Section({ title, rows, total, linkParams }) {
     return (
         <div className="rounded-xl border border-slate-100 bg-white overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50"><h2 className="text-sm font-semibold text-slate-700">{title}</h2></div>
+            <div className="px-4 py-2.5 border-b border-slate-100 bg-slate-50"><h2 className="text-base font-semibold text-slate-900">{title}</h2></div>
             <table className="w-full text-sm">
                 <tbody className="divide-y divide-slate-50">
                     {rows.length === 0 ? (
-                        <tr><td className="px-4 py-3 text-slate-400">No movement.</td></tr>
+                        <tr><td className="px-4 py-3 text-slate-600">No movement.</td></tr>
                     ) : rows.map((r) => (
                         <tr key={r.account_code}>
                             <td className="px-4 py-2">
-                                <EntityLink type="gl_account" number={r.account_code} params={linkParams} title={`GL enquiry — ${r.account_code}`}>
-                                    <span className="font-mono text-slate-400">{r.account_code}</span> <span>{r.name}</span>
+                                <EntityLink type="gl_account" number={r.account_code} params={linkParams} title={`Ledger enquiry — ${r.account_code}`}>
+                                    <span className="font-mono text-slate-600">{r.account_code}</span> <span>{r.name}</span>
                                 </EntityLink>
                             </td>
                             <td className="px-4 py-2 text-right tabular-nums text-slate-700"><MoneyDisplay amount={r.amount} /></td>
@@ -43,10 +43,10 @@ export default function IncomeStatement({ report, filters, branches }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Income Statement"
-            breadcrumbs={[{ label: 'Finance & Accounts', href: route('modules.show', 'finance') }, { label: 'Income Statement' }]}
+            title="Profit and loss"
+            breadcrumbs={[{ label: 'Money', href: route('modules.show', 'finance') }, { label: 'Profit and loss' }]}
         >
-            <Head title="Income Statement" />
+            <Head title="Profit and loss" />
 
             <div className="max-w-3xl space-y-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -54,10 +54,6 @@ export default function IncomeStatement({ report, filters, branches }) {
                     <input type="date" value={filters.from} onChange={(e) => apply({ from: e.target.value })} className={input} />
                     <label className="text-sm text-slate-500">to</label>
                     <input type="date" value={filters.to} onChange={(e) => apply({ to: e.target.value })} className={input} />
-                    <select aria-label="Branch" value={filters.branch_id ?? ''} onChange={(e) => apply({ branch_id: e.target.value })} className={input}>
-                        <option value="">All branches</option>
-                        {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                    </select>
                 </div>
 
                 <Section title="Revenue" rows={report.revenue} total={report.total_revenue} linkParams={{ from: filters.from, to: filters.to, branch_id: filters.branch_id ?? '' }} />

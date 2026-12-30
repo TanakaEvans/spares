@@ -18,6 +18,12 @@ class GrnLine extends Model
         'unit_cost' => 'decimal:4',
     ];
 
+    /** What we kept: arrived less rejected. Only this is stock, and only this is paid for. */
+    public function accepted(): float
+    {
+        return round((float) $this->qty_received - (float) $this->qty_rejected, 2);
+    }
+
     public function grn(): BelongsTo
     {
         return $this->belongsTo(GoodsReceivedNote::class, 'grn_id');

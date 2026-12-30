@@ -8,4 +8,4 @@ Compare what each supplier charges for the same part, from their imported price 
 Supplier costs come from imported price lists — upload them on the supplier's page.
 
 ## Related
-- [Purchase Orders](route:purchasing.orders.index) · [Suppliers](route:suppliers.index)
+- [Orders to suppliers](route:purchasing.orders.index) · [Suppliers](route:suppliers.index)

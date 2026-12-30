@@ -7,7 +7,7 @@ import MoneyDisplay from '@/Components/MoneyDisplay';
 import ListToolbar from '@/Components/ListToolbar';
 import EntityLink from '@/Components/EntityLink';
 import StatChips from '@/Components/StatChips';
-import { fmt } from '@/Components/Pos/posMath';
+import { money } from '@/Components/Pos/posMath';
 import { useListFilter } from '@/lib/listFilters';
 
 export default function CreditNotesIndex({ creditNotes, stats, filters }) {
@@ -15,14 +15,14 @@ export default function CreditNotesIndex({ creditNotes, stats, filters }) {
     return (
         <ModuleLayout
             navConfig={navConfig}
-            title="Credit Notes"
-            breadcrumbs={[{ label: 'Sales & POS', href: route('modules.show', 'sales') }, { label: 'Credit Notes' }]}
+            title="Returns and refunds"
+            breadcrumbs={[{ label: 'Sell', href: route('modules.show', 'sales') }, { label: 'Returns and refunds' }]}
         >
-            <Head title="Credit Notes" />
+            <Head title="Returns and refunds" />
             <div className="space-y-4">
                 <StatChips items={[
                     { label: 'This month', value: `${stats.month_count} credit${stats.month_count === 1 ? '' : 's'}` },
-                    { label: 'Credited this month', value: `−R${fmt(stats.month_total)}`, tone: stats.month_total > 0 ? 'red' : 'slate' },
+                    { label: 'Credited this month', value: `−${money(stats.month_total)}`, tone: stats.month_total > 0 ? 'red' : 'slate' },
                 ]} />
                 <ListToolbar
                     filters={filters}
@@ -34,7 +34,7 @@ export default function CreditNotesIndex({ creditNotes, stats, filters }) {
                 />
                 <DataTable
                     columns={[
-                        { key: 'document_number', label: 'Credit Note', sortable: 'document_number', render: (d) => <EntityLink type="credit_note" id={d.id} label={d.document_number} mono className="font-semibold" /> },
+                        { key: 'document_number', label: 'Return', sortable: 'document_number', render: (d) => <EntityLink type="credit_note" id={d.id} label={d.document_number} mono className="font-semibold" /> },
                         { key: 'customer', label: 'Customer', render: (d) => <EntityLink type="customer" id={d.customer_id} label={d.customer} /> },
                         { key: 'against', label: 'Against', render: (d) => <EntityLink type="invoice" id={d.against_id} label={d.against} mono muted /> },
                         { key: 'document_date', label: 'Date', sortable: 'document_date', render: (d) => <span className="tabular-nums text-slate-500">{d.document_date}</span> },
@@ -45,8 +45,8 @@ export default function CreditNotesIndex({ creditNotes, stats, filters }) {
                     pagination={creditNotes}
                     sorting={{ filters, onFilter: filter }}
                     rowHref={(d) => route('sales.credit-notes.show', d.id)}
-                    emptyTitle="No credit notes"
-                    emptyMessage="Credit notes are raised from a posted invoice."
+                    emptyTitle="No returns"
+                    emptyMessage="Returns are made from an invoice."
                     emptyIcon={Undo2}
                 />
             </div>

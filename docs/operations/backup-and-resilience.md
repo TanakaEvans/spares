@@ -22,7 +22,7 @@
 |------|-----------|-----------|
 | Full DB dump | Nightly 22:00 | 30 daily, 12 monthly |
 | Incremental DB dump | Every 2 hours during trading | 48 hours |
-| Files (part images, uploaded docs) | Nightly | 14 daily, 6 monthly |
+| Files (photos, signatures, slips) | With each database backup, to the second location (`FileCopies`): each file once, encrypted | As long as the file exists; a removed file `backup.retention_days` longer |
 
 **The 3-2-1 rule:** 3 copies, 2 media, 1 off-site —
 1. On-server backup directory
@@ -47,7 +47,8 @@
 
 ## Internet resilience
 
-- Core trading (POS, GRN, stock, job cards) is **LAN-only** — zero internet paths in those flows.
+- **In-shop edition:** core trading is LAN-only, with no internet in those flows.
+- **Hosted:** the counter goes on selling for cash and card on a PC that was set up for it ([product/13](../product/13-selling-offline.md)); everything else waits for the line.
 - Internet-dependent features degrade gracefully and queue: emails/SMS (queued, auto-retry), off-site backup upload (queued), VIN decode (optional field stays manual). A visible "offline — 4 emails queued" indicator, never an error.
 
 ## Anti-ransomware / security basics

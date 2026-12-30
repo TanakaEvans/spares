@@ -6,6 +6,7 @@ use App\Exceptions\OverReceiptException;
 use App\Models\GoodsReceivedNote;
 use App\Models\PurchaseOrder;
 use App\Models\StockLevel;
+use App\Support\Books;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -26,6 +27,8 @@ class GrnPostingService
     }
 
     /**
+     * qty_received is everything that arrived, qty_rejected the part of it we do not keep.
+     *
      * @param array $lines [['po_line_id'=>, 'qty_received'=>, 'qty_rejected'=>0,
      *                      'rejection_reason'=>null, 'bin_location_id'=>null], …]
      */
@@ -38,7 +41,7 @@ class GrnPostingService
         ?string $notes = null,
     ): GoodsReceivedNote {
         if (! $po->isReceivable()) {
-            throw new InvalidArgumentException("PO {$po->po_number} is {$po->status} and cannot be received against.");
+            throw new InvalidArgumentException("Order {$po->po_number} is {$po->status} and cannot be received against.");
         }
 
         $poLines = $po->lines()->get()->keyBy('id');
@@ -48,7 +51,7 @@ class GrnPostingService
         foreach ($lines as $line) {
             $poLine = $poLines[$line['po_line_id']] ?? null;
             if ($poLine === null) {
-                throw new InvalidArgumentException('GRN line references a line not on this PO.');
+                throw new InvalidArgumentException('Goods received line references a line not on this order.');
             }
 
             $qty = (float) ($line['qty_received'] ?? 0);
@@ -60,11 +63,15 @@ class GrnPostingService
                 );
             }
 
-            if ($qty < 0 || ($qty === 0.0 && $rejected === 0.0)) {
+            if ($qty <= 0 && $rejected <= 0) {
                 continue;
             }
 
-            $newTotal = (float) $poLine->qty_received + $qty;
+            if ($rejected > $qty) {
+                throw new InvalidArgumentException("{$poLine->part->part_number}: {$rejected} rejected, but only {$qty} arrived. Rejected goods are part of what arrived.");
+            }
+
+            $newTotal = (float) $poLine->qty_received + $qty - $rejected;
             $allowed = (float) $poLine->qty_ordered * (1 + $tolerance / 100);
 
             if ($newTotal > $allowed + 0.001 && ! $overReceiptApproved) {
@@ -112,14 +119,17 @@ class GrnPostingService
                     'bin_location_id' => $line['bin_location_id'] ?? null,
                 ]);
 
-                if ($qty > 0) {
-                    // Accepted stock in — rejected qty NEVER enters stock.
+                $accepted = round($qty - $rejected, 2);
+                if ($accepted > 0) {
+                    // Rejected goods never enter stock, are not paid for, and stay open on the order. Bought by the drum, kept by the litre.
+                    $factor = max(0.000001, (float) $poLine->buy_factor);
+                    $units = round($accepted * $factor, 2);
                     $this->stock->post(
                         $poLine->part_id,
                         $po->branch_id,
                         'PURCHASE_RECEIPT',
-                        $qty,
-                        (float) $poLine->unit_cost,
+                        $units,
+                        (float) $poLine->unit_cost / $factor,
                         'GoodsReceivedNote',
                         $grn->id,
                         null,
@@ -133,8 +143,10 @@ class GrnPostingService
                             ->update(['bin_location_id' => $line['bin_location_id']]);
                     }
 
-                    $poLine->update(['qty_received' => (float) $poLine->qty_received + $qty]);
-                    $acceptedValue += round($qty * (float) $poLine->unit_cost, 2);
+                    $poLine->update(['qty_received' => (float) $poLine->qty_received + $accepted]);
+                    $acceptedValue += round($accepted * (float) $poLine->unit_cost, 2);
+                    app(SpecialOrderService::class)->arrived($poLine, $units);
+                    app(JobPartsService::class)->arrived($poLine, $units);
                 }
             }
 
@@ -144,8 +156,8 @@ class GrnPostingService
                     date: now(),
                     description: "GRN {$grn->grn_number} — {$po->supplier->name}",
                     lines: [
-                        ['account' => '1310', 'debit' => $acceptedValue, 'credit' => 0, 'description' => 'Stock received'],
-                        ['account' => '2120', 'debit' => 0, 'credit' => $acceptedValue, 'description' => 'Received not invoiced'],
+                        ['account' => Books::STOCK, 'debit' => $acceptedValue, 'credit' => 0, 'description' => 'Stock received'],
+                        ['account' => Books::RECEIVED_NOT_INVOICED, 'debit' => 0, 'credit' => $acceptedValue, 'description' => 'Received not invoiced'],
                     ],
                     reference: $grn->grn_number,
                     sourceType: GoodsReceivedNote::class,
@@ -159,6 +171,7 @@ class GrnPostingService
             }
 
             $po->refreshReceivingStatus();
+            app(RequisitionService::class)->arrived($grn);
 
             return $grn->fresh('lines');
         });

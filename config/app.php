@@ -65,7 +65,9 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    // Zimbabwe and South Africa both have UTC+2 all year, so one clock serves every shop.
+    // CountriesTest fails when a country with another clock is added: then each shop needs its own.
+    'timezone' => env('APP_TIMEZONE', 'Africa/Harare'),
 
     /*
     |--------------------------------------------------------------------------
